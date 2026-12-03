@@ -26,29 +26,29 @@ type RevolverLayout struct {
 	Vertical            bool
 }
 
+const revolverEditorWidth = 53
+
+func revolverMainSize(vertical bool) (int, int) {
+	if vertical {
+		return 58, 158
+	}
+	return 158, 58
+}
+
 func NewRevolverLayout(pos WindowPosition, w, h, count int, expanded bool) RevolverLayout {
-	width, height := 158, 58
-	if pos.Vertical {
-		width, height = 58, 158
-	}
-	if expanded {
-		if pos.Vertical {
-			width, height = 111, max(height, 40*count+40)
-		} else {
-			width, height = max(width, 40*count+40), 111
-		}
-	}
+	width, height := revolverMainSize(pos.Vertical)
+	// EP5.4 anchors the compact frame while the editor changes the window bounds.
 	x, y := pos.Origin(w, h, width, height, w-204, 220)
-	l := RevolverLayout{Panel: RevolverBox{x, y, width, height}, Main: RevolverBox{x, y, 158, 58}, Vertical: pos.Vertical}
-	if pos.Vertical {
-		l.Main = RevolverBox{x, y, 58, 158}
-	}
+	main := RevolverBox{x, y, width, height}
+	l := RevolverLayout{Panel: main, Main: main, Vertical: pos.Vertical}
 	if expanded {
+		length := 40*count + 40
 		if pos.Vertical {
-			l.Main.X += 53
-			l.Editor = RevolverBox{x, y, 53, 40*count + 40}
+			l.Editor = RevolverBox{x - revolverEditorWidth, y, revolverEditorWidth, length}
+			l.Panel = RevolverBox{l.Editor.X, y, width + revolverEditorWidth, max(height, length)}
 		} else {
-			l.Editor = RevolverBox{x, y + 58, 40*count + 40, 53}
+			l.Editor = RevolverBox{x, y + height, length, revolverEditorWidth}
+			l.Panel = RevolverBox{x, y, max(width, length), height + revolverEditorWidth}
 		}
 	}
 	return l
@@ -65,6 +65,18 @@ func (l RevolverLayout) Cell(i int, editor bool) RevolverBox {
 		return RevolverBox{l.Main.X + 7, l.Main.Y + 22 + 40*i, 32, 32}
 	}
 	return RevolverBox{l.Main.X + 22 + 40*i, l.Main.Y + 18, 32, 32}
+}
+
+// Rotate keeps the outer window's top-left corner, as the native rotate
+// handler does. The expanded vertical editor sits to the left of the main frame.
+func (l RevolverLayout) Rotate(pos *WindowPosition, w, h int) {
+	pos.Vertical = !l.Vertical
+	width, height := revolverMainSize(pos.Vertical)
+	x := l.Panel.X
+	if pos.Vertical && l.Editor.W > 0 {
+		x += revolverEditorWidth
+	}
+	pos.Move(x, l.Panel.Y, w, h, width, height)
 }
 
 // RevolverCompactSlot maps a visible cell to the previous, current or next

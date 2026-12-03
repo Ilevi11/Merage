@@ -78,7 +78,7 @@ func TestShortcutDragAgainstRapture(t *testing.T) {
 		t.Fatal("K drop did not bind learned number", q)
 	}
 	// Place the compact Revolver clear of the skill book while assigning.
-	a.revolver.Position.Move(16, 280, 1024, 768, 160, 111)
+	a.revolver.Position.Move(16, 280, 1024, 768, 158, 58)
 	rx := a.revolverLayout(1024, 768).Cell(1, false)
 	drag(sx+cx+2, sy+cy+2, rx.X+2, rx.Y+2)
 	if slot := a.revolver.Slots[0][0]; slot.Skill != skill.ID {

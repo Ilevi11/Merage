@@ -321,7 +321,7 @@ func (a *App) updateRevolver(in *platform.Input, w, h int) bool {
 		}
 	}
 	if v.moving {
-		v.Position.Move(layout.Panel.X+in.MouseX-v.startX, layout.Panel.Y+in.MouseY-v.startY, w, h, layout.Panel.W, layout.Panel.H)
+		v.Position.Move(layout.Main.X+in.MouseX-v.startX, layout.Main.Y+in.MouseY-v.startY, w, h, layout.Main.W, layout.Main.H)
 		v.startX, v.startY = in.MouseX, in.MouseY
 	}
 	if !in.Clicked {
@@ -345,13 +345,7 @@ func (a *App) updateRevolver(in *platform.Input, w, h int) bool {
 		}
 	case !inside || covered || hit != held:
 	case hit == 1:
-		v.Position.Vertical = !v.Position.Vertical
-		l := a.revolverLayout(w, h)
-		centerX := layout.Main.X + layout.Main.W/2
-		centerY := layout.Main.Y + layout.Main.H/2
-		x := centerX - l.Main.W/2 - (l.Main.X - l.Panel.X)
-		y := centerY - l.Main.H/2 - (l.Main.Y - l.Panel.Y)
-		v.Position.Move(x, y, w, h, l.Panel.W, l.Panel.H)
+		layout.Rotate(&v.Position, w, h)
 		a.saveUILayout()
 	case hit == 2:
 		v.selected, v.cast = 0, revolverCast{}
