@@ -10,7 +10,7 @@ import (
 )
 
 // EP6 cosmetics. Item models are 1-based; zero means nothing is worn.
-//   - Costume N: record N-1 of Character/<race>/<prefix>.MLX.
+//   - Costume N: the record with ID N of Character/<race>/<prefix>.MLX.
 //   - Wings N:   row N-1 of Character/wing/Wing.MON, worn on the upper back.
 //   - Pet N:     row N-1 of Monster/Pet.MON (GX pet table in the monster
 //     folder format), following the owner.
@@ -48,7 +48,7 @@ func (s *Assets) costumeParts(folder, prefix string, costume uint8) (parts []Cha
 		s.Missing[fmt.Sprintf("%s.MLX: %v", prefix, err)] = true
 		return nil, true
 	}
-	want := uint32(costume) - 1
+	want := uint32(costume) // item Model N wears the record whose ID is N
 	for _, r := range table.Records {
 		if r.ID != want {
 			continue
@@ -147,7 +147,8 @@ func (w *Wings) Follow(c *Character, moving bool, dt float32) {
 }
 
 // backAnchor is the animated position of the upper spine: the bone nearest the
-// body axis between 55% and 80% of the rest height. The choice is cached.
+// body axis between 72% and 86% of the skeleton's height (the chest bone the
+// EP6 wing meshes are authored around). The choice is cached.
 func (c *Character) backAnchor() (render.V3, bool) {
 	finals := c.finals()
 	if len(finals) == 0 {
@@ -160,7 +161,7 @@ func (c *Character) backAnchor() (render.V3, bool) {
 		}
 		best, bestScore := -1, float32(1e9)
 		for i, m := range finals {
-			if m[13] < top*.55 || m[13] > top*.8 {
+			if m[13] < top*.72 || m[13] > top*.86 {
 				continue
 			}
 			score := abs32(m[12]) + abs32(m[14])
