@@ -70,7 +70,7 @@ func (a *App) extraDamageSystemChat() {
 	if !ok {
 		return
 	}
-	for pool, amount := range []uint16{r.HP, r.MP, r.SP} {
+	for pool, amount := range []uint32{r.HP, uint32(r.MP), uint32(r.SP)} {
 		if amount > 0 {
 			a.combatMessage(style, id, map[string]string{"s": def.Name, "p": a.chatEntityName(r.Source), "t": a.chatEntityName(r.Target), "v": strconv.Itoa(int(amount)), "hp": a.combatPoolLabel(pool, true)})
 		}
