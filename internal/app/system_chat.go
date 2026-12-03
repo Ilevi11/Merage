@@ -303,7 +303,7 @@ func (a *App) confirmedSystemChat(p []byte, previousMoney uint32) {
 			a.systemMessage(style, notice, map[string]string{"s": name, "t": target, "p": a.chatEntityName(r.Source)})
 			return
 		}
-		for poolIndex, amount := range []uint16{r.HP, r.MP, r.SP} {
+		for poolIndex, amount := range []uint32{r.HP, uint32(r.MP), uint32(r.SP)} {
 			if amount > 0 {
 				a.combatMessage(style, id, map[string]string{"s": name, "t": target, "p": a.chatEntityName(r.Source), "v": number(uint32(amount)), "hp": a.combatPoolLabel(poolIndex, def.Effect != 2)})
 			}

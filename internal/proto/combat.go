@@ -29,14 +29,16 @@ func DecodeMobHealth(p []byte) (m MobHealth, err error) {
 type AttackResult struct {
 	Result         uint8
 	Source, Target uint32
-	HP, SP, MP     uint16
+	HP             uint32 // GX: a trailing u16 carries bits 16-31
+	SP, MP         uint16
 }
 
 func DecodeAttackResult(p []byte) (m AttackResult, err error) {
 	r := NewReader(p)
 	m.Result = r.U8()
 	m.Source, m.Target = r.U32(), r.U32()
-	m.HP, m.SP, m.MP = r.U16(), r.U16(), r.U16()
+	m.HP, m.SP, m.MP = uint32(r.U16()), r.U16(), r.U16()
+	m.HP |= damageHigh(r)
 	return m, r.Err()
 }
 

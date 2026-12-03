@@ -150,7 +150,7 @@ func (a *App) confirmedAnimation(p []byte) {
 		}
 	case proto.MapNpcAttackPlayer, proto.MapNpcAttackMob:
 		if hit, err := proto.DecodeNpcAttack(p); err == nil && (hit.Target == a.state.SelfID || hit.Target == a.state.Target) {
-			a.showCombatNumber(hit.Target, hit.HP, false, false, combatDamage)
+			a.showCombatNumber(hit.Target, uint32(hit.HP), false, false, combatDamage)
 		}
 	case proto.MobEnter, proto.GXMobEnter:
 		a.trackMob(a.state.Entities[proto.NewReader(p).U32()])
@@ -335,7 +335,7 @@ func (a *App) deliverAttackResult(result proto.AttackResult, actor *scene.Charac
 	if actor != nil {
 		attacker = result.Source
 	}
-	apply := func(hp uint16, first bool) func() {
+	apply := func(hp uint32, first bool) func() {
 		return func() {
 			if result.Target != a.state.SelfID && a.state.Entities[result.Target] != target {
 				return

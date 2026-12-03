@@ -1,6 +1,7 @@
 package world
 
 import (
+	"encoding/binary"
 	"math"
 	"math/rand/v2"
 	"sync"
@@ -411,7 +412,7 @@ func MobByID(mapID uint16, id uint32) (MapMob, bool) {
 type MobDamageResult struct {
 	Mob            MapMob
 	Speed          []byte // 0x0609 when the hit woke the mob
-	DamageHP       uint16
+	DamageHP       uint32
 	AppliedHP      uint32
 	Killed         bool
 	RespawnSeconds uint64
@@ -451,7 +452,7 @@ func DamageMobFrom(mapID uint16, id uint32, damage, attacker uint32) (MobDamageR
 		m.recordEventDamage(attacker, applied)
 		m.recordLootDamage(attacker, applied)
 		m.CurrentHP -= applied
-		r := MobDamageResult{DamageHP: uint16(min(damage, 65535)), AppliedHP: applied, Killed: m.CurrentHP == 0}
+		r := MobDamageResult{DamageHP: damage, AppliedHP: applied, Killed: m.CurrentHP == 0}
 		now := time.Now()
 		if r.Killed {
 			m.died(now)
@@ -1462,15 +1463,26 @@ func buildMobState(m *MapMob) []byte {
 	return w.MustFinish()
 }
 
-func buildCharacterMobAttack(characterID, mobID uint32, result uint8, damage uint16) []byte {
+func buildCharacterMobAttack(characterID, mobID uint32, result uint8, damage uint32) []byte {
 	w := packet.New(packet.CharacterMobAutoAttack)
 	w.U8(result)
 	w.U32(characterID)
 	w.U32(mobID)
-	w.U16(damage)
+	w.U16(uint16(damage))
 	w.U16(0)
 	w.U16(0)
-	return w.MustFinish()
+	return appendDamageHigh(w.MustFinish(), damage)
+}
+
+// appendDamageHigh is the GX extension for hits above 65535: the HP damage
+// field keeps the low 16 bits and the high 16 bits follow the packet.
+func appendDamageHigh(frame []byte, damage uint32) []byte {
+	if damage <= 0xffff {
+		return frame
+	}
+	frame = append(frame, byte(damage>>16), byte(damage>>24))
+	binary.LittleEndian.PutUint16(frame[0:2], uint16(len(frame)))
+	return frame
 }
 
 func buildMobAttackCharacter(result uint8, mobID, characterID uint32, damage uint16) []byte {

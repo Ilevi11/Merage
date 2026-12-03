@@ -16,7 +16,10 @@ const (
 )
 
 const (
-	maxDamage  = 30000
+	// maxDamage is the GX ceiling for one hit (the original client shows at
+	// most 30000). Hits above 65535 carry their high word after the packet;
+	// see appendDamageHigh.
+	maxDamage  = 2_000_000_000
 	fullChance = 10000 // Hundredths of one percentage point.
 )
 
@@ -197,10 +200,9 @@ func (h hitDamage) weaponHit(bonus, multiplier int64) (int32, bool) {
 		critHalves = 3
 	}
 	elementTenths := int64(element.Multiplier(h.attackAttr, h.defenseAttr)*10 + .5)
-	// Even at the lowest element and level multipliers, this much base
-	// damage reaches the ceiling. Bounding it also bounds every product.
-	base := min(max(attack-int64(h.guard), 0), maxDamage*5)
-	amount := base * elementTenths * critHalves * multiplier * h.levelPercent / 2000
+	base := max(attack-int64(h.guard), 0)
+	// Float math cannot overflow; the product is clamped to the ceiling.
+	amount := float64(base) * float64(elementTenths) * float64(critHalves) * float64(multiplier) * float64(h.levelPercent) / 2000
 	return int32(min(max(amount, 1), maxDamage)), crit
 }
 

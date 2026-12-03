@@ -499,7 +499,7 @@ func (s *Session) reflectToMob(mobGlobalID uint32, damage [3]uint16) {
 	w := packet.New(0x051B)
 	w.U32(ch.ID)
 	w.U32(mobGlobalID)
-	w.U16(r.DamageHP)
+	w.U16(uint16(min(r.DamageHP, 65535)))
 	w.U16(0)
 	w.U16(0)
 	sendNear(ch.MapID, ch.PosX, ch.PosZ, CombatRadius, w.MustFinish(), "0x051B reflected hit")

@@ -24,7 +24,7 @@ func (a *App) confirmedSkillFeedback(op proto.Opcode) {
 		return
 	}
 	var source, target uint32
-	var value uint16
+	var value uint32
 	critical := false
 	label := lblDamage
 	switch op {
@@ -60,11 +60,11 @@ func (a *App) confirmedSkillFeedback(op proto.Opcode) {
 		source, target, value = r.Source, r.Target, r.HP
 	case proto.SkillUserReflectedDamage, proto.SkillMobReflectedDamage:
 		r := a.state.LastReflectedDamage
-		source, target, value = r.Source, r.Target, r.HP
+		source, target, value = r.Source, r.Target, uint32(r.HP)
 		label = lblReflected
 	case proto.MobPeriodicDamage, proto.SkillKeep:
 		r := a.state.LastPeriodicEffect
-		target, value = r.Target, r.HP
+		target, value = r.Target, uint32(r.HP)
 		// A repeating skill plays its own effect on every target it reaches,
 		// selected or not.
 		if effect.PeriodicHit(r.Skill) && a.wv != nil {

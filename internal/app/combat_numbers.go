@@ -28,8 +28,8 @@ type combatNumber struct {
 	Kind             combatNumberKind
 }
 
-func (a *App) showCombatNumber(target uint32, amount uint16, critical, missed bool, kind combatNumberKind) {
-	a.showCombatNumberAmount(target, uint32(amount), critical, missed, kind)
+func (a *App) showCombatNumber(target uint32, amount uint32, critical, missed bool, kind combatNumberKind) {
+	a.showCombatNumberAmount(target, amount, critical, missed, kind)
 }
 func (a *App) showCombatNumberAmount(target, amount uint32, critical, missed bool, kind combatNumberKind) {
 	if a.wv == nil || amount == 0 && !missed {

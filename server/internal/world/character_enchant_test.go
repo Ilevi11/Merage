@@ -2,6 +2,7 @@ package world
 
 import (
 	"bytes"
+	"encoding/binary"
 	"fmt"
 	"testing"
 
@@ -47,5 +48,20 @@ func TestShapeCarriesCosmetics(t *testing.T) {
 	}
 	if !visibleEquipmentSlot(wingSlot) || visibleEquipmentSlot(13) {
 		t.Fatal("visible slot set changed")
+	}
+}
+
+// Hits above 65535 keep their low word in place and carry the high word after
+// the packet, with the frame length updated.
+func TestDamageHighWordExtension(t *testing.T) {
+	small := buildCharacterMobAttack(1, 2, 0, 65535)
+	big := buildCharacterMobAttack(1, 2, 0, 70000)
+	if len(big) != len(small)+2 || int(binary.LittleEndian.Uint16(big[0:2])) != len(big) {
+		t.Fatalf("frame lengths %d/%d header %d", len(small), len(big), binary.LittleEndian.Uint16(big[0:2]))
+	}
+	lo := binary.LittleEndian.Uint16(big[13:15])
+	hi := binary.LittleEndian.Uint16(big[len(big)-2:])
+	if uint32(hi)<<16|uint32(lo) != 70000 {
+		t.Fatalf("damage = %d", uint32(hi)<<16|uint32(lo))
 	}
 }

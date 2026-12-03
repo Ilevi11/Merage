@@ -222,8 +222,8 @@ func (s *Session) skillHit(target uint32, def *db.SkillDef, k db.CharacterSkill,
 	if crit {
 		code = attackResultCritical
 	}
-	dealt := [3]uint16{r.DamageHP}
-	frame := buildSkillUseResult(op, code, ch.ID, r.Mob.ID, k.SkillID, k.Level, dealt[0], 0, 0)
+	dealt := [3]uint16{uint16(r.DamageHP)} // low word; appendDamageHigh adds the rest
+	frame := appendDamageHigh(buildSkillUseResult(op, code, ch.ID, r.Mob.ID, k.SkillID, k.Level, dealt[0], 0, 0), r.DamageHP)
 	if drain {
 		// A monster has only an HP pool. Fixed SP/MP drains still restore the
 		// spell's amount to the caster on each hit without debiting the monster.
@@ -231,9 +231,9 @@ func (s *Session) skillHit(target uint32, def *db.SkillDef, k db.CharacterSkill,
 		if def.DamageType < 3 {
 			mpDrain, spDrain = uint32(max(damage[2], 0)), uint32(max(damage[1], 0))
 		}
-		hp, mp, sp := s.healDelta(uint32(dealt[0]), mpDrain, spDrain)
-		frame = buildSkillDrainResult(code, ch.ID, r.Mob.ID, k.SkillID, k.Level, dealt,
-			[3]uint16{uint16(min(hp, 65535)), uint16(min(sp, 65535)), uint16(min(mp, 65535))})
+		hp, mp, sp := s.healDelta(r.DamageHP, mpDrain, spDrain)
+		frame = appendDamageHigh(buildSkillDrainResult(code, ch.ID, r.Mob.ID, k.SkillID, k.Level, dealt,
+			[3]uint16{uint16(min(hp, 65535)), uint16(min(sp, 65535)), uint16(min(mp, 65535))}), r.DamageHP)
 		s.persist()
 	}
 	if !lapisDebuff {
@@ -252,7 +252,7 @@ func (s *Session) skillHit(target uint32, def *db.SkillDef, k db.CharacterSkill,
 			w.U32(x.Mob.ID)
 			w.U16(k.SkillID)
 			w.U8(k.Level)
-			w.U16(x.DamageHP)
+			w.U16(uint16(min(x.DamageHP, 65535)))
 			w.U16(0)
 			w.U16(0)
 			sendNear(ch.MapID, x.Mob.PosX, x.Mob.PosZ, CombatRadius, w.MustFinish(), "0x051A skill extra damage")

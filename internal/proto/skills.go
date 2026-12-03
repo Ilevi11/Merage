@@ -103,8 +103,18 @@ type SkillResult struct {
 	Source, Target               uint32
 	ID                           uint16
 	Level                        uint8
-	HP, SP, MP                   uint16
+	HP                           uint32 // GX: a trailing u16 carries bits 16-31
+	SP, MP                       uint16
 	HealedHP, HealedSP, HealedMP uint16
+}
+
+// damageHigh is the GX extension after a damage packet: the high 16 bits of
+// the HP damage, present only when the hit exceeds 65535.
+func damageHigh(r *Reader) uint32 {
+	if r.Remaining() == 2 {
+		return uint32(r.U16()) << 16
+	}
+	return 0
 }
 
 // SkillCast is 0x0510 (Game.exe 0x58fea0; Rapture beginSkillCast).
@@ -128,10 +138,11 @@ func DecodeSkillResult(p []byte) (m SkillResult, err error) {
 		m.AttackSlot = r.U8()
 	}
 	m.ID, m.Level = r.U16(), r.U8()
-	m.HP, m.SP, m.MP = r.U16(), r.U16(), r.U16()
+	m.HP, m.SP, m.MP = uint32(r.U16()), r.U16(), r.U16()
 	if Op(p) == SkillUserDrain || Op(p) == SkillMobDrain || Op(p) == MobSkillDrain {
 		m.HealedHP, m.HealedSP, m.HealedMP = r.U16(), r.U16(), r.U16()
 	}
+	m.HP |= damageHigh(r)
 	if err := r.Err(); err != nil {
 		return m, err
 	}
@@ -145,7 +156,7 @@ func DecodeSkillResult(p []byte) (m SkillResult, err error) {
 func DecodeSkillExtra(p []byte) (m SkillResult, err error) {
 	r := NewReader(p)
 	m.Source, m.Target, m.ID, m.Level = r.U32(), r.U32(), r.U16(), r.U8()
-	m.HP, m.SP, m.MP = r.U16(), r.U16(), r.U16()
+	m.HP, m.SP, m.MP = uint32(r.U16()), r.U16(), r.U16()
 	if err = r.Err(); err != nil {
 		return m, err
 	}
