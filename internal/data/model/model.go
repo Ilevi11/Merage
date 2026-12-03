@@ -140,10 +140,12 @@ type TransKey struct {
 }
 
 func ParseANI(b []byte) (*ANI, error) {
-	c := &cursor{b: b}
+	// EP6 clips prefix the EP5 layout with the 6-byte "ANI_V2" tag; the
+	// bone, rotation and translation records that follow are unchanged.
 	if len(b) >= 6 && string(b[:6]) == "ANI_V2" {
-		return nil, fmt.Errorf("model: EP6 ANI not supported")
+		b = b[6:]
 	}
+	c := &cursor{b: b}
 	a := &ANI{Start: c.u32(), End: c.u32()}
 	n := int(c.u16())
 	for i := 0; i < n && c.err == nil; i++ {
