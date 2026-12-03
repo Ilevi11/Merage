@@ -63,6 +63,8 @@ type worldView struct {
 	actors                      map[uint32]*remoteActor
 	visiblePlayers              []*scene.Character
 	visiblePlayerMounts         []*scene.Vehicle
+	visibleCosmetics            []*cosmeticActors
+	selfCosmetics               cosmeticActors
 	visiblePlayerCloth          []*scene.Character
 	crowdCharacters             []*scene.Character
 	crowdBatch                  scene.CharacterBatch
@@ -1136,6 +1138,8 @@ func (a *App) prepareSelfForDraw() {
 		v.self.Concealed = a.state.Self.Concealed
 		v.self.World = render.Basis(riderPos, heading.Scale(-1), render.V3{0, 1, 0})
 		v.self.World = v.selfAppearance.ScaleMatrix().Mul(v.self.World)
+		v.selfCosmetics.sync(a, v.selfAppearance)
+		v.selfCosmetics.follow(v.self, v.moving, a.state.Self.Mounted, a.state.Self.Dead, float32(a.frameDT))
 		a.prepareSelfSpirit()
 	}
 }
@@ -1186,6 +1190,7 @@ func (a *App) drawSelf() {
 		v.self.Draw(a.skinner, a.scene3d)
 		a.scene3d.CharacterAmbient = ambient
 	}
+	v.selfCosmetics.draw(a)
 	if g := v.selfGhost; g != nil && g.Visible(frustum, a.scene3d.ClipPlane) {
 		g.Draw(a.skinner, a.scene3d)
 	}
@@ -1208,6 +1213,10 @@ func (a *App) selfSlot() (proto.CharacterSlot, bool) {
 				slot.EquipType[i], slot.EquipTypeID[i] = it.Type, it.TypeID
 			}
 			slot.Cloak = a.state.Inventory[[2]uint8{0, 7}].Gems
+			for i := range slot.Cosmetics {
+				it := a.state.Inventory[[2]uint8{0, uint8(proto.CosmeticSlot + i)}]
+				slot.Cosmetics[i] = [2]uint8{it.Type, it.TypeID}
+			}
 
 		}
 		return slot, true

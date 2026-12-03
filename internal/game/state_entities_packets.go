@@ -85,7 +85,11 @@ func (s *State) applyEntitiesPacket(p []byte, ev Event) (Event, error) {
 		if m.ID == s.SelfID {
 			e = &s.Self
 		}
-		if e != nil && e.Shape != nil && m.Slot < 8 {
+		if c := int(m.Slot) - proto.CosmeticSlot; e != nil && e.Shape != nil && c >= 0 && c < len(e.Shape.Cosmetics) {
+			copyShape := *e.Shape
+			copyShape.Cosmetics[c] = [3]uint8{m.Type, m.TypeID, m.Enchant}
+			e.Shape = &copyShape
+		} else if e != nil && e.Shape != nil && m.Slot < 8 {
 			copyShape := *e.Shape
 			copyShape.Equipment[m.Slot] = [3]uint8{m.Type, m.TypeID, m.Enchant}
 			if m.Slot == 7 {

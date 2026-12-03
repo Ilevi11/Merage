@@ -9,7 +9,13 @@ const InventoryWidth, InventoryHeight = 256, 486
 const InventoryBagSlots = 24
 
 // Original slots: Game.exe 0x4f6750, table 0x70a2f8 (14 position pairs).
-var equipmentCells = [...][2]int{{24, 53}, {24, 93}, {24, 133}, {24, 173}, {24, 213}, {196, 133}, {196, 173}, {196, 213}, {191, 53}, {191, 77}, {215, 77}, {191, 101}, {215, 101}, {215, 53}}
+// GX adds the EP6 cosmetic slots 14-16 (pet, costume, wings) under the
+// character preview.
+var equipmentCells = [...][2]int{{24, 53}, {24, 93}, {24, 133}, {24, 173}, {24, 213}, {196, 133}, {196, 173}, {196, 213}, {191, 53}, {191, 77}, {215, 77}, {191, 101}, {215, 101}, {215, 53},
+	{72, 213}, {112, 213}, {152, 213}}
+
+// cosmeticLabels name the cosmetic slots while they are empty.
+var cosmeticLabels = [...]string{"Pet", "Costume", "Wings"}
 
 // InventoryOrigin is the default anchor before the player moves the frame.
 func InventoryOrigin(w, h int) (int, int) {
@@ -23,7 +29,7 @@ func InventoryCell(bag, slot uint8) (x, y, size int, ok bool) {
 		}
 		p := equipmentCells[slot]
 		size = 32
-		if slot >= 8 {
+		if slot >= 8 && slot < 14 {
 			size = 16
 		}
 		return p[0], p[1], size, true
@@ -141,4 +147,19 @@ func (v *Inventory) FreeAt(mx, my, w, h int, bag uint8) bool {
 		return false
 	}
 	return !(rx >= 231 && rx < 253 && ry >= 8 && ry < 30) // native 22px close control
+}
+
+// DrawCosmeticSlots draws the cells of the cosmetic slots with the frame's own
+// empty bag cell, over the character preview, and labels them.
+func (v *Inventory) DrawCosmeticSlots(s render.QuadDrawer, f *Font, w, h int) {
+	x, y := v.Origin(w, h)
+	for i := range cosmeticLabels {
+		cx, cy, size, ok := InventoryCell(0, uint8(14+i))
+		if !ok {
+			continue
+		}
+		s.Draw(v.frame, float32(x+cx), float32(y+cy), float32(size), float32(size), 15.0/256, 283.0/512, 47.0/256, 315.0/512, white)
+		label := cosmeticLabels[i]
+		f.Draw(s, label, x+cx+size/2-f.Width(label)/2, y+cy-13, [4]float32{.75, .7, .55, 1}, 60)
+	}
 }

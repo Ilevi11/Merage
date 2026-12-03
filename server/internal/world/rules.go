@@ -190,6 +190,10 @@ func equipFailure(ch *db.Character, def *db.ItemDef, slot uint8, items []db.Item
 		return 0, false
 	}
 	switch want, ok := equipSlotRealType[slot]; {
+	case isCosmeticSlot(slot):
+		if t, _ := cosmeticSlotType(slot); def.Type != t {
+			return "This item cannot be equipped in that slot or with the other equipped items."
+		}
 	case slot >= 14:
 		return "This item cannot be equipped in that slot."
 	case slot == 5:

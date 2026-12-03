@@ -628,6 +628,8 @@ func buildCharacterShapeGuild(ch *db.Character, faction uint8, items []db.Item, 
 		w.Bytes(make([]byte, 6))
 	}
 	w.FixedString(guildName, 25)
+	// GX extension: pet, costume and wings (slots 14-16), 3 bytes each.
+	w.Bytes(appendCosmetics(nil, items))
 	return w.MustFinish()
 }
 

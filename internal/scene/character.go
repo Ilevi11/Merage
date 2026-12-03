@@ -27,6 +27,9 @@ type Appearance struct {
 	WeaponEnchant, OffhandEnchant                    uint8
 	CloakType, CloakModel, CloakFit                  uint8
 	CloakEmblem                                      [6]uint8
+	// EP6 cosmetics (GX): item Model of the worn costume, wings and pet;
+	// zero when none. See cosmetics.go.
+	Costume, Wings, Pet uint8
 }
 
 var raceFolders = [...]string{"Human", "Elf", "Vile", "DeathEater"}
@@ -102,6 +105,7 @@ type Character struct {
 	Concealed            bool
 	FadeOpacity          float32 // replaces the stealth fade when set (spirits)
 	Hidden               bool    // shown as another creature instead (Degeneration)
+	backBone             int     // cached upper-spine bone for worn wings (0 = not chosen)
 	hideDistantCloak     bool
 	CorpseFade           float32 // opaque screen-door coverage, 0 visible, 1 gone
 	enchantTime          float64
@@ -355,12 +359,17 @@ func (s *Assets) CharacterPartFiles(a Appearance) []CharacterPartFile {
 		}
 		parts = append(parts, partFile)
 	}
-	add("upper", int(a.Upper))
-	add("lower", int(a.Lower))
-	add("hand", int(a.Hand))
-	add("foot", int(a.Foot))
+	costume, keepHead := s.costumeParts(folder, prefix, a.Costume)
+	if costume != nil {
+		parts = append(parts, costume...)
+	} else {
+		add("upper", int(a.Upper))
+		add("lower", int(a.Lower))
+		add("hand", int(a.Hand))
+		add("foot", int(a.Foot))
+	}
 	add("face", int(a.Face))
-	if a.Helmet >= 0 && a.ShowHelmet {
+	if a.Helmet >= 0 && a.ShowHelmet && keepHead {
 		add("helmet", a.Helmet)
 	} else {
 		add("hair", int(a.Hair))

@@ -46,6 +46,7 @@ type remoteActor struct {
 	ghost           *scene.Character // standing translucent spirit of a dead player
 	appearance      scene.Appearance
 	mount           *scene.Vehicle
+	cosmetics       cosmeticActors
 	mountShape      uint8
 	mountLoaded     bool
 	mountBlend      float32 // 0 to 1: how far the rider has risen to the seat
@@ -165,6 +166,9 @@ func (a *App) prepareRemotePlayers() {
 				slot.EquipType[i], slot.EquipTypeID[i] = it[0], it[1]
 			}
 			slot.Cloak = sh.Cloak
+			for i, it := range sh.Cosmetics {
+				slot.Cosmetics[i] = [2]uint8{it[0], it[1]}
+			}
 			appearance := a.appearance(&slot)
 			appearance.WeaponEnchant, appearance.OffhandEnchant = sh.Equipment[5][2], sh.Equipment[6][2]
 			var prepared *scene.PreparedRemoteAppearance
@@ -215,6 +219,7 @@ func (a *App) prepareRemotePlayers() {
 		if c == nil {
 			continue
 		}
+		cached.cosmetics.sync(a, cached.appearance)
 		walking, moving := cached.observeMovement(e, a.clock)
 		if moving {
 			cancelGesture(c)
@@ -348,6 +353,7 @@ func (a *App) prepareRemotePlayers() {
 			cached.mount.PrepareEffects(float32(a.frameDT), a.clientSettings().OtherSkillEffects, true, &a.vehicle.effectBudget)
 		}
 		c.World = scale.Mul(render.Basis(pos, fwd.Scale(-1), render.V3{0, 1, 0}))
+		cached.cosmetics.follow(c, moving, e.Mounted, e.Dead, float32(a.frameDT))
 		a.prepareSpirit(cached, e)
 	}
 	v.remoteCrowd = remoteCount >= 32
@@ -410,6 +416,9 @@ func (a *App) drawRemotePlayers() {
 		}
 		v.visiblePlayers = append(v.visiblePlayers, cached.character)
 		v.visiblePlayerMounts = append(v.visiblePlayerMounts, mount)
+		if cached.cosmetics.any() && presentationInRange(eye, center, remoteCloakRange) {
+			v.visibleCosmetics = append(v.visibleCosmetics, &cached.cosmetics)
+		}
 		if cached.ghost != nil && e.Dead {
 			v.visiblePlayers = append(v.visiblePlayers, cached.ghost)
 			v.visiblePlayerMounts = append(v.visiblePlayerMounts, nil)
@@ -433,6 +442,11 @@ func (a *App) drawRemotePlayers() {
 		}
 	}
 	a.flushCharacterBatch()
+	for _, c := range v.visibleCosmetics {
+		c.draw(a)
+	}
+	clear(v.visibleCosmetics)
+	v.visibleCosmetics = v.visibleCosmetics[:0]
 	clear(v.visiblePlayers)
 	clear(v.visiblePlayerMounts)
 	clear(v.visiblePlayerCloth)

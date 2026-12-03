@@ -190,6 +190,7 @@ func (a *App) drawInventory(w, h int) {
 	a.inventoryUI.Draw(a.sprites, a.font, w, h, v.bag, a.state.Details.Money, "")
 
 	a.drawInventoryPreview(w, h)
+	a.inventoryUI.DrawCosmeticSlots(a.sprites, a.font, w, h)
 	for key, it := range a.state.Inventory {
 		if key[0] != 0 && key[0] != v.bag {
 			continue
@@ -331,8 +332,8 @@ func inventoryEquipSlots(typ uint8) []uint8 {
 	if effect.WeaponFamily(typ) != 0 {
 		return []uint8{5}
 	}
-	groups := [][]uint8{{16, 31, 66, 72, 81, 87}, {17, 32, 67, 73, 82, 88}, {18, 33, 68, 74, 83, 89}, {20, 35, 70, 76, 85, 91}, {21, 36, 71, 77, 86, 92}, {19, 34, 69, 75, 84, 90}, {24, 39}, {23, 38}, {22, 37}, {40, 41}, {42}}
-	slots := [][]uint8{{0}, {1}, {2}, {3}, {4}, {6}, {7}, {8}, {9, 10}, {11, 12}, {13}}
+	groups := [][]uint8{{16, 31, 66, 72, 81, 87}, {17, 32, 67, 73, 82, 88}, {18, 33, 68, 74, 83, 89}, {20, 35, 70, 76, 85, 91}, {21, 36, 71, 77, 86, 92}, {19, 34, 69, 75, 84, 90}, {24, 39}, {23, 38}, {22, 37}, {40, 41}, {42}, {120}, {150}, {121}}
+	slots := [][]uint8{{0}, {1}, {2}, {3}, {4}, {6}, {7}, {8}, {9, 10}, {11, 12}, {13}, {14}, {15}, {16}}
 	for i, group := range groups {
 		for _, t := range group {
 			if typ == t {

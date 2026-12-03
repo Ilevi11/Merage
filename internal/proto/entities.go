@@ -38,7 +38,13 @@ type UserShape struct {
 	Name                                               string
 	Cloak                                              [6]uint8
 	Guild                                              string
+	// Cosmetics is the GX extension after the guild name: pet, costume and
+	// wings (equipment slots 14-16) as type, type id and enchant.
+	Cosmetics [3][3]uint8
 }
+
+// CosmeticSlot is the first cosmetic equipment slot (pet, costume, wings).
+const CosmeticSlot = 14
 
 func DecodeUserShape(p []byte) (m UserShape, err error) {
 	r := NewReader(p)
@@ -54,12 +60,17 @@ func DecodeUserShape(p []byte) (m UserShape, err error) {
 	m.Name = r.Fixed(21)
 	// The original reads cloak gems only when equipment slot 7 is set.
 	// Rapture also sends six zero bytes without a cloak (discrepancy #2).
-	if m.Equipment[7][0] != 0 || r.Remaining() == 31 {
+	if m.Equipment[7][0] != 0 || r.Remaining() == 31 || r.Remaining() == 31+len(m.Cosmetics)*3 {
 		for i := range m.Cloak {
 			m.Cloak[i] = r.U8()
 		}
 	}
 	m.Guild = r.Fixed(25)
+	if r.Remaining() == len(m.Cosmetics)*3 {
+		for i := range m.Cosmetics {
+			m.Cosmetics[i] = [3]uint8{r.U8(), r.U8(), r.U8()}
+		}
+	}
 	if err := r.Err(); err != nil {
 		return m, err
 	}

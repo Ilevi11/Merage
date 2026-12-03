@@ -43,7 +43,7 @@ func TestPacketLayoutsMatchClient(t *testing.T) {
 		{"0x0b17 u32", partyIDPacket(packet.RaidLeader, 1), 4},
 		{"0x0214 00595680", buildStatsReset(1, 1, 1, 1, 1, 1, 1), 15},
 		{"0x0226 0058fc50", buildChangeAppearance(1, 1, 1, 1, 1), 8},
-		{"0x0303 0058e360", buildCharacterShape(ch, 0, nil, 0), 95},
+		{"0x0303 0058e360 + GX cosmetics", buildCharacterShape(ch, 0, nil, 0), 104},
 		{"0x0304 0058f260", buildMobState(m), 10},
 		{"0x0305 0058f2d0", buildMobTargetHP(m), 8},
 		{"0x0401 0058f320", buildMapAddItem(mi), 20},

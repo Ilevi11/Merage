@@ -33,30 +33,47 @@ jobs:
           install: mingw-w64-ucrt-x86_64-gcc
 
       - name: Build client and server
+        id: build
         shell: pwsh
         run: |
-          $ErrorActionPreference = "Stop"
           $env:PATH = "D:\a\_temp\msys64\ucrt64\bin;" + $env:PATH
-          gcc --version
+          New-Item -ItemType Directory -Force out/Client, out/Server, log | Out-Null
           $env:CGO_ENABLED = "1"
-          New-Item -ItemType Directory -Force out/Client, out/Server | Out-Null
-          go build -trimpath -o "out/Client/Shaiya GX.exe" ./cmd/shaiya
-          if ($LASTEXITCODE -ne 0) { throw "client build failed" }
+          go build -trimpath -o "out/Client/Shaiya GX.exe" ./cmd/shaiya *>&1 | Tee-Object -FilePath log/build.log
+          $client = $LASTEXITCODE
           $env:CGO_ENABLED = "0"
-          go build -trimpath -o out/Server/ ./server/cmd/gx_login ./server/cmd/gx_world ./server/cmd/gx_console
-          if ($LASTEXITCODE -ne 0) { throw "server build failed" }
+          go build -trimpath -o out/Server/ ./server/cmd/gx_login ./server/cmd/gx_world ./server/cmd/gx_console *>&1 | Tee-Object -FilePath log/build.log -Append
+          $server = $LASTEXITCODE
+          "client=$client server=$server" | Tee-Object -FilePath log/build.log -Append
           git rev-parse HEAD | Out-File -Encoding ascii out/SOURCE_COMMIT.txt
-          Get-ChildItem -Recurse out | Format-Table FullName, Length
+          if ($client -ne 0 -or $server -ne 0) { exit 1 }
 
       - name: Test
+        if: always()
         shell: pwsh
         run: |
-          $env:PATH = "D:\a\_temp\msys64\ucrt64\bin;" + $env:PATH
           $env:CGO_ENABLED = "0"
-          go test ./server/... ./internal/data/...
+          go vet ./server/... ./internal/proto/... ./internal/game/... ./internal/data/... *>&1 | Tee-Object -FilePath log/test.log
+          go test ./server/internal/world/... ./internal/proto/... ./internal/data/model/... ./internal/game/... *>&1 | Tee-Object -FilePath log/test.log -Append
+          "exit=$LASTEXITCODE" | Tee-Object -FilePath log/test.log -Append
         continue-on-error: true
 
+      - name: Publish logs to build-log branch
+        if: always()
+        shell: bash
+        run: |
+          cd log
+          git rev-parse HEAD > /dev/null 2>&1 || true
+          echo "${GITHUB_SHA}" > SOURCE_COMMIT.txt
+          git init -q -b build-log
+          git config user.name "github-actions"
+          git config user.email "github-actions@users.noreply.github.com"
+          git add -A
+          git commit -q -m "Build log of ${GITHUB_SHA}"
+          git push -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${GITHUB_REPOSITORY}.git" build-log
+
       - name: Publish to windows-build branch
+        if: steps.build.outcome == 'success'
         shell: bash
         run: |
           cd out

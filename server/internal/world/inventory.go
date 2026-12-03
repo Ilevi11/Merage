@@ -787,10 +787,10 @@ func (s *Session) handleItemBagToBag(p []byte) {
 	}
 	s.send(frame, "0x0204 item bag-to-bag")
 	var slots []uint8
-	if srcBag == 0 && srcSlot < 8 {
+	if srcBag == 0 && visibleEquipmentSlot(srcSlot) {
 		slots = append(slots, srcSlot)
 	}
-	if destBag == 0 && destSlot < 8 && !(srcBag == 0 && srcSlot == destSlot) {
+	if destBag == 0 && visibleEquipmentSlot(destSlot) && !(srcBag == 0 && srcSlot == destSlot) {
 		slots = append(slots, destSlot)
 	}
 	if len(slots) > 0 {
