@@ -1,0 +1,68 @@
+# Builds the Windows client and GX Server on every push to main and
+# publishes the executables to the `windows-build` branch (one commit, replaced
+# each time) so they can be fetched with plain git.
+name: Windows build
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: windows-build
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.27.4'
+          cache: true
+
+      - uses: msys2/setup-msys2@v2
+        with:
+          msystem: UCRT64
+          update: false
+          install: mingw-w64-ucrt-x86_64-gcc
+
+      - name: Build client and server
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $env:PATH = "D:\a\_temp\msys64\ucrt64\bin;" + $env:PATH
+          gcc --version
+          $env:CGO_ENABLED = "1"
+          New-Item -ItemType Directory -Force out/Client, out/Server | Out-Null
+          go build -trimpath -o "out/Client/Shaiya GX.exe" ./cmd/shaiya
+          if ($LASTEXITCODE -ne 0) { throw "client build failed" }
+          $env:CGO_ENABLED = "0"
+          go build -trimpath -o out/Server/ ./server/cmd/gx_login ./server/cmd/gx_world ./server/cmd/gx_console
+          if ($LASTEXITCODE -ne 0) { throw "server build failed" }
+          git rev-parse HEAD | Out-File -Encoding ascii out/SOURCE_COMMIT.txt
+          Get-ChildItem -Recurse out | Format-Table FullName, Length
+
+      - name: Test
+        shell: pwsh
+        run: |
+          $env:PATH = "D:\a\_temp\msys64\ucrt64\bin;" + $env:PATH
+          $env:CGO_ENABLED = "0"
+          go test ./server/... ./internal/data/...
+        continue-on-error: true
+
+      - name: Publish to windows-build branch
+        shell: bash
+        run: |
+          cd out
+          git init -q -b windows-build
+          git config user.name "github-actions"
+          git config user.email "github-actions@users.noreply.github.com"
+          git add -A
+          git commit -q -m "Windows build of ${GITHUB_SHA}"
+          git push -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${GITHUB_REPOSITORY}.git" windows-build
