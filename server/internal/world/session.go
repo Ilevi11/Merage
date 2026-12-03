@@ -446,10 +446,6 @@ func (s *Session) tick(idle bool) {
 	if s.char == nil {
 		return
 	}
-	if !s.logoutAt.IsZero() && !time.Now().Before(s.logoutAt) {
-		s.handleLogout()
-		return
-	}
 	if s.auctionContact && !s.auctionNPC(s.usingNpc) {
 		s.useNpc(0)
 	}
@@ -532,6 +528,10 @@ func (s *Session) tick(idle bool) {
 		s.tickAutoAttack()
 	}
 	s.tickIdleVariation(now)
+	// Resolve incoming attacks and periodic damage before committing a logout.
+	if !s.logoutAt.IsZero() && !time.Now().Before(s.logoutAt) {
+		s.handleLogout()
+	}
 }
 
 func (s *Session) applyTradeRefresh(r *tradeRefresh) {
@@ -1109,8 +1109,7 @@ func (s *Session) handleMotion(p []byte) {
 // connection; the account stays held.
 // logoutDelay is the wait between 0x0107 from a seated character and the
 // return to the character screen. The native client counts 10 s
-// (0x4fcd70); GX uses 5 s. Standing, moving, attacking, casting or using an
-// item cancels it.
+// (0x4fcd70); GX uses 5 s. Combat and other interruptions can cancel it.
 const logoutDelay = 5 * time.Second
 
 func (s *Session) requestLogout() {
@@ -1121,6 +1120,20 @@ func (s *Session) requestLogout() {
 	if s.logoutAt.IsZero() {
 		s.logoutAt = time.Now().Add(logoutDelay)
 	}
+}
+
+// interruptLogout uses the native stand-up echo to dismiss the client's
+// countdown, including when the same attack subsequently kills the character.
+func (s *Session) interruptLogout() {
+	if s.logoutAt.IsZero() {
+		return
+	}
+	s.logoutAt = time.Time{}
+	if s.player != nil {
+		s.player.SetSitting(false)
+	}
+	s.endMyShop()
+	s.broadcastNear(buildCharacterMotion(s.char.ID, MotionStandUp), "0x0506 logout interrupted", true)
 }
 
 func (s *Session) handleLogout() {

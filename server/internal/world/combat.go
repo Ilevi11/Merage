@@ -202,6 +202,7 @@ func (s *Session) applyIncomingMobDamage(d pendingDamage) bool {
 	if def == nil {
 		return false
 	}
+	s.interruptLogout()
 	mc, ok := MobCombatByID(ch.MapID, d.MobGlobalID)
 	if !ok {
 		mc = mobCombatFor(def)

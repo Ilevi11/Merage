@@ -56,6 +56,9 @@ func (a *App) confirmedAnimation(p []byte) {
 		m := a.state.LastMotion
 		if m.ID == a.state.SelfID && (m.Motion == proto.MotionSitDown || m.Motion == proto.MotionStandUp) {
 			v.sitPending = false
+			if m.Motion == proto.MotionStandUp && a.relog.active {
+				a.cancelRelog()
+			}
 		}
 		if m.Motion == proto.MotionSitDown || m.Motion == proto.MotionStandUp {
 			if actor := a.playerActor(m.ID); actor != nil && !actor.PlayingAction(8) {

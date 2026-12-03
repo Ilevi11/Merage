@@ -322,6 +322,7 @@ func (s *Session) tickDebuffs(now time.Time) bool {
 			continue
 		}
 		if damage[0] > 0 || damage[1] > 0 || damage[2] > 0 {
+			s.interruptLogout()
 			s.breakCombatForm()
 			s.cancelTravelCast()
 			s.breakStealth()
