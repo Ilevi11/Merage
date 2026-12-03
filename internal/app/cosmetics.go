@@ -14,7 +14,7 @@ const (
 
 // cosmeticAppearance maps the pet, costume and wings items to their models.
 // The item Model is 1-based: costume N is MLX record N-1, wings N is Wing.MON
-// row N-1 and pet N is Monster/monster.MON row N-1. Zero means none.
+// row N-1 and pet N is Monster/Pet.MON row N-1. Zero means none.
 func (a *App) cosmeticAppearance(ap *scene.Appearance, worn [3][2]uint8) {
 	model := func(i int, want uint8) uint8 {
 		if worn[i][0] != want {

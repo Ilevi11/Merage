@@ -27,6 +27,12 @@ func ItemIcon(typ, icon uint8) (string, UV, bool) {
 		name, columns = "icon_quest2_dds.png", 8
 	case 30, 95:
 		name, columns = "icon_rapis_dds.png", 8
+	case 120: // EP6 pets, wings and costumes (GX cosmetic slots)
+		name, columns = "icon_pet_dds.png", 16
+	case 121:
+		name, columns = "icon_wing_dds.png", 16
+	case 150:
+		name, columns = "icon_duallayer_dds.png", 16
 	}
 	family := itemIconFamily(typ)
 	if name == "" {

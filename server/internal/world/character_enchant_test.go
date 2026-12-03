@@ -18,7 +18,7 @@ func TestInitialShapeEnchantMatchesEquipmentUpdate(t *testing.T) {
 				items := []db.Item{{Bag: 0, Slot: slot, Type: 1, TypeID: 2, Count: 1, CraftName: craft}}
 				shape := buildCharacterShapeGuild(ch, 0, items, 0, "Guild")
 				update := buildCharacterEquipment(ch, items, slot)
-				if len(shape) != 99 || len(update) != 18 {
+				if len(shape) != 108 || len(update) != 18 { // 99 native + 9 GX cosmetic bytes
 					t.Fatalf("wire lengths changed: %d/%d", len(shape), len(update))
 				}
 				start := 23 + int(slot)*3
@@ -32,5 +32,20 @@ func TestInitialShapeEnchantMatchesEquipmentUpdate(t *testing.T) {
 				}
 			})
 		}
+	}
+}
+
+// Cosmetic slots (pet, costume, wings) trail the native shape in slot order
+// and are announced with the same equipment update as native slots.
+func TestShapeCarriesCosmetics(t *testing.T) {
+	ch := &db.Character{ID: 7, Name: "Wings"}
+	items := []db.Item{{Bag: 0, Slot: wingSlot, Type: wingItemType, TypeID: 3, Count: 1}, {Bag: 0, Slot: petSlot, Type: petItemType, TypeID: 9, Count: 1}}
+	shape := buildCharacterShapeGuild(ch, 0, items, 0, "")
+	tail := shape[len(shape)-9:]
+	if !bytes.Equal(tail, []byte{petItemType, 9, 0, 0, 0, 0, wingItemType, 3, 0}) {
+		t.Fatalf("cosmetic tail = %v", tail)
+	}
+	if !visibleEquipmentSlot(wingSlot) || visibleEquipmentSlot(13) {
+		t.Fatal("visible slot set changed")
 	}
 }

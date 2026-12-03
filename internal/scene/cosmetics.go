@@ -12,7 +12,8 @@ import (
 // EP6 cosmetics. Item models are 1-based; zero means nothing is worn.
 //   - Costume N: record N-1 of Character/<race>/<prefix>.MLX.
 //   - Wings N:   row N-1 of Character/wing/Wing.MON, worn on the upper back.
-//   - Pet N:     row N-1 of Monster/monster.MON, following the owner.
+//   - Pet N:     row N-1 of Monster/Pet.MON (GX pet table in the monster
+//     folder format), following the owner.
 
 var costumeKinds = [4]string{"upper", "lower", "foot", "hand"}
 
@@ -183,7 +184,7 @@ func abs32(v float32) float32 {
 	return v
 }
 
-// Pet is a monster.MON creature that follows its owner at a small scale.
+// Pet is a Pet.MON creature that follows its owner at a small scale.
 type Pet struct {
 	*CreatureActor
 	pos    render.V3
@@ -194,7 +195,7 @@ type Pet struct {
 const petScale = .45
 
 func (s *Assets) BuildPet(model1 uint8) (*Pet, error) {
-	row, err := s.creatureRow(&s.petRows, "Monster/monster.MON", model1)
+	row, err := s.creatureRow(&s.petRows, "Monster/Pet.MON", model1)
 	if err != nil {
 		return nil, err
 	}
