@@ -14,15 +14,17 @@ const (
 // ItemDestroyPacket asks the world to delete the given bag items.
 func ItemDestroyPacket(items [][2]uint8) []byte {
 	n := min(len(items), 120)
-	b := make([]byte, 0, 3+2*n)
-	b = append(b, byte(GXItemDestroy), byte(GXItemDestroy>>8), byte(n))
+	w := NewWriter(GXItemDestroy)
+	w.U8(uint8(n))
 	for _, it := range items[:n] {
-		b = append(b, it[0], it[1])
+		w.Raw([]byte{it[0], it[1]})
 	}
-	return b
+	return w.Bytes()
 }
 
 // BagSortPacket asks the world to sort every bag whose bit is clear.
 func BagSortPacket(locked uint8) []byte {
-	return []byte{byte(GXBagSort), byte(GXBagSort >> 8), locked}
+	w := NewWriter(GXBagSort)
+	w.U8(locked)
+	return w.Bytes()
 }
