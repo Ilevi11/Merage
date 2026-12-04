@@ -2,10 +2,9 @@
 
 GM authority comes exclusively from `PS_UserData_Users_Master.Admin`: `0` is
 normal and `1` is GM. It is loaded on world login; changing it requires a new
-session. `AdminLevel` does not grant this role. The distributed seed enables GM
-for its ten test accounts. Existing runtime databases are preserved; the narrow
-SQL in [`server/tools/enable_test_gms.sql`](https://github.com/Spelunkern/Shaiya-GX/blob/c09edbcca1898f3d5865b7feaf56eeca0e16bee4/server/tools/enable_test_gms.sql) can update those named accounts in an
-intentionally selected offline database.
+session. `AdminLevel` does not grant this role. The distributed seed has five
+GM accounts (`admin1`–`admin5`) and five regular accounts (`normal1`–`normal5`).
+Existing runtime databases are preserved.
 
 GM characters display a light-blue `(GM)` prefix (`#66CCFF`) beside their white
 world name when visible to the viewer. GMs start transparent and unattackable

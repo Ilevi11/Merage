@@ -1,6 +1,23 @@
 package db
 
-import "testing"
+import (
+	"fmt"
+	"testing"
+)
+
+func TestSeedTestAccountRoles(t *testing.T) {
+	p := sqliteFixture(t)
+	for i := 1; i <= 5; i++ {
+		var admin bool
+		var level int
+		if err := p.QueryRow(`SELECT Admin,AdminLevel FROM PS_UserData_Users_Master WHERE UserID=?`, fmt.Sprintf("admin%d", i)).Scan(&admin, &level); err != nil || !admin {
+			t.Fatalf("admin%d role = %t (level %d), err %v", i, admin, level, err)
+		}
+		if err := p.QueryRow(`SELECT Admin,AdminLevel FROM PS_UserData_Users_Master WHERE UserID=?`, fmt.Sprintf("normal%d", i)).Scan(&admin, &level); err != nil || admin {
+			t.Fatalf("normal%d role = %t (level %d), err %v", i, admin, level, err)
+		}
+	}
+}
 
 func TestGMGrantRollsBackAllChanges(t *testing.T) {
 	p := sqliteFixture(t)
