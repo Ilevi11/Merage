@@ -163,7 +163,6 @@ var configFields = func() []iniField {
 		intField("VIDEO", "GX_SHARPEN", func(s *ui.ClientSettings) *int { return &s.Sharpen }),
 		intField("VIDEO", "GX_COLOR", func(s *ui.ClientSettings) *int { return &s.ColorGrade }),
 		intField("VIDEO", "GX_AO", func(s *ui.ClientSettings) *int { return &s.AO }),
-		intField("GX", "BAG_LOCK", func(s *ui.ClientSettings) *int { return &s.BagLock }),
 		intField("VIDEO", "SIZE_Y", func(s *ui.ClientSettings) *int { return &s.DisplayMode.Height }),
 		{"VIDEO", "DISPLAY_KIND",
 			func(s *ui.ClientSettings) string { return strconv.Itoa(int(s.DisplayMode.Kind)) },
@@ -217,6 +216,7 @@ var configFields = func() []iniField {
 		boolField("INTERFACE", "CHAT_TRANSPARENT", func(s *ui.ClientSettings) *bool { return &s.ChatTransparent }, false),
 
 		boolField("GX", "ANTI_ALIASING", func(s *ui.ClientSettings) *bool { return &s.AntiAliasing }, false),
+		intField("GX", "BAG_LOCK", func(s *ui.ClientSettings) *int { return &s.BagLock }),
 		boolField("GX", "OTHER_SHADOWS", func(s *ui.ClientSettings) *bool { return &s.OtherShadows }, false),
 		boolField("GX", "MOB_EFFECTS", func(s *ui.ClientSettings) *bool { return &s.MobEffects }, false),
 		boolField("GX", "VSYNC", func(s *ui.ClientSettings) *bool { return &s.VSync }, false),
@@ -294,8 +294,8 @@ func decodeConfigINI(raw []byte) (ui.ClientSettings, error) {
 				if err := f.set(&s, v); err != nil {
 					return s, fmt.Errorf("%s: %w", configININame, err)
 				}
+				break
 			}
-			break
 		}
 	}
 	return s, nil
