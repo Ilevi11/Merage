@@ -35,6 +35,12 @@ func characterControls(in *platform.Input, autoRun bool) movementControls {
 	return c
 }
 
+// opposedStepsInPlace reports Q and E held together with no other travel:
+// the lateral steps cancel, and the original keeps E's right-step pose.
+func opposedStepsInPlace(in *platform.Input, moving, forward, back bool, strafe int) bool {
+	return !moving && !forward && !back && strafe == 0 && !in.SuppressAutoRun && in.Held('Q') && in.Held('E')
+}
+
 func cameraHeading(view, fallback render.V3) render.V3 {
 	view[1] = 0
 	if view.Len() < .0001 {

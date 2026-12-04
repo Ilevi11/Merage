@@ -640,6 +640,11 @@ func (a *App) stepWorld(in *platform.Input, dt float64, lastStep bool) {
 		}
 	}
 	moving := dir.Len() > 0 && speed > 0 && moveDT > 0 && !a.state.Self.Dead
+	// EP5.4 0x43e6c5/0x43eb40: Q and E each add their lateral step, so holding
+	// both cancels the travel, but E runs last and leaves its right-step pose
+	// (0x43ebac), so the character walks right in place.
+	stepInPlace := opposedStepsInPlace(in, moving, forward, back, strafe) &&
+		!blocked && !swimming && !climbFrame && !v.evading && speed > 0 && !a.state.Self.Dead && !a.state.Self.Mounted
 	if climbFrame {
 		moving = climbMoving
 	}
@@ -755,7 +760,7 @@ func (a *App) stepWorld(in *platform.Input, dt float64, lastStep bool) {
 			clip = "003_bstep"
 		case moving && !forward && strafe < 0:
 			clip = "004_lstep"
-		case moving && !forward && strafe > 0:
+		case moving && !forward && strafe > 0, stepInPlace && !airborne:
 			clip = "005_rstep"
 		case moving && v.walking && !compelled:
 			clip = "001_walk"

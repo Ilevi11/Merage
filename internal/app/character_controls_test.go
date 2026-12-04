@@ -144,3 +144,38 @@ func TestOptionsLetsInventoryKeepRightPress(t *testing.T) {
 		t.Fatal("modal confirmation left background hover enabled")
 	}
 }
+
+func TestOpposedStepsWalkRightInPlace(t *testing.T) {
+	c := characterControls(&platform.Input{Down: "QE"}, false)
+	if c.side != 0 || c.forward || c.back {
+		t.Fatal("Q+E did not cancel the lateral step", c)
+	}
+	if !opposedStepsInPlace(&platform.Input{Down: "QE"}, false, false, false, 0) {
+		t.Fatal("Q+E did not keep the right-step pose")
+	}
+	for _, tc := range []struct {
+		in                    platform.Input
+		moving, forward, back bool
+	}{
+		{in: platform.Input{Down: "Q"}},
+		{in: platform.Input{Down: "E"}},
+		{in: platform.Input{Down: "WQE"}, moving: true, forward: true},
+		{in: platform.Input{Down: "SQE"}, moving: true, back: true},
+		{in: platform.Input{Down: "QE", SuppressAutoRun: true}},
+	} {
+		if opposedStepsInPlace(&tc.in, tc.moving, tc.forward, tc.back, 0) {
+			t.Fatal("in-place step outside Q+E alone", tc.in.Down)
+		}
+	}
+
+	a := inputApp()
+	v := a.wv
+	v.facing = render.V3{0, 0, 1}
+	v.moving, v.motion, v.sendT = true, 1, 1
+	start := v.pos
+	in := platform.Input{Down: "QE"}
+	a.updateWorld(&in, 1.0/60)
+	if v.pos != start {
+		t.Fatal("Q+E moved the character", v.pos.Sub(start))
+	}
+}
