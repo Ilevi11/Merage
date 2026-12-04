@@ -28,7 +28,9 @@ from the caster's position at impact along a fixed heading. Both effects use
 the same combat and inventory rules as detail 74. Detail 77 (Mental Storm -
 Distortion) animates the original 27 × 20 scene-warp grid before the HUD in
 Vulkan. The fade and UV offsets follow the EP5 client routines
-`0x54f9a0`, `0x54fa20` and `0x54fba0`.
+`0x54f9a0`, `0x54fa20` and `0x54fba0`. The extracted ranks have
+`SuccessType = 0`, so their stored success percentages do not add a separate
+success roll. Normal accuracy and evasion still apply.
 
 Dance of Death (96) bypasses preparation and chain requirements for its
 duration and uses each skill's normal reuse. Mass Ambush (97) conceals the
