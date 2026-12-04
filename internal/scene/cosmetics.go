@@ -149,11 +149,13 @@ func (w *Wings) Follow(c *Character, moving bool, dt float32) {
 	w.Concealed, w.Hidden = c.Concealed, c.Hidden
 }
 
-// wingBackOffset moves the wing root from the spine to the skin of the back.
-const wingBackOffset = .06
+// wingBackOffset moves the wing root from the spine bone to the skin of the
+// back (the chest is about 0.2 units deep).
+const wingBackOffset = .09
 
-// backPose is the world matrix for back-worn meshes: the chest bone's rest
-// position in body axes, carried by the bone's current motion and the body.
+// backPose is the world matrix for back-worn meshes: the chest bone's frame,
+// expressed in body axes, carried by the body. The idle stance turns the torso
+// 20-30 degrees, so following the bone (not the body) keeps wings on the back.
 // The chest bone comes from chestBone; the choice is cached.
 func (c *Character) backPose() (render.M4, bool) {
 	finals := c.finals()
@@ -167,10 +169,13 @@ func (c *Character) backPose() (render.M4, bool) {
 			return render.M4{}, false
 		}
 	}
-	rest := render.M4(bones[c.backBone].Rest)
+	// Biped spine axes: X runs up the spine, Y across the shoulders and Z out
+	// of the chest. spineToBody maps body axes (Y up, -Z forward) onto them,
+	// so the wings lie flat on the back as the torso turns, leans and bends.
+	spineToBody := render.M4{0, 1, 0, 0, 1, 0, 0, 0, 0, 0, -1, 0, 0, 0, 0, 1}
 	root := render.Identity()
-	root[12], root[13], root[14] = rest[12], rest[13], rest[14]+wingBackOffset
-	return root.Mul(rest.Inverse()).Mul(finals[c.backBone]).Mul(c.World), true
+	root[14] = wingBackOffset
+	return root.Mul(spineToBody).Mul(finals[c.backBone]).Mul(c.World), true
 }
 
 // chestBone walks the spine: from the highest bone near the body axis (the
