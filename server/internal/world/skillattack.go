@@ -1,6 +1,7 @@
 package world
 
 import (
+	"github.com/Spelunkern/Shaiya-GX/internal/proto"
 	"github.com/Spelunkern/Shaiya-GX/internal/skillrange"
 	"time"
 
@@ -323,7 +324,13 @@ func (s *Session) clearBuffsOnDeath() {
 	kept := s.buffs[:0]
 	var removed []uint32
 	var gone []ActiveBuff
+	compelled := s.compelled()
 	for _, b := range s.buffs {
+		if b.Effect == typeEffectDebuff && b.Detail == proto.SkillDetailCompulsion {
+			removed = append(removed, b.ID)
+			gone = append(gone, b)
+			continue
+		}
 		if b.MapCurse || (duelDeath && b.SkillID > 200 && b.SkillLevel != db.NPCSkillWireLevel) {
 			kept = append(kept, b)
 			continue
@@ -336,6 +343,9 @@ func (s *Session) clearBuffsOnDeath() {
 		gone = append(gone, b)
 	}
 	s.buffs = kept
+	if compelled {
+		s.publishCompulsion()
+	}
 	if s.player != nil {
 		s.player.setBattlefieldRunes(s.buffs)
 	}

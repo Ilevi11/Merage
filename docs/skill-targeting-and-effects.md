@@ -13,6 +13,15 @@ has one rank at level 50. These are temporary learning requirements. The data
 keeps native effects, weapon restrictions and class restrictions. Combat and
 visual support for the imported skills is being verified separately.
 
+Detail 74 makes an affected player run toward the caster until the effect
+expires or is removed. Movement input, attacks and spells are blocked during
+that time. Players can still use potions and consumables and change equipment.
+Pursuit stops within 1.5 units and resumes if the caster moves out of reach.
+A missing or dead caster pauses pursuit for the remaining duration. Energy
+Blackhole (341) can pull hostile players in its caster-centered area and deals
+damage to monsters. Mental Storm - Lure (348) targets one hostile player at
+every rank. Blackhole's magic release uses the normal firing cue from EP5.
+
 Single-target heals and buffs use the caster when an enemy is selected. The
 combat selection remains on the enemy, so an offensive skill can follow without
 reselecting it. Valid friendly players keep their selected recipient; stale,

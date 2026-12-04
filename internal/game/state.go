@@ -114,6 +114,8 @@ type Event struct {
 }
 
 type State struct {
+	CompulsionSource       uint32
+	CompulsionSourceIsMob  bool
 	LastAPCardCredit       uint32
 	LastMobSpeech          proto.MobSpeech
 	RaidNotice             string // last 0x1112 raid notice text
@@ -859,6 +861,12 @@ func (s *State) Apply(p []byte) (result Event, applyErr error) {
 			return fail(fmt.Errorf("invalid AP card credit"))
 		}
 		s.LastAPCardCredit = credit
+	case proto.GXCompulsion:
+		if len(p) != 7 {
+			return fail(fmt.Errorf("invalid GX compulsion length"))
+		}
+		r := proto.NewReader(p)
+		s.CompulsionSource, s.CompulsionSourceIsMob = r.U32(), r.U8() != 0
 	case proto.GXMobElement:
 		id, element, err := proto.DecodeMobElement(p)
 		if err != nil {
@@ -1329,6 +1337,7 @@ func (s *State) Apply(p []byte) (result Event, applyErr error) {
 	case proto.MobSpeechText, proto.MobSpeechIndex, proto.ChatNormal, proto.ChatParty, proto.ChatShout, proto.ChatNormalAdmin, proto.ChatWorld, proto.ChatGuild, proto.ChatMap, proto.ChatRaid, proto.ChatWorldShout, proto.ChatWorldAdmin, proto.ChatWhisper, proto.ChatError:
 		return s.applyChatPacket(p, ev)
 	case proto.Logout:
+		s.CompulsionSource, s.CompulsionSourceIsMob = 0, false
 		s.Party = PartyState{}
 		s.Guild = GuildState{}
 		s.Relics = nil

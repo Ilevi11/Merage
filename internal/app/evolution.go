@@ -47,7 +47,7 @@ func (a *App) updateEvolutionBar(in *platform.Input, w, h int) bool {
 		return false
 	}
 	cell := ui.QuickPotionCell(in.MouseX, in.MouseY, x, y)
-	if !in.Clicked || cell < 0 || a.world == nil || a.state.Self.Mounted {
+	if !in.Clicked || cell < 0 || a.world == nil || a.state.Self.Mounted || a.state.CompulsionSource != 0 {
 		return true
 	}
 	action := a.state.Evolution.Actions[cell]

@@ -22,9 +22,9 @@ func (s *Session) degenerated() bool {
 	return false
 }
 
-// cannotAct: stunned, asleep or transformed users cannot attack or use spells.
+// cannotAct blocks attacks and spells during loss of character control.
 // They can still use consumables and change equipment, which do not ask this.
-func (s *Session) cannotAct() bool { return s.actionBlocked() || s.degenerated() }
+func (s *Session) cannotAct() bool { return s.actionBlocked() || s.degenerated() || s.compelled() }
 
 func (s *Session) transformedMob() uint16 { return s.activeForm().mob }
 

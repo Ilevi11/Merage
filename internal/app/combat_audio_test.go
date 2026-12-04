@@ -49,6 +49,12 @@ func TestSkillReleaseSpecialCasesAndSecondaryResults(t *testing.T) {
 		}
 	}
 
+	blackhole := sdata.Skill{Animation: 102, Attack: 3, Effect: 3, Target: 6}
+	action := scene.SkillAction(blackhole.Animation, blackhole.Attack, blackhole.Effect, 0, 0)
+	if scene.SkillActionSound(action) != "ef_in_firing01.ogg" || len(skillReleaseSounds(341, blackhole, 1)) != 0 {
+		t.Fatal("Energy Blackhole should use only the magic release cue")
+	}
+
 	def.Animation = 101
 	a := inputApp()
 	a.sound = &audio.Engine{}

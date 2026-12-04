@@ -343,7 +343,10 @@ func (a *App) stepWorld(in *platform.Input, dt float64, lastStep bool) {
 		v.restoreCameraZoomLimit()
 	}
 	dashing := a.updateSkillDashes()
-	a.updateQueuedSkill(in)
+	compelled := a.state.CompulsionSource != 0
+	if !compelled {
+		a.updateQueuedSkill(in)
+	}
 	if a.wv != v {
 		return
 	}
@@ -373,6 +376,10 @@ func (a *App) stepWorld(in *platform.Input, dt float64, lastStep bool) {
 	v.mouselook = in.RightDown
 	yaw, pitch := v.cameraInput(in, dt, a.lastMouseX, a.lastMouseY)
 	a.lastMouseX, a.lastMouseY = in.MouseX, in.MouseY
+	if compelled {
+		// Camera and UI receive the original input. Only locomotion uses this copy.
+		in = &platform.Input{SuppressAutoRun: true}
+	}
 	backEvade := false
 	evadeMotion := uint8(0)
 	if in.SuppressAutoRun {
@@ -544,6 +551,13 @@ func (a *App) stepWorld(in *platform.Input, dt float64, lastStep bool) {
 			}
 		}
 	}
+	if compelled && !blocked {
+		dir, remaining = a.compulsionDirection()
+		forward = dir.Len() > 0
+		if forward {
+			v.facing = dir.Norm()
+		}
+	}
 	v.visualFacing = render.V3{}
 	if v.evading && (v.self == nil || !v.self.PlayingAction(v.evadeAction) || a.state.Self.Dead || blocked || swimming) {
 		v.evading = false
@@ -631,7 +645,7 @@ func (a *App) stepWorld(in *platform.Input, dt float64, lastStep bool) {
 			v.visualFacing = horizontal
 		}
 		dir = horizontal
-		if swimming {
+		if swimming && !compelled {
 			dir = swimDirection(dir, v.target().Sub(v.eye), forward, intent.back)
 			diving = dir[1] < -0.02
 		}
@@ -645,7 +659,7 @@ func (a *App) stepWorld(in *platform.Input, dt float64, lastStep bool) {
 			}
 		} else if !forward && strafe != 0 && !a.state.Self.Mounted {
 			speed = directionalStepSpeed(a.state.Self.Speed, false)
-		} else if v.walking {
+		} else if v.walking && !compelled {
 			speed /= 2
 		}
 		if a.state.Self.IsGM && a.state.GMTurbo {
@@ -738,7 +752,7 @@ func (a *App) stepWorld(in *platform.Input, dt float64, lastStep bool) {
 			clip = "004_lstep"
 		case moving && !forward && strafe > 0:
 			clip = "005_rstep"
-		case moving && v.walking:
+		case moving && v.walking && !compelled:
 			clip = "001_walk"
 		case moving:
 			clip = "002_run"
@@ -775,7 +789,7 @@ func (a *App) stepWorld(in *platform.Input, dt float64, lastStep bool) {
 			motion = 3
 		case !forward && strafe > 0:
 			motion = 4
-		case !v.walking || swimming:
+		case !v.walking || swimming || compelled:
 			motion = 1
 		}
 	}

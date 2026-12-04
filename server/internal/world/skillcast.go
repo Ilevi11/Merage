@@ -203,6 +203,13 @@ func (s *Session) beginSkill(op packet.Opcode, k db.CharacterSkill, def *db.Skil
 	}
 	ch := s.char
 	number := k.Number
+	if def.TypeEffect == typeEffectDebuff && def.TypeDetail == proto.SkillDetailCompulsion {
+		if def.TargetType != targetTypeEnemiesNearCaster && op != opUserSkillPvP {
+			s.sendSkillMessage(k.SkillID, 317)
+			return
+		}
+		op = opUserSkillPvP
+	}
 	if def.TargetType == proto.SkillTargetRaid && !proto.SupportsRaidSkillTarget(def.TypeEffect) {
 		s.sendSkillMessage(k.SkillID, 317)
 		return
@@ -521,7 +528,7 @@ func (s *Session) buffSnapshot() []db.AppliedBuff {
 func (s *Session) buffSnapshotExcept(exclude func(*ActiveBuff) bool) []db.AppliedBuff {
 	var rows []db.AppliedBuff
 	for _, b := range s.buffs {
-		if b.MapCurse || b.Form.kind != proto.FormNone && b.Form.kind != proto.FormDegeneration || exclude != nil && exclude(&b) {
+		if b.MapCurse || b.Effect == typeEffectDebuff && b.Detail == proto.SkillDetailCompulsion || b.Form.kind != proto.FormNone && b.Form.kind != proto.FormDegeneration || exclude != nil && exclude(&b) {
 			continue
 		}
 		rows = append(rows, db.AppliedBuff{SkillID: b.SkillID, Level: b.SkillLevel, LeftSeconds: uint32(max(time.Until(b.EndsAt), 0) / time.Second)})

@@ -145,6 +145,9 @@ func (a *App) applyWorldPacket(p []byte) {
 	if previousPhase == game.PhaseLoading && a.state.Phase == game.PhaseInWorld {
 		a.rememberCharacterSlot()
 	}
+	if ev.Op == proto.GXCompulsion && a.state.CompulsionSource != 0 {
+		a.beginCompulsion()
+	}
 	if ev.Op == proto.GXOxygen {
 		a.oxygenAt = a.clock
 		return

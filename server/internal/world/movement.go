@@ -186,6 +186,10 @@ func (s *Session) handleCharacterMove(p []byte) {
 	z, _ := packet.F32(p[13:])
 	ch := s.char
 	oldX, oldZ := ch.PosX, ch.PosZ
+	if !s.compulsionMoveAllowed(x, z) {
+		s.correctMovement("movement must approach the compulsion source")
+		return
+	}
 	if x != oldX || z != oldZ {
 		s.pendingSkill = nil
 	}
@@ -231,7 +235,7 @@ func (s *Session) handleCharacterMove(p []byte) {
 	s.partyMove()
 	s.duelCheckMove()
 	// A gated map (0x020A refusals) is left to the explicit portal request.
-	if !s.blocksGMMapPortal() {
+	if !s.blocksGMMapPortal() && !s.compelled() {
 		if portal, ok := s.usablePortal(x, y, z, nil); ok && s.portalGate(portal.TargetMapID) == 0 {
 			s.applyTeleport(s.destinationZone(portal.TargetMapID), portal.TargetX, portal.TargetY, portal.TargetZ, "portal teleport")
 			return
@@ -249,6 +253,9 @@ func (s *Session) handleCharacterMove(p []byte) {
 }
 
 func (s *Session) handleEnteredPortal(index uint8) {
+	if s.compelled() {
+		return
+	}
 	if s.char == nil || s.blocksGMMapPortal() {
 		return
 	}

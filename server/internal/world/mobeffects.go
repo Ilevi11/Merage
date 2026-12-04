@@ -4,6 +4,7 @@ import (
 	"math"
 	"time"
 
+	"github.com/Spelunkern/Shaiya-GX/internal/proto"
 	"github.com/Spelunkern/Shaiya-GX/internal/skillchance"
 	"github.com/Spelunkern/Shaiya-GX/server/internal/db"
 	"github.com/Spelunkern/Shaiya-GX/server/internal/packet"
@@ -218,7 +219,7 @@ func MobCombatByID(mapID uint16, id uint32) (mobCombat, bool) {
 // refreshes; a higher level (levels 1-3) replaces a lower one; a lower one
 // is ignored. Returns the 0x0609 packet when the mob's speed changed.
 func ApplyMobEffect(mapID uint16, id, casterID uint32, def *db.SkillDef) (speed []byte, ok bool) {
-	if def.TypeEffect != typeEffectDebuff {
+	if def.TypeEffect != typeEffectDebuff || def.TypeDetail == proto.SkillDetailCompulsion {
 		return nil, false
 	}
 	s := shard(mapID)

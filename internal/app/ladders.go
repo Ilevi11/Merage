@@ -18,7 +18,7 @@ func (a *App) sendLadderMode(mode uint8) {
 }
 func (a *App) updateLadderMovement(in *platform.Input, forward, back bool, strafe int, blocked bool, speed float32, dt float64) (bool, bool) {
 	v := a.wv
-	unavailable := a.state.Self.Dead || a.state.Self.Mounted || blocked || speed == 0
+	unavailable := a.state.CompulsionSource != 0 || a.state.Self.Dead || a.state.Self.Mounted || blocked || speed == 0
 	if v.ladder.Active && (unavailable || in.HasKey(platform.KeySpace) || strafe != 0 || v.travel) {
 		v.ladder.Active = false
 		v.ladderRetryAt = a.clock + .4

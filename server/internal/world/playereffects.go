@@ -68,6 +68,23 @@ func (s *Session) addEffect(def *db.SkillDef, casterMob uint32, sourceUser ...ui
 		b.CasterUser = sourceUser[0]
 	}
 	s.buffs = append(s.buffs, b)
+	if b.Effect == typeEffectDebuff && b.Detail == proto.SkillDetailCompulsion {
+		s.autoAttack, s.pendingSkill = false, nil
+		s.attackMoveUntil, s.movement.dashUntil = time.Time{}, time.Time{}
+		s.cancelMove()
+		s.cancelVehicleCast()
+		s.endMyShop()
+		if s.player != nil {
+			if s.player.vehicleState().State == proto.VehiclePassenger {
+				s.dismount()
+			}
+			if s.player.IsSitting() {
+				s.player.SetSitting(false)
+				s.broadcastNear(buildCharacterMotion(s.char.ID, proto.MotionStandUp), "stand for forced movement", true)
+			}
+		}
+		s.publishCompulsion()
+	}
 	if s.player != nil {
 		s.player.setBattlefieldRunes(s.buffs)
 	}
@@ -164,7 +181,7 @@ func (s *Session) speeds() playerSpeeds {
 		if wc, ok := equippedWeaponCombat(s.items); ok {
 			at = wc.AttackTime
 		}
-		if s.cast == nil && !s.degenerated() { // a transformed user cannot attack
+		if s.cast == nil && !s.degenerated() && !s.compelled() {
 			sp.attack = attackspeed.Tier(at, st.AttackSpeed)
 		}
 		if m == 0 {
@@ -225,6 +242,7 @@ func (s *Session) removeEffects(match func(*ActiveBuff) bool, why string) {
 
 func (s *Session) removeEffectsInternal(match func(*ActiveBuff) bool, why string, includeMapCurses bool) {
 	before := s.speeds()
+	source, mob := s.compulsionSource()
 	kept := s.buffs[:0]
 	var removed []ActiveBuff
 	for i := range s.buffs {
@@ -237,6 +255,9 @@ func (s *Session) removeEffectsInternal(match func(*ActiveBuff) bool, why string
 	s.buffs = kept
 	if len(removed) == 0 {
 		return
+	}
+	if next, isMob := s.compulsionSource(); next != source || isMob != mob {
+		s.publishCompulsion()
 	}
 	if s.player != nil {
 		s.player.setBattlefieldRunes(s.buffs)

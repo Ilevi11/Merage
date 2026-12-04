@@ -156,6 +156,9 @@ func (a *App) pickupNearest() bool {
 }
 
 func (a *App) attackTarget() bool {
+	if a.state.CompulsionSource != 0 {
+		return true
+	}
 	if a.state.Self.Dead {
 		a.wv.sitAttack = 0
 		return true

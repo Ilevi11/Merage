@@ -114,6 +114,14 @@ A skill's listed success chance is an additional roll. For example, an 80%
 hit chance and a 50% skill success chance give a 40% chance to land, assuming
 the target can be affected. Blocks and monster skill immunities still apply.
 
+## Forced movement
+
+Energy Blackhole (341) can force hostile players in its area to approach the
+caster. Monsters in range can take its damage. Mental Storm - Lure (348)
+applies the same forced movement to one hostile player. While the effect lasts,
+the affected player can use potions and consumables and change equipment.
+Attacks, spells and manual movement are disabled until the effect ends.
+
 ## When monsters cast
 
 Each attack opportunity with a routine spell ready and in range gives the

@@ -1061,7 +1061,7 @@ func (s *Session) handleMapLoaded() {
 // handleMotion (0x0506): sit/stand persist; other motions are one-shot.
 // The sender gets its own echo, which the client needs to play it.
 func (s *Session) handleMotion(p []byte) {
-	if len(p) < 3 || s.char == nil {
+	if len(p) < 3 || s.char == nil || s.compelled() {
 		return
 	}
 	motion := p[2]

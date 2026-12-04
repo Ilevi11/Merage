@@ -460,7 +460,7 @@ func (a *App) actionPacket(index int) []byte {
 }
 
 func (a *App) learnedSkillPacket(k proto.LearnedSkill) []byte {
-	if a.state.Self.Mounted || a.state.Evolution.Generation != 0 {
+	if a.state.CompulsionSource != 0 || a.state.Self.Mounted || a.state.Evolution.Generation != 0 {
 		return nil
 	}
 	def := a.skillDefs[sdata.SkillKey{ID: k.ID, Level: k.Level}]
@@ -483,9 +483,8 @@ func (a *App) learnedSkillPacket(k proto.LearnedSkill) []byte {
 	}
 	target := a.resolveSkillTarget(def)
 	if def.Target == 6 && def.Effect != 2 && def.Effect != 4 {
-		// A caster-centred area is valid with no selected victim; keep the mob
-		// opcode so its recipients are resolved by the server's area route.
-		return proto.UseSkillPacket(k.Number, 0, false)
+		// Caster-centred areas need no selected victim. Compulsion also hits hostile players.
+		return proto.UseSkillPacket(k.Number, 0, def.Effect == 3 && def.Detail == proto.SkillDetailCompulsion)
 	}
 	if !a.validSkillTarget(def, target) {
 		if a.friendlyMob(a.state.Entities[target]) {

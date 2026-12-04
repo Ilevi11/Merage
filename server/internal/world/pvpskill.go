@@ -1,6 +1,7 @@
 package world
 
 import (
+	"github.com/Spelunkern/Shaiya-GX/internal/proto"
 	"github.com/Spelunkern/Shaiya-GX/internal/skillrange"
 	"time"
 
@@ -250,9 +251,8 @@ func (s *Session) applyUserSkillHit(h pendingUserHit, stats CharacterStats) bool
 		attacker.QueueUserHit(pendingUserHit{AttackerID: ch.ID, Reflected: true,
 			Damage: [3]uint32{uint32(dealt[0]), uint32(dealt[1]), uint32(dealt[2])}})
 	}
-	if !killed && sk.TypeEffect == typeEffectDebuff {
-		if _, ok := s.addEffect(sk, 0); ok {
-			s.buffs[len(s.buffs)-1].CasterUser = h.AttackerID
+	if !killed && sk.TypeEffect == typeEffectDebuff && (!mirrored || sk.TypeDetail != proto.SkillDetailCompulsion) {
+		if _, ok := s.addEffect(sk, 0, h.AttackerID); ok {
 			if lapisDebuff {
 				send(code, shown, [3]uint16{}, "pvp skill")
 			}

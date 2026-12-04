@@ -101,3 +101,8 @@ publish a selection, 1 to ask for an ally's selection) followed by a
 little-endian uint32. The reply contains the ally ID and target ID, both
 uint32. World checks group membership, shared map and visibility before
 replying. A target ID of zero represents an empty selection.
+
+GX `0x7F31` sends the active detail 74 movement source to the affected player.
+The payload is a `uint32` actor ID and a `uint8` kind (0 for player, 1 for
+monster). A zero actor ID clears forced movement. Movement samples still use
+`0x0501` and World validates their direction against the caster's position.
