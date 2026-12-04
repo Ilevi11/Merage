@@ -11,7 +11,7 @@ import (
 func TestLootFilesRoundTripBothBoxTypes(t *testing.T) {
 	rows := []itemboxes.Box{
 		{Index: 1, Description: "Grade; weighted", BoxType: itemboxes.Normal, ItemType: itemboxes.Grade,
-			Rewards: []itemboxes.Reward{{Item: 55, Chance: 1}, {Item: 73, Chance: 999}}},
+			Rewards: []itemboxes.Reward{{Item: 5000, Chance: 1}, {Item: 73, Chance: 999}}},
 		{Index: 2, Description: "Direct // independent", BoxType: itemboxes.Independent, ItemType: itemboxes.Direct,
 			Rewards: []itemboxes.Reward{{Item: 100131, Chance: 1}, {Item: 100132, Chance: worlddrops.RollRange}}},
 	}
@@ -19,11 +19,20 @@ func TestLootFilesRoundTripBothBoxTypes(t *testing.T) {
 	if err != nil || !itemboxes.Equal(parsed, rows) {
 		t.Fatalf("boxes changed in INI: %v, %v", parsed, err)
 	}
-	drops := []worlddrops.Rule{{Index: 1, Description: "A; B // C", Grade: 11, MinLevel: 10, MaxLevel: 20, DropChance: 1}}
+	drops := []worlddrops.Rule{{Index: 1, Description: "A; B // C", Grade: 5000, MinLevel: 10, MaxLevel: 20, DropChance: 1}}
 	got, err := ParseWorldDrops(EncodeWorldDrops(drops))
 	if err != nil || !slices.Equal(drops, got) {
 		t.Fatalf("drops changed in INI: %v, %v", got, err)
 	}
+	drops[0].Grade = 5001
+	if _, err := ParseWorldDrops(EncodeWorldDrops(drops)); err == nil {
+		t.Fatal("world drops accepted grade 5001")
+	}
+	rows[0].Rewards[0].Item = 5001
+	if _, err := ParseItemBoxes(EncodeItemBoxes(rows)); err == nil {
+		t.Fatal("grade box accepted grade 5001")
+	}
+
 }
 
 func TestNoticeFileRetainsBothSchedulesAndLiteralMessage(t *testing.T) {

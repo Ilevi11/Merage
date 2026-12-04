@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/Spelunkern/Shaiya-GX/internal/worlddrops"
+	"github.com/Spelunkern/Shaiya-GX/server/internal/db"
 )
 
 func TestWorldDropRollsUseInclusiveRangesAndIndependentExactChances(t *testing.T) {
@@ -42,5 +43,29 @@ func TestWorldDropRollsUseInclusiveRangesAndIndependentExactChances(t *testing.T
 		if n != len(tt.rolls) || !slices.Equal(got, tt.drops) {
 			t.Fatalf("draws=%d drops=%v, want %v", n, got, tt.drops)
 		}
+	}
+}
+
+func TestLootCatalogIncludesGrade5000(t *testing.T) {
+	originalDefs := db.MustDefs()
+	originalGrades := dropCatalog.grades
+	t.Cleanup(func() {
+		db.SetDefsForTest(originalDefs)
+		dropCatalog.mu.Lock()
+		dropCatalog.grades = originalGrades
+		dropCatalog.mu.Unlock()
+	})
+	included := &db.ItemDef{Type: 1, TypeID: 1, Grade: 5000}
+	excluded := &db.ItemDef{Type: 1, TypeID: 2, Grade: 5001}
+	db.SetDefsForTest(&db.Defs{Items: map[db.ItemKey]*db.ItemDef{
+		{Type: 1, TypeID: 1}: included,
+		{Type: 1, TypeID: 2}: excluded,
+	}})
+	buildDropCatalog()
+	if got := pickGradeItem(5000); got != included {
+		t.Fatalf("grade 5000 returned %v, want %v", got, included)
+	}
+	if got := pickGradeItem(5001); got != nil {
+		t.Fatalf("grade 5001 returned %v", got)
 	}
 }

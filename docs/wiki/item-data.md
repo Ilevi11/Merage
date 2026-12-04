@@ -22,6 +22,8 @@ The server quote is read-only. It uses the same functions as execution; the
 client checks request serials and inventory snapshots before accepting a reply.
 Selecting a gray material hint never grants an item or authorizes an operation.
 
+Loot grades range from 1 to 5000 for monster drops, world drops and boxes that roll by grade.
+
 ## Synchronizing the installed item catalog
 
 The installed customized EP5 `Item.SData` is the authoring source for item
