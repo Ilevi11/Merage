@@ -49,6 +49,8 @@ func refreshPlayerTooltip(key sdata.SkillKey, d *sdata.Skill) {
 	duration := d.KeepSeconds()
 	radius := d.ApplyRange
 	switch {
+	case key.ID == 366 && d.Effect == 4 && d.Detail == 98 && duration > 0:
+		d.Description = fmt.Sprintf("Blocks incoming debuff skills, including their damage and status effects, for %s.", skillDuration(duration))
 	case d.Effect == 2 && (d.Detail == 41 && d.Heal[0] > 0 || d.Detail == 42):
 		subject := "the target"
 		switch d.Target {

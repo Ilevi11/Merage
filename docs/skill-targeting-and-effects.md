@@ -165,3 +165,11 @@ for its first pulse after two seconds. Each subsequent pulse doubles that
 damage, up to 30,000 per affected pool. Only full intervals count, including
 a pulse due exactly at expiry. Reapplying the effect starts a new sequence.
 Deadly Poison Shot uses this rule on player and monster targets.
+
+### Elemental skins
+
+Flame Skin, Aqua Skin, Earth Skin and Storm Skin (359–362) use detail 95 to
+set the caster's effective defense element. Expiry or removal restores the
+equipped chest armor's element, or neutral defense if there is no armor.
+Etain Shield's tooltip shows its rank's duration and describes incoming
+debuff damage and status protection.

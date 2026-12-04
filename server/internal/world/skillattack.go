@@ -359,6 +359,9 @@ func (s *Session) clearBuffsOnDeath() {
 		s.send(w.MustFinish(), "0x050E buff removed by death")
 	}
 	for _, b := range gone {
+		if b.Effect == typeEffectBuff && b.Detail == 95 {
+			s.removeElement(b)
+		}
 		s.partyEffect(false, b.SkillID, b.SkillLevel)
 	}
 	if len(removed) > 0 {

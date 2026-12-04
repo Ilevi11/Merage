@@ -28,3 +28,18 @@ func TestCombatSkillDescriptionsUseEffectivePercentages(t *testing.T) {
 		}
 	}
 }
+
+func TestEtainShieldTooltipStatesDebuffProtection(t *testing.T) {
+	for rank, duration := range []uint16{15, 20, 25} {
+		key := sdata.SkillKey{ID: 366, Level: uint8(rank + 1)}
+		defs := map[sdata.SkillKey]sdata.Skill{
+			key: {Name: "Etain Shield", Effect: 4, Detail: 98, KeepTime: duration,
+				Description: "Renders you invincible."},
+		}
+		refreshSkillTooltips(defs, false)
+		want := "Blocks incoming debuff skills, including their damage and status effects, for " + skillDuration(uint32(duration)) + "."
+		if got := defs[key].Description; got != want {
+			t.Fatalf("rank %d tooltip = %q, want %q", key.Level, got, want)
+		}
+	}
+}

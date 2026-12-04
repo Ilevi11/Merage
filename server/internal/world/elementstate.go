@@ -53,9 +53,7 @@ func (s *Session) removeElement(b ActiveBuff) {
 		}
 		e.attack = base.AttackAttr
 	case b.Effect == typeEffectBuff && b.Detail == 95:
-		if e.armor.Present {
-			e.defense = base.DefenseAttr
-		}
+		e.defense = base.DefenseAttr
 		e.defenseSkill = false
 		for _, remaining := range s.buffs {
 			if remaining.Effect == typeEffectBuff && remaining.Detail == 95 {

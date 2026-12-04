@@ -185,7 +185,7 @@ Sources include `CUser::AttackDamage` (`0x0044d540` / `0x00457030`) and
 | Skill detail | Role |
 |---:|---|
 | 94, buff | Sets the attack element, including an explicit neutral override |
-| 95, buff | Sets the defense element |
+| 95, buff | Sets the defense element (Flame Skin, Aqua Skin, Earth Skin and Storm Skin) |
 | 68, debuff | Clears the defense element temporarily |
 
 These fields are **event state**, following native application and removal.
@@ -197,6 +197,7 @@ They are not recomputed by blindly replaying whichever elemental buffs remain:
   self-refresh does not remove them. Linked-gem changes on the same equipped
   instance retain an active protected attack override.
 - Removing detail 94 restores the current weapon element.
+- Removing detail 95 without upper-body armor restores neutral defense.
 - Removing detail 95 or 68 restores the current armor element, even if a different
   elemental buff remains listed. Replaying that old buff would differ from EP5.
 - Original armor removal/addition protection is retained while detail 95 is
