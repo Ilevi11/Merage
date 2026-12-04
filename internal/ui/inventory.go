@@ -107,6 +107,7 @@ type Inventory struct {
 	DockOrigin  func(w, h int) (x, y int, active bool)
 	frame, bag  *render.Texture
 	lock        *render.Texture // GX lock icons (closed, open); optional
+	gxTabs      *render.Texture // GX bag tabs: 5 numerals x (normal, hover, active); optional
 	tabs        [2]*render.Texture
 	close       Button
 	hover, held int
@@ -119,6 +120,9 @@ func NewInventory(t Textures) (*Inventory, error) {
 	v.close = nativeClose(ld.get("talk1_close_button.png"), 231, 8)
 	if tex, err := t.Interface("gx_inven_lock.png"); err == nil {
 		v.lock = tex
+	}
+	if tex, err := t.Interface("gx_inven_tabs.png"); err == nil {
+		v.gxTabs = tex
 	}
 	return v, ld.err
 }
@@ -150,7 +154,17 @@ func (v *Inventory) Draw(s render.QuadDrawer, f *Font, w, h int, bag uint8, mone
 func (v *Inventory) DrawTools(s render.QuadDrawer, f *Font, w, h int, bag uint8, money uint32, locked uint8, free int) {
 	x, y := v.Origin(w, h)
 	s.Draw(v.frame, float32(x), float32(y), 256, 486, 0, 0, 1, 486.0/512, white)
-	for i := 0; i < 5; i++ {
+	for i := 0; v.gxTabs != nil && i < 5; i++ {
+		row := float32(0)
+		switch {
+		case uint8(i+1) == bag:
+			row = 2
+		case i == v.hover:
+			row = 1
+		}
+		s.Draw(v.gxTabs, float32(x+11+i*47), float32(y+254), 48, 24, float32(i)/5, row/3, float32(i+1)/5, (row+1)/3, white)
+	}
+	for i := 0; v.gxTabs == nil && i < 5; i++ {
 		selected := uint8(i+1) == bag
 		sheet, dy, gx, gu := 1, 257, 16, float32(.5)
 		if selected {
