@@ -216,3 +216,10 @@ recipient retains its stats and basic attack, and uses the temporary NPC skills
 by clicking the bar above quick potions. An empty slot stays empty. The NPC
 skill uses its catalog’s damage, effects, range and reuse. The grant expires
 with the form, and recasting the buff does not reset an active reuse timer.
+
+### Doubling poison
+
+Deadly Poison Shot uses periodic damage type 12. Its first poison pulse uses
+the configured Time Damage after two seconds. Later pulses double up to
+30,000 per pool and stop at the last full two-second interval. A fresh
+application starts the sequence again.

@@ -37,6 +37,7 @@ type ActiveBuff struct {
 	Form                   formLook
 	CasterUser             uint32 // the user that applied a debuff (its damage counts as theirs)
 	prevTick               time.Time
+	poisonPulse            uint8
 	Abilities              [3]buffAbility
 	HealHP, HealSP, HealMP uint32
 	nextTickAt             time.Time // zero: no heal component

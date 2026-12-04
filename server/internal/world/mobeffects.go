@@ -40,10 +40,11 @@ const (
 
 // MobEffect is one skill applied to a mob.
 type MobEffect struct {
-	Def      *db.SkillDef
-	CasterID uint32
-	endsAt   time.Time
-	prevTick time.Time
+	Def         *db.SkillDef
+	CasterID    uint32
+	endsAt      time.Time
+	prevTick    time.Time
+	poisonPulse uint8
 }
 
 // mobMods are CMob::SetSkillAbility's runtime changes.
@@ -241,6 +242,7 @@ func ApplyMobEffect(mapID uint16, id, casterID uint32, def *db.SkillDef) (speed 
 				continue
 			}
 			if e.Def.SkillLevel == def.SkillLevel {
+				e.poisonPulse = 0
 				e.CasterID, e.prevTick, e.endsAt = casterID, now, now.Add(time.Duration(def.KeepSeconds)*time.Second)
 				if def.TypeDetail == detailVisionFix {
 					m.AggroTarget = casterID
@@ -386,7 +388,34 @@ func tickMobEffects(now time.Time) []MobEffectOutcome {
 			for j := 0; j < len(m.Effects); {
 				e := m.Effects[j]
 				expired := !e.endsAt.After(now)
-				if e.Def.TypeDetail == detailTimeDamage && (expired || now.Sub(e.prevTick) >= effectTick) {
+				if e.Def.TypeDetail == detailTimeDamage && e.Def.TimeDamageType == timeDamageDoubling {
+					through := now
+					if expired {
+						through = e.endsAt
+					}
+					for {
+						dmg, due := nextDoublingPoisonPulse(e.Def, &e.prevTick, &e.poisonPulse, through)
+						if !due {
+							break
+						}
+						m.Effects[j].prevTick, m.Effects[j].poisonPulse = e.prevTick, e.poisonPulse
+						if dmg[0] > 0 {
+							count := len(m.Effects)
+							if hit(&e, [3]int32{dmg[0]}, uint32(dmg[0])) {
+								break
+							}
+							if len(m.Effects) != count {
+								// The damage woke the mob and removed sleep effects.
+								for j > 0 && (j >= len(m.Effects) || m.Effects[j].Def != e.Def) {
+									j--
+								}
+							}
+						}
+					}
+					if m.CurrentHP == 0 {
+						break
+					}
+				} else if e.Def.TypeDetail == detailTimeDamage && (expired || now.Sub(e.prevTick) >= effectTick) {
 					dmg := mobTimeDamage(e.Def, [3]uint32{m.CurrentHP}, [3]uint32{m.MaxHP}, now.Sub(e.prevTick))
 					m.Effects[j].prevTick = now
 					if dmg[0] > 0 && hit(&e, [3]int32{dmg[0]}, uint32(dmg[0])) {

@@ -157,3 +157,11 @@ restoration/chaining, localized framed obstacle failures, the native alpha
 curve, native target-effect codecs, visibility filtering and removal. GL checks
 use original icons; the disposable N2 suite queries real player and mob effects
 through the encrypted connection.
+
+## Doubling poison
+
+Periodic damage type 12 (detail 61) uses the configured Time Damage values
+for its first pulse after two seconds. Each subsequent pulse doubles that
+damage, up to 30,000 per affected pool. Only full intervals count, including
+a pulse due exactly at expiry. Reapplying the effect starts a new sequence.
+Deadly Poison Shot uses this rule on player and monster targets.
