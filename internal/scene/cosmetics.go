@@ -125,8 +125,10 @@ func creatureAction(c *CreatureActor, action int) int {
 	return 6
 }
 
-// Follow poses the wings on the wearer: the chest bone's position with the
-// body's orientation and height scale, flapping faster while moving.
+// Follow poses the wings on the wearer. The mesh is authored in body space
+// around the chest bone, so the wings take that bone's full motion relative to
+// its rest pose: they bend, twist and bob with every animation. The flap
+// animation speeds up while moving.
 func (w *Wings) Follow(c *Character, moving bool, dt float32) {
 	if w == nil || c == nil {
 		return
@@ -139,43 +141,50 @@ func (w *Wings) Follow(c *Character, moving bool, dt float32) {
 		w.assets.Missing[err.Error()] = true
 	}
 	w.CreatureActor.Update(dt)
-	w.World = c.World
-	if p, ok := c.backAnchor(); ok {
-		w.World[12], w.World[13], w.World[14] = p[0], p[1], p[2]
+	if m, ok := c.backPose(); ok {
+		w.World = m
+	} else {
+		w.World = c.World
 	}
 	w.Concealed, w.Hidden = c.Concealed, c.Hidden
 }
 
-// backAnchor is the animated position of the upper spine: the bone nearest the
-// body axis between 72% and 86% of the skeleton's height (the chest bone the
-// EP6 wing meshes are authored around). The choice is cached.
-func (c *Character) backAnchor() (render.V3, bool) {
+// wingBackOffset moves the wing root from the spine to the skin of the back.
+const wingBackOffset = .06
+
+// backPose is the world matrix for back-worn meshes: the chest bone's rest
+// position in body axes, carried by the bone's current motion and the body.
+// The chest bone is the one nearest the body axis between 72% and 86% of the
+// skeleton's rest height; the choice is cached.
+func (c *Character) backPose() (render.M4, bool) {
 	finals := c.finals()
-	if len(finals) == 0 {
-		return render.V3{}, false
+	if c.clip == nil || len(finals) == 0 || len(c.clip.ani.Bones) != len(finals) {
+		return render.M4{}, false
 	}
-	if c.backBone == 0 || c.backBone >= len(finals) {
+	bones := c.clip.ani.Bones
+	if c.backBone <= 0 || c.backBone >= len(finals) {
 		top := float32(0)
-		for _, m := range finals {
-			top = max(top, m[13])
+		for _, b := range bones {
+			top = max(top, b.Rest[13])
 		}
 		best, bestScore := -1, float32(1e9)
-		for i, m := range finals {
-			if m[13] < top*.72 || m[13] > top*.86 {
+		for i, b := range bones {
+			if b.Rest[13] < top*.72 || b.Rest[13] > top*.86 {
 				continue
 			}
-			score := abs32(m[12]) + abs32(m[14])
-			if score < bestScore {
+			if score := abs32(b.Rest[12]) + abs32(b.Rest[14]); score < bestScore {
 				best, bestScore = i, score
 			}
 		}
 		if best < 0 {
-			return render.V3{}, false
+			return render.M4{}, false
 		}
 		c.backBone = best
 	}
-	m := finals[c.backBone].Mul(c.World)
-	return render.V3{m[12], m[13], m[14]}, true
+	rest := render.M4(bones[c.backBone].Rest)
+	root := render.Identity()
+	root[12], root[13], root[14] = rest[12], rest[13], rest[14]+wingBackOffset
+	return root.Mul(rest.Inverse()).Mul(finals[c.backBone]).Mul(c.World), true
 }
 
 func abs32(v float32) float32 {
