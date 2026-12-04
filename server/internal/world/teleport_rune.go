@@ -3,16 +3,41 @@ package world
 import (
 	"time"
 
+	"github.com/Spelunkern/Shaiya-GX/internal/catalogfiles"
 	"github.com/Spelunkern/Shaiya-GX/server/internal/db"
 )
 
 const specialTeleportRune = 47
 const guildHouseCreateType = "H"
 
+type teleportRuneDestination struct {
+	MapID   uint16
+	X, Y, Z float32
+}
+
+var teleportRunes map[int16][2]teleportRuneDestination
+
 type teleportRuneCast struct {
 	item  db.Item
-	npcID int16
+	index int16
 	ends  time.Time
+}
+
+func loadTeleportRunes() error {
+	rules, err := catalogfiles.Read(catalogfiles.TeleportRunesPath(gameDataDir()), catalogfiles.ParseTeleportRunes)
+	if err != nil {
+		return err
+	}
+	runes := make(map[int16][2]teleportRuneDestination, len(rules))
+	for _, r := range rules {
+		a, b := r.Light, r.Fury
+		runes[r.Index] = [2]teleportRuneDestination{
+			{MapID: a.MapID, X: float32(a.X), Y: float32(a.Y), Z: float32(a.Z)},
+			{MapID: b.MapID, X: float32(b.X), Y: float32(b.Y), Z: float32(b.Z)},
+		}
+	}
+	teleportRunes = runes
+	return nil
 }
 
 func (s *Session) canCastTeleportRune() bool {
@@ -41,18 +66,12 @@ func (s *Session) activeGuildHouse() uint32 {
 
 // A configured house destination automatically requires the user's own
 // operational house, regardless of which item references the destination.
-func (s *Session) resolveTeleportRune(npcID int16) (uint16, [3]float32, uint32, string) {
-	if npcID <= 0 || s.faction > FactionDark {
+func (s *Session) resolveTeleportRune(index int16) (uint16, [3]float32, uint32, string) {
+	targets, ok := teleportRunes[index]
+	if !ok || s.faction > FactionDark {
 		return 0, [3]float32{}, 0, "This teleport rune has no destination."
 	}
-	npc := findNpcDef(npcTypeGatekeeper, uint16(npcID))
-	if npc == nil || npc.Type != npcTypeGatekeeper {
-		return 0, [3]float32{}, 0, "This teleport rune has no destination."
-	}
-	d := npc.Gates[s.faction] // Native slots 1 and 2 are the Light and Fury destinations.
-	if d.empty() {
-		return 0, [3]float32{}, 0, "This teleport rune has no destination."
-	}
+	d := targets[s.faction]
 	z, ok := mapConfig.Zones[d.MapID]
 	if !ok || !s.canEnterMap(d.MapID, s.char.Level) || !s.teleportPortalAllowed(d.MapID) {
 		return 0, [3]float32{}, 0, "This destination is unavailable."
@@ -129,7 +148,7 @@ func (s *Session) tickTeleportRune(now time.Time) {
 		s.refuseTeleportRune("The teleport rune is no longer in that slot.")
 		return
 	}
-	mapID, dest, guildID, reason := s.resolveTeleportRune(cast.npcID)
+	mapID, dest, guildID, reason := s.resolveTeleportRune(cast.index)
 	if reason != "" {
 		s.refuseTeleportRune(reason)
 		return

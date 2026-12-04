@@ -7,7 +7,7 @@
     "GX_Auctions": 1,
     "GX_QuestStartTerms": 0,
     "GX_ResetSkillCooldowns": 0,
-    "GX_SchemaMigrations": 46,
+    "GX_SchemaMigrations": 47,
     "GX_SessionHandoff": 0,
     "GX_TeleportPoints": 4,
     "PS_GameData_BanChars": 0,
@@ -50,5 +50,5 @@
     "PS_UserData_Users_Master": 10,
     "Rapture_LoginLog": 1476
   },
-  "sha256": "b1990e079d40b6c7b983da064dc8d98ca30347b69a2e55d02034ab5203eb9063"
+  "sha256": "b069b91318863039d4eb5a10b7e674f6bab172fdfa272e806ea03b7da878b6d3"
 }

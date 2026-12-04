@@ -255,6 +255,11 @@ var migrations = []migration{
 		  AND TypeEffect=4 AND TypeDetail=82 AND AbilityType1=48`},
 	{45, "ep5_class_skills_test_levels", ep5TestSkillsMigration},
 	{46, "retire_ep5_test_skills", retireEP5TestSkillsMigration},
+	{47, "restore_teleport_rune_ini_indices", `
+		UPDATE PS_GameDefs_Items SET ReqVg=ReqVg-61
+		WHERE Special=47 AND (ItemID, ReqVg) IN
+			(VALUES (100131,62),(100132,63),(100133,64),(100138,65),(100169,66));
+	`},
 }
 
 // Base user_version=1 remains compatible with the distributed development seed.

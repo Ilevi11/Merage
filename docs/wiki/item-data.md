@@ -10,7 +10,7 @@
 | Item requirements, hammer ReqVg, stack limits | SQL `PS_GameDefs_Items` in the selected server DB | Restart world |
 | Item names, descriptions, icons and native flags shown by client | External `data/Item/Item.SData` | Restart client |
 | Client stackability matching SQL | `data/Item/Item.SData` | Restart client |
-| Teleport rune destinations | `ReqVg` in both item catalogs and gatekeeper slots in `NpcQuest.SData` | Restart World |
+| Teleport rune destinations | `ReqVg` in both item catalogs and faction routes in `TeleportRunes.ini` | Restart World |
 | Mall display / actual products | Client Cash.SData / SQL ProductList | Restart affected component |
 
 The last consecutive level in each SQLite table sets its cap. The shipped
