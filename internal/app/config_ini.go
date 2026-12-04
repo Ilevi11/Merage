@@ -159,6 +159,7 @@ func volumeField(section, key string, p func(*ui.ClientSettings) *float64) iniFi
 var configFields = func() []iniField {
 	f := []iniField{
 		intField("VIDEO", "SIZE_X", func(s *ui.ClientSettings) *int { return &s.DisplayMode.Width }),
+		intField("VIDEO", "UI_SIZE", func(s *ui.ClientSettings) *int { return &s.UISize }),
 		intField("VIDEO", "SIZE_Y", func(s *ui.ClientSettings) *int { return &s.DisplayMode.Height }),
 		{"VIDEO", "DISPLAY_KIND",
 			func(s *ui.ClientSettings) string { return strconv.Itoa(int(s.DisplayMode.Kind)) },

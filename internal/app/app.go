@@ -752,10 +752,15 @@ func (a *App) Update(in *platform.Input, w, h int, dt float64) {
 		a.clock += dt
 		return
 	}
+	if in.Ctrl && in.Wheel != 0 && a.screen == screenWorld {
+		a.stepUISize(in.Wheel > 0)
+		in.Wheel = 0
+	}
 	// Below the 1024x768 design the whole UI shrinks in proportion: it works in
 	// a virtual window of the design size and the pointer is converted to it.
+	// GX: the player's interface size enlarges it the same way.
 	a.physW, a.physH = w, h
-	if scale := a.uiScale(w, h); scale < 1 {
+	if scale := a.uiScale(w, h); scale != 1 {
 		virtual := *in
 		virtual.MouseX, virtual.MouseY = int(float64(in.MouseX)/scale), int(float64(in.MouseY)/scale)
 		if a.screen != screenWorld {
@@ -985,7 +990,7 @@ func (a *App) drawFrame(w, h int) error {
 func (a *App) drawInterface(w, h int) {
 	a.physW, a.physH = w, h
 	render.SetUIScale(1)
-	if scale := a.uiScale(w, h); scale < 1 {
+	if scale := a.uiScale(w, h); scale != 1 {
 		render.SetUIScale(scale)
 		w, h = int(math.Round(float64(w)/scale)), int(math.Round(float64(h)/scale))
 	}
@@ -1269,4 +1274,38 @@ func (a *App) worldUIHidden() bool {
 }
 
 // uiScale is ui.UIScale: windows smaller than 1024x768 draw the UI shrunk.
-func (a *App) uiScale(w, h int) float64 { return float64(ui.UIScale(w, h)) }
+func (a *App) uiScale(w, h int) float64 {
+	base := float64(ui.UIScale(w, h))
+	size := a.clientSettings().UISize
+	if base < 1 || size <= 100 {
+		return base
+	}
+	// Enlarge, but keep the virtual window at least the 1024x768 design.
+	k := math.Min(float64(size)/100, math.Min(float64(w)/1024, float64(h)/768))
+	return math.Max(1, math.Round(k*100)/100)
+}
+
+// stepUISize changes the interface size by 10% (100-200%) and saves it.
+func (a *App) stepUISize(up bool) {
+	if a.gameMenu == nil {
+		return
+	}
+	s := &a.gameMenu.Settings
+	size := max(s.UISize, 100)
+	if up {
+		size = min(size+10, 200)
+	} else {
+		size = max(size-10, 100)
+	}
+	if size == max(s.UISize, 100) {
+		return
+	}
+	s.UISize = size
+	a.saveClientSettings()
+	shown := int(math.Round(a.uiScale(a.physW, a.physH) * 100))
+	text := fmt.Sprintf("حجم الواجهة: %d%%", size)
+	if shown < size {
+		text += fmt.Sprintf(" (شاشتك تسمح لين %d%%)", shown)
+	}
+	a.state.AddChat(game.ChatLine{Text: text})
+}

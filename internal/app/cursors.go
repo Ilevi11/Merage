@@ -39,7 +39,7 @@ func (a *App) LoadCursors(window *platform.Window) *platform.Cursors {
 // path to the crosshair (07.png): no skill, approach or assignment state ever
 // selects it, so GX never shows it. Windows and the bottom UI keep the arrow.
 func (a *App) CursorIndex(w, h int) int {
-	if scale := a.uiScale(w, h); scale < 1 && a.screen == screenWorld {
+	if scale := a.uiScale(w, h); scale != 1 && a.screen == screenWorld {
 		w, h = int(math.Round(float64(w)/scale)), int(math.Round(float64(h)/scale))
 	}
 	a.hoveredMob = 0

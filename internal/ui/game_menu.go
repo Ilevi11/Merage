@@ -92,6 +92,8 @@ type ClientSettings struct {
 	WarningMsg                             bool
 	RejectBattle, RejectParty, RejectTrade bool
 	ShakeScreen, WordBalloon, HideDamage   bool
+	// GX: interface size in percent (Ctrl+mouse wheel); 0 or 100 is normal.
+	UISize int `json:",omitempty"`
 }
 
 func DefaultClientSettings() ClientSettings {

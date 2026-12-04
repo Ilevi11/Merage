@@ -84,6 +84,7 @@ type Input struct {
 	WriteClipboard   func(string)
 	WindowClosed     func() // presentation callback for native close controls
 	Shift            bool
+	Ctrl             bool    // a Control key is held (GX: Ctrl+wheel sizes the UI)
 	MiddlePressed    bool    // middle button pressed this frame
 	Released         string  // released A..Z, for native double-tap controls
 	RightDown        bool    // right button held
@@ -359,6 +360,7 @@ func (q *InputQueue) Frame() Input {
 			mods |= modifier.flag
 		}
 	}
+	in.Ctrl = mods&glfw.ModControl != 0
 	numberRowOffset := 0
 	if thirdBarModifier(mods) {
 		numberRowOffset = 20
