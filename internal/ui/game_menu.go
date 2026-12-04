@@ -97,6 +97,7 @@ type ClientSettings struct {
 	// GX scene enhancement levels 0-3 (/gfx): sharpening, colour grade and
 	// ambient occlusion.
 	Sharpen, ColorGrade, AO int
+	BagLock                 int // GX: bit per bag (1-5) kept out of the sort
 }
 
 func DefaultClientSettings() ClientSettings {

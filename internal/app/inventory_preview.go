@@ -6,11 +6,12 @@ import (
 
 	"github.com/Spelunkern/Shaiya-GX/internal/render"
 	"github.com/Spelunkern/Shaiya-GX/internal/scene"
+	"github.com/Spelunkern/Shaiya-GX/internal/ui"
 )
 
 const equipmentPreviewFOV = 34 * math.Pi / 180
 
-// The full-body opening starts below the title at y=33 and ends at the bags.
+// The full-body opening is ui.InventoryPreviewRect; the actor fills all of it.
 // Fit height, not the wider bind-pose arm span, to preserve the reference size.
 // A separate actor owns its idle time, sharing only cached geometry/assets.
 func (a *App) drawInventoryPreview(w, h int) {
@@ -36,7 +37,8 @@ func (a *App) drawInventoryPreview(w, h int) {
 		v.previewFrameCenter, v.previewFrameDistance = v.preview.InventoryFrame(equipmentPreviewFOV, ap.HeightScale())
 		v.previewFrameAppearance = ap
 	}
-	a.drawFramedActor(v.preview, ap, x+54, y+33, 136, 217, w, h, 0, v.previewFrameCenter, v.previewFrameDistance)
+	r := ui.InventoryPreviewRect
+	a.drawFramedActor(v.preview, ap, x+r[0], y+r[1], r[2], r[3], w, h, 0, v.previewFrameCenter, v.previewFrameDistance)
 }
 
 func (a *App) drawEquipmentActor(actor *scene.Character, ap scene.Appearance, x, y, width, height, w, h int) {

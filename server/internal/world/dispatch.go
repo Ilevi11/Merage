@@ -100,6 +100,10 @@ func (s *Session) dispatch(op packet.Opcode, p []byte) error {
 		s.handleItemCompose(p)
 	case packet.RemoveItem:
 		s.handleDropItem(p)
+	case packet.Opcode(proto.GXItemDestroy):
+		s.handleItemDestroy(p)
+	case packet.Opcode(proto.GXBagSort):
+		s.handleBagSort(p)
 	case packet.AddItem:
 		s.handlePickupItem(p)
 	case packet.ItemBagToBag:

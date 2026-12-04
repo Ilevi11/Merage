@@ -2,13 +2,14 @@ package ui
 
 import "testing"
 
-func TestInventoryNativeCellsAndGaps(t *testing.T) {
+func TestInventoryCellsAndGaps(t *testing.T) {
 	for _, tc := range []struct {
 		bag, slot  uint8
 		x, y, size int
 	}{
 		{1, 0, 15, 283, 32}, {5, 23, 210, 400, 32},
-		{0, 0, 24, 53, 32}, {0, 5, 196, 133, 32}, {0, 8, 191, 53, 16}, {0, 13, 215, 53, 16},
+		{0, 0, 16, 50, 28}, {0, 5, 212, 50, 28}, {0, 8, 58, 224, 20}, {0, 13, 212, 215, 28},
+		{0, 14, 212, 182, 28}, {0, 15, 16, 215, 28}, {0, 16, 212, 149, 28},
 	} {
 		x, y, size, ok := InventoryCell(tc.bag, tc.slot)
 		if !ok || x != tc.x || y != tc.y || size != tc.size {
@@ -24,17 +25,42 @@ func TestInventoryNativeCellsAndGaps(t *testing.T) {
 			t.Fatalf("hit=%v %v", key, ok)
 		}
 	}
-	for _, p := range [][2]int{{47, 283}, {15, 315}, {250, 400}, {190, 52}, {166, 52}, {156, 213}} {
+	for _, p := range [][2]int{{47, 283}, {15, 315}, {250, 400}, {120, 120}, {46, 60}} {
 		if _, ok := InventoryHit(p[0], p[1], 1); ok {
 			t.Fatalf("gap %v selected an item", p)
 		}
 	}
-	for _, slot := range []uint8{14, 15, 16} {
-		if _, _, _, ok := InventoryCell(0, slot); ok {
-			t.Fatalf("invented equipment slot %d", slot)
-		}
+	if _, _, _, ok := InventoryCell(0, 17); ok {
+		t.Fatal("invented equipment slot")
 	}
 	if _, _, _, ok := InventoryCell(1, 24); ok {
 		t.Fatal("invented bag slot")
+	}
+	// No equipment cell overlaps another or the preview opening.
+	r := InventoryPreviewRect
+	for i, a := range equipmentCells {
+		for j, b := range equipmentCells {
+			if i != j && a[0] < b[0]+b[2] && b[0] < a[0]+a[2] && a[1] < b[1]+b[2] && b[1] < a[1]+a[2] {
+				t.Fatalf("cells %d and %d overlap", i, j)
+			}
+		}
+		if a[0] < r[0]+r[2] && r[0] < a[0]+a[2] && a[1] < r[1]+r[3] && r[1] < a[1]+a[2] {
+			t.Fatalf("cell %d covers the preview", i)
+		}
+	}
+}
+
+func TestInventoryToolsAndLocks(t *testing.T) {
+	if InventoryTool(20, 460) != InventoryToolSort || InventoryTool(50, 460) != InventoryToolTrash || InventoryTool(100, 460) != InventoryToolNone {
+		t.Fatal("tool buttons")
+	}
+	for bag := range 5 {
+		x, y, size := inventoryLockRect(bag)
+		if InventoryLock(x+size/2, y+size/2) != bag {
+			t.Fatalf("lock %d", bag)
+		}
+	}
+	if InventoryLock(20, 265) != -1 {
+		t.Fatal("tab body is not a lock")
 	}
 }

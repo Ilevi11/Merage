@@ -317,6 +317,7 @@ type App struct {
 	combatNotice      string
 	combatNoticeUntil float64
 	inventory         inventoryView
+	trash             trashView
 	status            statusView
 	skills            skillsView
 	buffs             buffsView
@@ -1152,6 +1153,7 @@ func (a *App) backToLogin(msg string) {
 		a.factionUI.Reset()
 	}
 	a.inventory = inventoryView{}
+	a.trash = trashView{}
 	a.teleportStone = teleportStoneView{}
 	a.summonRune = summonRuneView{}
 	if a.summonMessage != nil {

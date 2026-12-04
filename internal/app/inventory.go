@@ -72,6 +72,15 @@ func (a *App) updateInventory(in *platform.Input, w, h int) bool {
 	v.advanceItemDrag(in)
 	x, y := a.inventoryUI.Origin(w, h)
 	captured := panelPointer(in, x, y, ui.InventoryWidth, ui.InventoryHeight)
+	if a.trash.confirming {
+		return a.updateTrash(in, w, h)
+	}
+	if !v.dragging && a.updateTrash(in, w, h) {
+		return true
+	}
+	if !v.dragging && a.inventoryTools(in, w, h) {
+		return true
+	}
 	var closed bool
 	v.bag, closed = a.inventoryUI.Update(in, w, h, v.bag)
 	if in.Pressed {
@@ -80,6 +89,7 @@ func (a *App) updateInventory(in *platform.Input, w, h int) bool {
 	if closed {
 		v.open = false
 		v.cancelItemPointer()
+		a.trash.open, a.trash.staged, a.trash.snapshot = false, nil, nil
 		return true
 	}
 	if v.pending || a.shop.pending {
@@ -125,6 +135,9 @@ func (a *App) updateInventory(in *platform.Input, w, h int) bool {
 	if in.Clicked {
 		pressedItem, dragged := v.pressedItem, v.dragging
 		v.cancelItemPointer()
+		if dragged && a.trashDrop(in, w, h, v.source) {
+			return true
+		}
 		key, hit := v.hover, v.hovered
 		if tab := ui.InventoryBagTab(in.MouseX-x, in.MouseY-y); dragged && tab >= 0 {
 			bag := uint8(tab + 1)
@@ -187,10 +200,17 @@ func (a *App) drawInventory(w, h int) {
 	}
 	x, y := a.inventoryUI.Origin(w, h)
 	a.clearTooltipUnderPanel(x, y, ui.InventoryWidth, ui.InventoryHeight)
-	a.inventoryUI.Draw(a.sprites, a.font, w, h, v.bag, a.state.Details.Money, "")
+	a.inventoryUI.DrawTools(a.sprites, a.font, w, h, v.bag, a.state.Details.Money, a.bagLocks(), a.freeBagSlots())
+	if tool := ui.InventoryTool(a.lastMouseX-x, a.lastMouseY-y); tool != ui.InventoryToolNone {
+		tx, ty, size := ui.InventoryToolRect(tool)
+		a.sprites.Draw(a.white, float32(x+tx), float32(y+ty), float32(size), float32(size), 0, 0, 1, 1, [4]float32{1, 1, 1, .15})
+	}
 
 	a.drawInventoryPreview(w, h)
-	a.inventoryUI.DrawCosmeticSlots(a.sprites, a.font, w, h)
+	a.inventoryUI.DrawCosmeticSlots(a.sprites, a.font, w, h, func(slot uint8) bool {
+		_, ok := a.state.Inventory[[2]uint8{0, slot}]
+		return ok
+	})
 	for key, it := range a.state.Inventory {
 		if key[0] != 0 && key[0] != v.bag {
 			continue
@@ -212,6 +232,7 @@ func (a *App) drawInventory(w, h int) {
 			a.font.DrawOutlined(a.sprites, text, cx+size-a.font.Width(text), cy+size-14, white)
 		}
 	}
+	a.drawTrash(w, h)
 	if v.dragging && v.selected {
 		return // the dragged icon is drawn last, over every panel and bar
 	}
