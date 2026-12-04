@@ -62,21 +62,17 @@ func LoadSky(a *Assets, w *world.WLD) *Sky {
 		return a.Texture(original)
 	}
 	s.DomeTex = tex(w.Sky)
-	// GX: an equirectangular sky photo (Sky/gx_panorama.png, e.g. a Poly
-	// Haven "puresky" HDRI tonemapped to PNG) replaces the gradient dome and
-	// the cloud planes on outdoor maps. Without it the original sky is used.
-	const pano = "Sky/gx_panorama.png"
-	if s.DomeTex != nil {
-		if _, ok := a.Arc.Lookup(pano); ok {
-			if t := a.Texture(pano); t != nil {
-				v, idx := panoramaSphere(9000, 64, 32)
-				s.Dome, s.DomeTex = a.newMesh(v, idx), t
-				s.Overcast = tex("sky_001.bmp")
-				vertices, indices := SkyCloudQuad(0)
-				s.quad = a.newMesh(vertices[:], indices[:])
-				return s
-			}
-		}
+	// GX: an equirectangular sky photo replaces the gradient dome and the
+	// cloud planes. Sky/gx_<sky>.jpg overrides one map's sky; the shared
+	// Sky/gx_panorama.jpg (a Poly Haven "puresky" tonemapped photo) is used
+	// only on the blue daytime skies, so dusk, red and dark maps keep theirs.
+	if t := panoramaTexture(a, w.Sky); t != nil && s.DomeTex != nil {
+		v, idx := panoramaSphere(9000, 64, 32)
+		s.Dome, s.DomeTex = a.newMesh(v, idx), t
+		s.Overcast = tex("sky_001.bmp")
+		vertices, indices := SkyCloudQuad(0)
+		s.quad = a.newMesh(vertices[:], indices[:])
+		return s
 	}
 	s.Overcast = tex("sky_001.bmp")
 	s.Clouds[0], s.Clouds[1] = tex(w.CloudA), tex(w.CloudB)
@@ -179,4 +175,27 @@ func panoramaSphere(radius float32, columns, rows int) ([]render.Vertex, []uint3
 		}
 	}
 	return v, idx
+}
+
+// daylightSkies are the original blue gradient domes the shared panorama
+// stands in for.
+var daylightSkies = map[string]bool{"sky": true, "sky_a1": true, "sky_a2": true, "sky_b2": true}
+
+func panoramaTexture(a *Assets, sky string) *render.Texture {
+	stem := strings.ToLower(strings.TrimSuffix(path.Base(strings.TrimSpace(sky)), path.Ext(sky)))
+	if stem == "" || stem == "." {
+		return nil
+	}
+	files := []string{"Sky/gx_" + stem + ".jpg"}
+	if daylightSkies[stem] {
+		files = append(files, "Sky/gx_panorama.jpg")
+	}
+	for _, f := range files {
+		if _, ok := a.Arc.Lookup(f); ok {
+			if t := a.Texture(f); t != nil {
+				return t
+			}
+		}
+	}
+	return nil
 }
