@@ -1,6 +1,7 @@
 package scene
 
 import (
+	"math"
 	"path"
 	"strings"
 
@@ -61,6 +62,22 @@ func LoadSky(a *Assets, w *world.WLD) *Sky {
 		return a.Texture(original)
 	}
 	s.DomeTex = tex(w.Sky)
+	// GX: an equirectangular sky photo (Sky/gx_panorama.png, e.g. a Poly
+	// Haven "puresky" HDRI tonemapped to PNG) replaces the gradient dome and
+	// the cloud planes on outdoor maps. Without it the original sky is used.
+	const pano = "Sky/gx_panorama.png"
+	if s.DomeTex != nil {
+		if _, ok := a.Arc.Lookup(pano); ok {
+			if t := a.Texture(pano); t != nil {
+				v, idx := panoramaSphere(9000, 64, 32)
+				s.Dome, s.DomeTex = a.newMesh(v, idx), t
+				s.Overcast = tex("sky_001.bmp")
+				vertices, indices := SkyCloudQuad(0)
+				s.quad = a.newMesh(vertices[:], indices[:])
+				return s
+			}
+		}
+	}
 	s.Overcast = tex("sky_001.bmp")
 	s.Clouds[0], s.Clouds[1] = tex(w.CloudA), tex(w.CloudB)
 	for _, c := range s.Clouds {
@@ -134,4 +151,32 @@ func (s *Sky) DrawWeather(r *render.Scene3D, eye render.V3, overcast float32) {
 		r.DrawUnlit(s.quad, s.Clouds[i], cloud, cloudOpacity, [2]float32{s.cloudUV[i], s.cloudUV[i]})
 	}
 	r.EndSky()
+}
+
+// panoramaSphere is a UV sphere whose texture coordinates are the
+// equirectangular projection of each vertex direction: u around the horizon,
+// v from the zenith (0) to the nadir (1). The seam column is duplicated so u
+// runs 0..1 without wrapping across a face.
+func panoramaSphere(radius float32, columns, rows int) ([]render.Vertex, []uint32) {
+	v := make([]render.Vertex, 0, (columns+1)*(rows+1))
+	for r := 0; r <= rows; r++ {
+		lat := math.Pi * float64(r) / float64(rows) // 0 at the zenith
+		y, ring := math.Cos(lat), math.Sin(lat)
+		for c := 0; c <= columns; c++ {
+			lon := 2 * math.Pi * float64(c) / float64(columns)
+			x, z := ring*math.Sin(lon), ring*math.Cos(lon)
+			dir := render.V3{float32(x), float32(y), float32(z)}
+			v = append(v, render.Vertex{Pos: dir.Scale(radius), Normal: dir.Scale(-1),
+				UV: [2]float32{float32(c) / float32(columns), float32(r) / float32(rows)}})
+		}
+	}
+	idx := make([]uint32, 0, columns*rows*6)
+	for r := 0; r < rows; r++ {
+		for c := 0; c < columns; c++ {
+			a := uint32(r*(columns+1) + c)
+			b := a + uint32(columns+1)
+			idx = append(idx, a, b, a+1, a+1, b, b+1)
+		}
+	}
+	return v, idx
 }
