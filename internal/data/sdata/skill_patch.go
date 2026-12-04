@@ -166,6 +166,33 @@ func RemoveRetiredPlayerSkills(raw []byte) ([]byte, SkillCatalogReport, error) {
 	return out, rep, err
 }
 
+// RemoveEP5TestSkills blanks the imported ranks without reserving their IDs.
+// This is a one-time player catalog edit, never a load-time filter.
+func RemoveEP5TestSkills(raw []byte) ([]byte, SkillCatalogReport, error) {
+	var report SkillCatalogReport
+	groups, slots, err := readSkillCatalog(raw)
+	if err != nil {
+		return nil, report, err
+	}
+	for _, slot := range slots {
+		key := slot.key()
+		if key.ID < 340 || key.ID > 366 || key.ID == 357 || key.Level < 1 || key.Level > 3 || key.ID == 358 && key.Level > 1 {
+			continue
+		}
+		report.RetiredLevels = append(report.RetiredLevels, key)
+		slot.name, slot.desc, slot.rec, slot.changed = "", "", make([]byte, skillRecordSize), true
+	}
+	if len(report.RetiredLevels) == 0 {
+		return raw, report, nil
+	}
+	out, err := writeSkillCatalog(groups, slots)
+	if err != nil {
+		return nil, report, err
+	}
+	out, err = EncodeLike(raw, out)
+	return out, report, err
+}
+
 func retirePlayerSkillSlots(slots []*skillSlot, report *SkillCatalogReport) {
 	for _, s := range slots {
 		if RetiredPlayerSkill(uint16(s.id)) && (!s.blank() || s.name != "" || s.desc != "") {

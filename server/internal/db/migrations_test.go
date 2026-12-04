@@ -174,3 +174,49 @@ func TestRemoveGrowthModesKeepsAllocatedPointsAndClaims(t *testing.T) {
 		t.Fatalf("account faction changed: faction=%d legacy=%d err=%v", country, maxGrow, err)
 	}
 }
+
+func TestRetireEP5TestSkillsPreservesOtherRanksAndNPCs(t *testing.T) {
+	p, err := sql.Open("sqlite", ":memory:")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer p.Close()
+	_, err = p.Exec(`
+		CREATE TABLE PS_GameDefs_Skills(SkillID INTEGER, SkillLevel INTEGER);
+		CREATE TABLE PS_GameDefs_NpcSkills(SkillID INTEGER, Rank INTEGER);
+		CREATE TABLE PS_GameData_CharSkills(CharID INTEGER, SkillID INTEGER, SkillLevel INTEGER, Number INTEGER, Del INTEGER);
+		CREATE TABLE PS_GameData_CharQuickSlots(CharID INTEGER, Number INTEGER, Bag INTEGER);
+		CREATE TABLE PS_GameData_CharApplySkills(CharID INTEGER, SkillID INTEGER, SkillLevel INTEGER);
+		CREATE TABLE GX_ResetSkillCooldowns(CharID INTEGER, SkillID INTEGER);
+		INSERT INTO PS_GameDefs_Skills VALUES (344,1),(344,4),(357,1),(358,1),(358,2);
+		INSERT INTO PS_GameDefs_NpcSkills VALUES (344,1);
+		INSERT INTO PS_GameData_CharSkills VALUES (1,344,1,3,0),(1,358,1,4,1),(1,50,1,4,0);
+		INSERT INTO PS_GameData_CharQuickSlots VALUES (1,3,100),(1,4,100),(1,3,1);
+		INSERT INTO PS_GameData_CharApplySkills VALUES (1,344,1),(1,344,100);
+		INSERT INTO GX_ResetSkillCooldowns VALUES (1,344),(1,50);
+	`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err = p.Exec(retireEP5TestSkillsMigration); err != nil {
+		t.Fatal(err)
+	}
+	for query, want := range map[string]int{
+		"SELECT COUNT(*) FROM PS_GameDefs_Skills WHERE (SkillID=344 AND SkillLevel=4) OR SkillID=357 OR (SkillID=358 AND SkillLevel=2)": 3,
+		"SELECT COUNT(*) FROM PS_GameDefs_Skills":                                    3,
+		"SELECT COUNT(*) FROM PS_GameDefs_NpcSkills WHERE SkillID=344":               1,
+		"SELECT COUNT(*) FROM PS_GameData_CharSkills WHERE SkillID=50":               1,
+		"SELECT COUNT(*) FROM PS_GameData_CharSkills":                                1,
+		"SELECT COUNT(*) FROM PS_GameData_CharQuickSlots WHERE Bag=100 AND Number=3": 0,
+		"SELECT COUNT(*) FROM PS_GameData_CharQuickSlots":                            2,
+		"SELECT COUNT(*) FROM PS_GameData_CharApplySkills WHERE SkillLevel=100":      1,
+		"SELECT COUNT(*) FROM PS_GameData_CharApplySkills":                           1,
+		"SELECT COUNT(*) FROM GX_ResetSkillCooldowns WHERE SkillID=50":               1,
+		"SELECT COUNT(*) FROM GX_ResetSkillCooldowns":                                1,
+	} {
+		var got int
+		if err := p.QueryRow(query).Scan(&got); err != nil || got != want {
+			t.Errorf("%s: got %d, want %d, error %v", query, got, want, err)
+		}
+	}
+}

@@ -123,7 +123,7 @@ func TestEP5CatalogPvPDebuffsAllRanks(t *testing.T) {
 	ch.ID, ch.PosX = 894178, ch.PosX+3
 	caster := RegisterPlayer(ch, nil, false, FactionDark, victim.out, victim.logger)
 	t.Cleanup(caster.Unregister)
-	defs := db.MustDefs()
+	defs := loadEP5CatalogFixture(t)
 	for _, id := range []uint16{341, 343, 348, 349, 350, 352, 354} {
 		for rank := uint8(1); rank <= 3; rank++ {
 			t.Run(fmt.Sprintf("%d/%d", id, rank), func(t *testing.T) {
@@ -182,7 +182,7 @@ func TestEP5CatalogPvPDebuffsAllRanks(t *testing.T) {
 
 func TestEP5CatalogRECAbsorptionAndDanceAllRanks(t *testing.T) {
 	s, _ := potentialSession(t)
-	defs := db.MustDefs()
+	defs := loadEP5CatalogFixture(t)
 	for rank := uint8(1); rank <= 3; rank++ {
 		for _, id := range []uint16{343, 344} {
 			def := defs.Skill(id, rank)
@@ -233,7 +233,8 @@ func TestEP5DanceOfDeathReleasesPreparedChainImmediately(t *testing.T) {
 }
 
 func TestEP5MentalImpactTurnsMobAndFrostBarrierPulses(t *testing.T) {
-	s, defs := lapisSession(t)
+	s, _ := lapisSession(t)
+	defs := loadEP5CatalogFixture(t)
 	id, _ := lapisMob(t, s, defs)
 	m, _ := MobByID(s.char.MapID, id)
 	s.char.PosX, s.char.PosY, s.char.PosZ = m.PosX, m.PosY, m.PosZ

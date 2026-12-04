@@ -247,7 +247,8 @@ func TestInactiveElementalLapisGiveNoOtherBonusOrTriggeredSkill(t *testing.T) {
 }
 
 func TestEP5ElementalSkinsApplyAndClear(t *testing.T) {
-	s, defs := lapisSession(t)
+	s, _ := lapisSession(t)
+	defs := loadEP5CatalogFixture(t)
 	for id := uint16(359); id <= 362; id++ {
 		for rank := uint8(1); rank <= 3; rank++ {
 			def := defs.Skill(id, rank)

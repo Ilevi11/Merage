@@ -42,7 +42,8 @@ func TestCompulsionPvPHitAndExpiry(t *testing.T) {
 }
 
 func TestEnergyBlackholeDamagesMobsWithoutCompellingThem(t *testing.T) {
-	s, defs := lapisSession(t)
+	s, _ := lapisSession(t)
+	defs := loadEP5CatalogFixture(t)
 	id, _ := lapisMob(t, s, defs)
 	m, _ := MobByID(s.char.MapID, id)
 	s.char.PosX, s.char.PosY, s.char.PosZ = m.PosX, m.PosY, m.PosZ

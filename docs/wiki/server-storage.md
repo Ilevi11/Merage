@@ -97,6 +97,7 @@ published migration; append a new version.
 | 41 | `rename_class_stats` | Renames the class progression table to `PS_GameDefs_ClassStats`, preserving its rows |
 | 42 | `retire_cosmetic_items` | Backs up the runtime and removes retired item families 120 and 150 from active catalogs, storage and listings |
 | 45 | `ep5_class_skills_test_levels` | Adds 26 EP5 class skills at temporary learning levels 50, 55 and 60. Mass Ambush has a single rank at 50. |
+| 46 | `retire_ep5_test_skills` | Removes the 76 imported player ranks and their character references. NPC skill definitions and the effect implementations remain available. |
 
 The migration ledger is separate from legacy user_version. The shipped seed contains the active schema. Existing installations upgrade their
 runtime in place with a verified backup. Back up before

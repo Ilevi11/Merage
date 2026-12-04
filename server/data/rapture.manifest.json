@@ -7,7 +7,7 @@
     "GX_Auctions": 1,
     "GX_QuestStartTerms": 0,
     "GX_ResetSkillCooldowns": 0,
-    "GX_SchemaMigrations": 42,
+    "GX_SchemaMigrations": 46,
     "GX_SessionHandoff": 0,
     "GX_TeleportPoints": 4,
     "PS_GameData_BanChars": 0,
@@ -40,8 +40,8 @@
     "PS_GameDefs_MobItems": 22266,
     "PS_GameDefs_Mobs": 2474,
     "PS_GameDefs_NpcSkills": 348,
-    "PS_GameDefs_ProductList": 85,
-    "PS_GameDefs_Skills": 886,
+    "PS_GameDefs_ProductList": 86,
+    "PS_GameDefs_Skills": 811,
     "PS_GameDefs_StatusDefs": 360,
     "PS_UserData_CreatedGuilds": 1,
     "PS_UserData_UserLoginStatus": 10,
@@ -50,5 +50,5 @@
     "PS_UserData_Users_Master": 10,
     "Rapture_LoginLog": 1476
   },
-  "sha256": "fc1dcdfda228497eb2e2dc6c70fa1a416164c4bc6c9c5f4d8fed74deec25eed4"
+  "sha256": "b1990e079d40b6c7b983da064dc8d98ca30347b69a2e55d02034ab5203eb9063"
 }

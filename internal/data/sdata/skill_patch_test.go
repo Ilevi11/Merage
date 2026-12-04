@@ -308,3 +308,28 @@ func TestEnhanceWindSpinAcceptsSpears(t *testing.T) {
 		}
 	}
 }
+
+func TestRemoveEP5TestSkillsLeavesNeighborsAndCustomRanks(t *testing.T) {
+	groups := make([][]fakeSlot, 367)
+	fake := func(level uint8) fakeSlot {
+		return fakeSlot{"Example", "Description", level, 1, 3, 61, 0, 0}
+	}
+	groups[338] = []fakeSlot{fake(1)}
+	groups[339] = []fakeSlot{fake(1), fake(4)}
+	groups[356] = []fakeSlot{fake(1)}
+	groups[357] = []fakeSlot{fake(1), fake(2)}
+	groups[365] = []fakeSlot{fake(3)}
+	groups[366] = []fakeSlot{fake(1)}
+	raw := buildCatalog(groups)
+	out, report, err := RemoveEP5TestSkills(raw)
+	if err != nil || len(report.RetiredLevels) != 3 {
+		t.Fatalf("remove test ranks: %v %v", report, err)
+	}
+	groups[339][0], groups[357][0], groups[365] = fakeSlot{}, fakeSlot{}, nil
+	if string(out) != string(buildCatalog(groups)) {
+		t.Fatal("removal changed an unrelated rank or group index")
+	}
+	if again, report, err := RemoveEP5TestSkills(out); err != nil || len(report.RetiredLevels) != 0 || string(again) != string(out) {
+		t.Fatalf("second removal changed the catalog: %v %v", report, err)
+	}
+}

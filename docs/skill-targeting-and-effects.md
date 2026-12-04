@@ -7,11 +7,11 @@ the two Wind Spins and Stinger. Full native timing parity is not established.
 
 ## EP5 class skills for testing
 
-The player catalog includes EP5 class skills 340–366, excluding unused ID 357.
-Test ranks 1–3 require character levels 50, 55 and 60 respectively. Mass Ambush
-has one rank at level 50. These are temporary learning requirements. The data
-keeps native effects, weapon restrictions and class restrictions. Combat and
-visual support for the imported skills is being verified separately.
+The temporary EP5 class-skill rows (340–366 except 357) have been removed
+from the player catalog. GX still implements the mechanics described below.
+Use the [Wiki skill format reference](wiki/format-tables.md#editing-skill-behavior-in-gx-studio)
+to author skills with these parameters. The historical test definitions are
+available to the isolated regression suite.
 
 Detail 74 makes an affected player run toward the caster until the effect
 expires or is removed. Movement input, attacks and spells are blocked during

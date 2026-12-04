@@ -29,7 +29,8 @@ func TestDoublingPoisonSequenceAndCap(t *testing.T) {
 }
 
 func TestDeadlyPoisonShotMobCatchupAndExpiry(t *testing.T) {
-	s, defs := lapisSession(t)
+	s, _ := lapisSession(t)
+	defs := loadEP5CatalogFixture(t)
 	id, _ := lapisMob(t, s, defs)
 	def := defs.Skill(354, 3)
 	if def == nil || def.TimeDamageType != timeDamageDoubling || def.KeepSeconds != 15 {
@@ -52,7 +53,8 @@ func TestDeadlyPoisonShotMobCatchupAndExpiry(t *testing.T) {
 }
 
 func TestDeadlyPoisonShotPlayerReapplyRestartsSequence(t *testing.T) {
-	s, defs := lapisSession(t)
+	s, _ := lapisSession(t)
+	defs := loadEP5CatalogFixture(t)
 	def := defs.Skill(354, 1)
 	before := s.char.CurrentHP
 	buff, ok := s.addEffect(def, 0, 991354)
