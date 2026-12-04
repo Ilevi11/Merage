@@ -34,6 +34,13 @@ func (a *App) openGameMenu() {
 	a.tooltip = nil
 }
 
+func (a *App) closeGameMenu(in *platform.Input) {
+	in.NotifyWindowClosed()
+	a.gameMenu.DiscardPage()
+	a.applyClientSettings()
+	a.menuOpen = false
+}
+
 func (a *App) menuBlocksPointer(x, y, w, h int) bool {
 	if !a.menuOpen || a.gameMenu == nil {
 		return false
@@ -144,10 +151,7 @@ func (a *App) updateGameMenu(in *platform.Input, w, h int) {
 		return
 	}
 	if !a.gameMenu.BindingCapture() && hasChar(in, 'o') {
-		in.NotifyWindowClosed()
-		a.gameMenu.DiscardPage()
-		a.applyClientSettings()
-		a.menuOpen = false
+		a.closeGameMenu(in)
 		return
 	}
 	previousPage := a.gameMenu.Page

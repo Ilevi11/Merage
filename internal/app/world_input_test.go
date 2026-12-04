@@ -94,6 +94,18 @@ func TestBottomMenuSharesPanelTogglesAndOwnsPointer(t *testing.T) {
 		t.Fatal("menu press escaped its pointer owner")
 	}
 }
+func TestBottomOptionsButtonToggles(t *testing.T) {
+	a := inputApp()
+	a.screen = screenWorld
+	for _, wantOpen := range []bool{true, false} {
+		a.worldControls(&platform.Input{MouseX: 895, MouseY: 715, Pressed: true, MouseDown: true}, 1024, 768)
+		controls := a.worldControls(&platform.Input{MouseX: 895, MouseY: 715, Clicked: true}, 1024, 768)
+		if a.menuOpen != wantOpen || controls.Clicked {
+			t.Fatalf("menuOpen=%v, want %v, world click=%v", a.menuOpen, wantOpen, controls.Clicked)
+		}
+	}
+}
+
 func TestOpenInventoryAllowsWorldKeysAndActionBar(t *testing.T) {
 	a := inputApp()
 	a.inventory.open = true

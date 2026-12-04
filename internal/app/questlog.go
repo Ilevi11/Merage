@@ -63,8 +63,6 @@ func (a *App) toggleQuestLog() {
 		a.questMessageID(12150)
 		return
 	}
-	a.inventory.open, a.skills.open, a.status.open = false, false, false
-	a.skills.assign = nil
 }
 
 func (a *App) updateQuestLog(in *platform.Input, w, h int) bool {
