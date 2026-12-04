@@ -35,6 +35,14 @@ const (
 	KindNpc
 )
 
+// DefensiveElement uses the template until the server reports the live value.
+func (e *Entity) DefensiveElement(template uint8) uint8 {
+	if e.MobElementKnown {
+		return e.MobElement
+	}
+	return template
+}
+
 // Entity is anything placed in view.
 type Entity struct {
 	ClimbMode                    uint8
@@ -46,6 +54,8 @@ type Entity struct {
 	MobHeightKnown               bool
 	MobCountry                   uint8
 	MobCountryKnown              bool
+	MobElement                   uint8
+	MobElementKnown              bool
 	MobMoveDurationMS            uint32
 	MobAttackSpeed, MobMoveSpeed uint8
 	Sitting                      bool
@@ -104,6 +114,10 @@ type Event struct {
 }
 
 type State struct {
+	CompulsionSource       uint32
+	CompulsionSourceIsMob  bool
+	CompulsionDetail       uint8
+	CompulsionHeading      [2]float32
 	LastAPCardCredit       uint32
 	LastMobSpeech          proto.MobSpeech
 	RaidNotice             string // last 0x1112 raid notice text
@@ -849,6 +863,25 @@ func (s *State) Apply(p []byte) (result Event, applyErr error) {
 			return fail(fmt.Errorf("invalid AP card credit"))
 		}
 		s.LastAPCardCredit = credit
+	case proto.GXCompulsion:
+		if len(p) != 7 && len(p) != 16 {
+			return fail(fmt.Errorf("invalid GX compulsion length"))
+		}
+		r := proto.NewReader(p)
+		s.CompulsionSource, s.CompulsionSourceIsMob = r.U32(), r.U8() != 0
+		s.CompulsionDetail = proto.SkillDetailCompulsion
+		if len(p) == 16 {
+			s.CompulsionDetail = r.U8()
+			s.CompulsionHeading = [2]float32{r.F32(), r.F32()}
+		}
+	case proto.GXMobElement:
+		id, element, err := proto.DecodeMobElement(p)
+		if err != nil {
+			return fail(err)
+		}
+		if e := s.Entities[id]; e != nil && e.Kind == KindMob {
+			e.MobElement, e.MobElementKnown = element, true
+		}
 	case proto.GXTargetHealth:
 		result, err := proto.DecodeTargetHealth(p)
 		if err != nil {
@@ -1112,9 +1145,7 @@ func (s *State) Apply(p []byte) (result Event, applyErr error) {
 			e.HP = 0
 			e.HealthKnown = true
 		}
-		if s.Target == id {
-			s.Target = 0
-		}
+		// The selection outlives the packet: see App.releaseDeadTarget.
 	case proto.AccountFaction:
 		f, err := proto.DecodeFaction(p)
 		if err != nil {
@@ -1313,6 +1344,7 @@ func (s *State) Apply(p []byte) (result Event, applyErr error) {
 	case proto.MobSpeechText, proto.MobSpeechIndex, proto.ChatNormal, proto.ChatParty, proto.ChatShout, proto.ChatNormalAdmin, proto.ChatWorld, proto.ChatGuild, proto.ChatMap, proto.ChatRaid, proto.ChatWorldShout, proto.ChatWorldAdmin, proto.ChatWhisper, proto.ChatError:
 		return s.applyChatPacket(p, ev)
 	case proto.Logout:
+		s.CompulsionSource, s.CompulsionSourceIsMob = 0, false
 		s.Party = PartyState{}
 		s.Guild = GuildState{}
 		s.Relics = nil

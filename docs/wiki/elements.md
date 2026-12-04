@@ -27,7 +27,12 @@ bonus and some defensive interactions; do not reduce the system to a universal
 Original SysMsg 5204–5207 supplies Fire/Water/Earth/Wind; 5270 supplies
 non-elemental. The original client formatter `0x0041e240` and Roman conversion
 `0x005bf240` establish family and I/II display. Monster target icons use the
-original `enemy_elemental` sheet. Spell particles still use their authored
+original `enemy_elemental` sheet. The target window and nameplate update
+when the selected monster's AI changes, removes or restores its element.
+Attribute Extraction still removes the element for combat calculations while
+the target indicator continues to show the monster's AI-controlled element.
+A monster with a neutral AI-controlled element has no elemental icon.
+The icon shows the element family for both tiers. Spell particles still use their authored
 native recipes; no replacement element-specific art is invented.
 
 ## Exact server matrix
@@ -180,7 +185,7 @@ Sources include `CUser::AttackDamage` (`0x0044d540` / `0x00457030`) and
 | Skill detail | Role |
 |---:|---|
 | 94, buff | Sets the attack element, including an explicit neutral override |
-| 95, buff | Sets the defense element |
+| 95, buff | Sets the defense element (Flame Skin, Aqua Skin, Earth Skin and Storm Skin) |
 | 68, debuff | Clears the defense element temporarily |
 
 These fields are **event state**, following native application and removal.
@@ -192,6 +197,7 @@ They are not recomputed by blindly replaying whichever elemental buffs remain:
   self-refresh does not remove them. Linked-gem changes on the same equipped
   instance retain an active protected attack override.
 - Removing detail 94 restores the current weapon element.
+- Removing detail 95 without upper-body armor restores neutral defense.
 - Removing detail 95 or 68 restores the current armor element, even if a different
   elemental buff remains listed. Replaying that old buff would differ from EP5.
 - Original armor removal/addition protection is retained while detail 95 is

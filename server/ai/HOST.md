@@ -44,6 +44,7 @@ Calling only the custom Lua combat callback would drop the boss's normal attacks
 | `was_attacked()` | Boolean snapshot of the non-consuming native attacked flag |
 | `is_in_combat()` | Boolean native battle flag |
 | `consume_recent_hit()` | Boolean; consumes the momentary attacked flag |
+| `has_linked_boss_successor()` | Whether the caller is the principal of a linked encounter with a later phase |
 | `target_user_id()` | uint32,0 when no target |
 | `highest_current_hp_attacker_id()` | Eligible attackerID with largest **current** HP; the old MaxHp name did not mean maximum pool |
 | `hit_count()` | Native nonnegative counted-hit value while hit checking is enabled |
@@ -58,7 +59,7 @@ Calling only the custom Lua combat callback would drop the boss's normal attacks
 | --- | --- |
 | `idle_wander(stationary)` | Native idle movement/home tests using NormalStep/NormalTime, obelisk, impairments and home radius; true suppresses wandering |
 | `attack_ai(stationary)` | Native attack/slot/deadline/retarget/chase mechanics; stationary routing also honors ChaseStep0 and obelisk state |
-| `battle()` | Original file-machine Battle callback, honoring the native next-attack time and target/reset rules |
+| `battle(chase_only?)` | File-machine Battle callback with normal attack timing and target rules. With `true`, the mob may chase while skipping attack selection |
 | `random_walk()`, `random_run()` | Original file-machine movement callbacks; retain native timing and selected movement semantics |
 | `move_to_selected_position()` | Continue selected movement and its arrival rules |
 | `return_home()` | Native return navigation, recovery and status handling |
@@ -66,7 +67,8 @@ Calling only the custom Lua combat callback would drop the boss's normal attacks
 | `reset_generic()` | Native generic reset behavior; not a respawn |
 | `recruit_idle(user, kind)` | kind=`same_template`, `aggressive` or `all_idle`; native adjacent-cell/range/eligibility rules, helpers acquire without recursively recruiting |
 | `recruit_around_user(user, radius)` | Original AttackUser recruitment command around the selected user; not a direct damage action |
-| `select_idle_ally_position(radius)` | Original SuchFrendlyandRun selection/movement setup |
+| `recruit_around_mob(user, radius)` | Recruits eligible idle mobs around the caller for the selected player |
+| `select_idle_ally_position(radius)` | Selects a nearby idle mob as the movement destination and returns whether one was found |
 | `record_escape_origin()` | Save native escape point |
 | `select_escape_direction(extra_distance)` | Original SetDrMove selected direction/position |
 | `select_target_user(id)` | Native selected target update and eligibility behavior |
@@ -77,6 +79,7 @@ Calling only the custom Lua combat callback would drop the boss's normal attacks
 | `set_recovery_multiplier(f)` | Native recovery ratio; do not reinterpret as immediate percentage-maxHP healing |
 | `enable_recovery(flag)` | Integer0/1, original recovery enable |
 | `set_recovery_interval_ms(ms)` | Original recovery period |
+| `clear_defensive_element()` | Restores the mob template element, subject to active removal effects |
 | `set_defensive_element(code)` | Native m_nAttrDef, including original Kirhiross1..5 sequence |
 | `select_attack_type(code)` | Four-category native field: an index selects one;4 enables all;5 clears all. No invented damage gate (no combat reader observed in this executable) |
 | `enable_all_attack_types()` | Restore the four native attack-category flags |

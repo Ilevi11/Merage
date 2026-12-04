@@ -164,6 +164,7 @@ func (s *Session) applyExecute(h pendingUserHit) bool {
 		return false
 	}
 	s.lastCombatAt = time.Now()
+	s.interruptLogout()
 	s.assisted = [3]uint32{cur.CurrentHP}
 	s.cancelMove()
 	s.breakStealth()

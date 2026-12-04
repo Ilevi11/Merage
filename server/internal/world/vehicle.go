@@ -132,7 +132,7 @@ func (s *Session) keepsMountAcrossTeleport(mapID uint16, label string) bool {
 }
 
 func (s *Session) handleUseVehicle() {
-	if s.char == nil || s.player == nil {
+	if s.char == nil || s.player == nil || s.compelled() {
 		return
 	}
 	v := s.player.vehicleState()
@@ -282,7 +282,7 @@ func (s *Session) handleVehicleInvite(packetData []byte) {
 	}
 	id, _ := packet.U32(packetData[2:])
 	other := FindPlayerByID(id)
-	if s.cast != nil || s.dead || s.vehicleBlocked() || !vehicleNear(s.player, other) || !s.player.canSee(other) {
+	if s.cast != nil || s.dead || s.compelled() || s.vehicleBlocked() || !vehicleNear(s.player, other) || !s.player.canSee(other) {
 		vehicleReply(s.player, 2)
 		return
 	}
@@ -340,7 +340,7 @@ func (s *Session) handleVehicleAnswer(data []byte) {
 	if driverID == s.player.CharacterID {
 		driver, passenger = s.player, from
 	}
-	if s.cast != nil || s.dead || s.vehicleBlocked() || !vehicleNear(driver, passenger) || !driver.canSee(passenger) || !passenger.canSee(driver) {
+	if s.cast != nil || s.dead || s.compelled() || s.vehicleBlocked() || !vehicleNear(driver, passenger) || !driver.canSee(passenger) || !passenger.canSee(driver) {
 		vehicleReply(from, 2)
 		vehicleReply(s.player, 2)
 		return

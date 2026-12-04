@@ -46,7 +46,7 @@ func TestPotentialCooldownDrawsOnAssignedBarsGL(t *testing.T) {
 	a.state.Skills[7] = proto.LearnedSkill{ID: 24, Level: 3, Number: 7}
 	a.state.QuickSlots = []proto.QuickSlot{{Bar: 0, Slot: 3, Bag: 100, Number: 7}, {Bar: 1, Slot: 3, Bag: 100, Number: 7}}
 	a.actionBar.HideSecond = false
-	a.revolver.Position.Move(16, 280, width, height, 160, 111)
+	a.revolver.Position.Move(16, 280, width, height, 158, 58)
 	a.revolver.Slots[0][0].Skill = 24
 
 	x0, y0 := a.actionBar.SlotOrigin(3, width, height)

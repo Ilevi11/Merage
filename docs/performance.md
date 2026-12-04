@@ -158,7 +158,9 @@ that shaders or asset geometry are the bottleneck.
 ## Dungeon visibility and fog
 
 DUN worlds use authored WLD fog when available. The stock placeholder keeps fog
-disabled while retaining the WLD distance for the projection far plane. Field
+disabled while retaining the WLD distance for the projection far plane. A dungeon
+with a sky and no authored fog uses its WLD colour with the original view ranges:
+150–200, 200–300 or 200–400. Field
 and underwater rendering retain their existing settings.
 
 The old eager dungeon path submitted every DG fragment and every MAni/SMOD/VAni
@@ -1465,3 +1467,46 @@ Allocation volume fell by 41% and allocation count by 36%. Frame times
 varied between runs. The p99 ranges overlapped at 14.11–19.02 ms before
 and 14.60–17.44 ms after. Each run recorded one GC cycle with less than
 0.11 ms of total stop-the-world pause.
+
+### Block allocation of Vulkan memory
+
+Buffers and images share 16 MiB device allocations, kept in separate pools per
+memory type for buffers and images. Resources above 8 MiB have an allocation of
+their own, host-visible blocks stay mapped, and each pool keeps at most one
+empty block. Many Windows drivers advertise a limit of 4,096 live allocations.
+
+Linux, RTX 3050, offscreen 1920x1080 with default settings:
+
+| Scene | Resources | Allocations before → after | Resource / reserved MiB |
+| --- | ---: | ---: | ---: |
+| Field, map 1 | 4,367 | 4,367 → 20 | 300 / 321 |
+| Field with 200 actors | 4,812 | 4,812 → 24 | 352 / 377 |
+| Dungeon, map 15 | 2,612 | 2,612 → 17 | 247 / 273 |
+
+GPU and CPU frame times matched the previous allocator within run-to-run noise.
+Offscreen captures of login, character selection, field, inventory and graphics
+options matched byte for byte. Three round trips between maps 1 and 15 returned
+to the same allocation counts. This was not measured on Windows.
+
+### Vulkan geometry in device memory
+
+On discrete adapters, meshes and streamed map pages live in device memory. The
+CPU writes them into staging chunks that the next submission copies before any
+draw. Meshes rewritten at run time stay in host memory, and a CPU copy of each
+device-local mesh feeds map packing. Integrated adapters keep host memory.
+`GX_VK_HOST_GEOMETRY=1` restores host memory for comparison.
+
+Linux, RTX 3050, offscreen 1920x1080, medians of six alternating rounds:
+
+| Scene | GPU p50 host → device | Serial submit and wait p50 | Extra VRAM |
+| --- | ---: | ---: | ---: |
+| Field, map 1 | 1.04 → 0.97 ms | 1.34 → 1.26 ms | 30 MiB |
+| Field with 200 actors | 2.12 → 1.73 ms | 2.66 → 2.23 ms | 63 MiB |
+| Dungeon, map 15 | 2.37 → 1.60 ms | 3.32 → 2.52 ms | 9 MiB |
+
+Paced walks on maps 1, 2, 18 and 19 with background asset loading, as in a
+connected client, had no frame above 16.7 ms in two rounds with either memory
+placement; worst frames were 7 to 16 ms. Walks without background loading, used
+only by offline tools, stall for 40 to 50 ms while terrain mipmaps are built.
+Offscreen captures matched byte for byte. Windows was not measured.
+

@@ -74,7 +74,7 @@ func (g *MapGeometry) reserve(dst *allocation, capacity *int, used, size, limit 
 		return false
 	}
 	if used > 0 {
-		ok := d.copyMapped(*dst, buffer, used, 0, used, false)
+		ok := d.copyMapped(*dst, buffer, used, 0)
 		if !ok {
 			buffer.close(d)
 			return false
@@ -94,31 +94,41 @@ func (g *MapGeometry) copyMesh(mesh *Mesh, vertexOffset, indexOffset int) bool {
 	if narrow {
 		indexBytes /= 2
 	}
-	return d.copyMapped(mesh.vertex, g.packed.vertex, mesh.vertexSize, vertexOffset, mesh.vertexSize, false) &&
-		d.copyMapped(mesh.index, g.packed.index, indexBytes, indexOffset, int(mesh.indexCount)*4, narrow)
+	return d.copyGeometry(mesh.vertexData, mesh.vertex, g.packed.vertex, mesh.vertexSize, vertexOffset, mesh.vertexSize, false) &&
+		d.copyGeometry(mesh.indexData, mesh.index, g.packed.index, indexBytes, indexOffset, int(mesh.indexCount)*4, narrow)
 }
 
-func (d *Device) copyMapped(source, target allocation, size, offset, outputBytes int, expandIndices bool) bool {
-	input, err := vk.MapMemory(d.logical, source.memory, 0, vk.DeviceSize(size), 0)
+// copyGeometry writes a mesh buffer into a packed one, reading the CPU copy of
+// device-local sources.
+func (d *Device) copyGeometry(data []byte, source, target allocation, size, offset, outputBytes int, expandIndices bool) bool {
+	if data == nil {
+		var err error
+		if data, err = source.memory.bytes(); err != nil {
+			return false
+		}
+	}
+	data = data[:size]
+	if expandIndices {
+		wide := make([]uint32, outputBytes/4)
+		for i, index := range unsafe.Slice((*uint16)(unsafe.Pointer(&data[0])), size/2) {
+			wide[i] = uint32(index)
+		}
+		data = unsafe.Slice((*byte)(unsafe.Pointer(&wide[0])), outputBytes)
+	}
+	return d.writeBuffer(target, offset, data) == nil
+}
+
+// copyMapped copies between host-visible buffers.
+func (d *Device) copyMapped(source, target allocation, size, offset int) bool {
+	input, err := source.memory.bytes()
 	if err != nil {
 		return false
 	}
-	defer vk.UnmapMemory(d.logical, source.memory)
-	output, err := vk.MapMemory(d.logical, target.memory, 0, vk.DeviceSize(offset+outputBytes), 0)
+	output, err := target.memory.bytes()
 	if err != nil {
 		return false
 	}
-	defer vk.UnmapMemory(d.logical, target.memory)
-	dest := unsafe.Add(unsafe.Pointer(output), offset)
-	if !expandIndices {
-		copy(unsafe.Slice((*byte)(dest), outputBytes), unsafe.Slice(input, size))
-		return true
-	}
-	src := unsafe.Slice((*uint16)(unsafe.Pointer(input)), size/2)
-	dst := unsafe.Slice((*uint32)(dest), outputBytes/4)
-	for i, index := range src {
-		dst[i] = uint32(index)
-	}
+	copy(output[offset:], input[:size])
 	return true
 }
 

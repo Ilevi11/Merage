@@ -20,6 +20,9 @@ import (
 // third-person camera (0x444b10 reset, 0x4397d0 orbit/zoom, 0x43bfa0
 // movement; Phoenix tools/reference/ep5_camera_controls.md).
 type worldView struct {
+	distortionStrength, distortionPhase float32
+	distortionSeed                      uint32
+
 	remoteCrowd                 bool
 	remoteAssets                *scene.RemoteAssetLoader
 	draws                       worldDrawBreakdown
@@ -53,7 +56,9 @@ type worldView struct {
 	portraitLoaded              bool
 	dead                        bool
 	uiLeft                      int
+	menuRight                   bool
 	uiRight                     bool
+	uiRightWindow               bool // the owned right press landed on a window, so holding it orbits the camera
 	npcs                        map[uint32]*npcActor
 	npcDrawEffects              []*scene.Effect
 	mapID                       uint16
@@ -153,6 +158,8 @@ type worldView struct {
 	projectiles                 []skillProjectile
 	physicalProjectiles         []physicalProjectile
 	physicalSkillQueued         bool
+	spellHit                    *spellHit // waits for this packet's missile
+	shownSelf, shownTarget      shownHealth
 	impacts                     []skillImpact
 	areaShowers                 []skillAreaShower
 	impactCues                  []skillImpactCue
@@ -343,7 +350,10 @@ func (a *App) stepWorld(in *platform.Input, dt float64, lastStep bool) {
 		v.restoreCameraZoomLimit()
 	}
 	dashing := a.updateSkillDashes()
-	a.updateQueuedSkill(in)
+	compelled := a.state.CompulsionSource != 0
+	if !compelled {
+		a.updateQueuedSkill(in)
+	}
 	if a.wv != v {
 		return
 	}
@@ -373,6 +383,10 @@ func (a *App) stepWorld(in *platform.Input, dt float64, lastStep bool) {
 	v.mouselook = in.RightDown
 	yaw, pitch := v.cameraInput(in, dt, a.lastMouseX, a.lastMouseY)
 	a.lastMouseX, a.lastMouseY = in.MouseX, in.MouseY
+	if compelled {
+		// Camera and UI receive the original input. Only locomotion uses this copy.
+		in = &platform.Input{SuppressAutoRun: true}
+	}
 	backEvade := false
 	evadeMotion := uint8(0)
 	if in.SuppressAutoRun {
@@ -544,6 +558,13 @@ func (a *App) stepWorld(in *platform.Input, dt float64, lastStep bool) {
 			}
 		}
 	}
+	if compelled && !blocked {
+		dir, remaining = a.compulsionDirection()
+		forward = dir.Len() > 0
+		if forward {
+			v.facing = dir.Norm()
+		}
+	}
 	v.visualFacing = render.V3{}
 	if v.evading && (v.self == nil || !v.self.PlayingAction(v.evadeAction) || a.state.Self.Dead || blocked || swimming) {
 		v.evading = false
@@ -631,7 +652,7 @@ func (a *App) stepWorld(in *platform.Input, dt float64, lastStep bool) {
 			v.visualFacing = horizontal
 		}
 		dir = horizontal
-		if swimming {
+		if swimming && !compelled {
 			dir = swimDirection(dir, v.target().Sub(v.eye), forward, intent.back)
 			diving = dir[1] < -0.02
 		}
@@ -645,7 +666,7 @@ func (a *App) stepWorld(in *platform.Input, dt float64, lastStep bool) {
 			}
 		} else if !forward && strafe != 0 && !a.state.Self.Mounted {
 			speed = directionalStepSpeed(a.state.Self.Speed, false)
-		} else if v.walking {
+		} else if v.walking && !compelled {
 			speed /= 2
 		}
 		if a.state.Self.IsGM && a.state.GMTurbo {
@@ -738,7 +759,7 @@ func (a *App) stepWorld(in *platform.Input, dt float64, lastStep bool) {
 			clip = "004_lstep"
 		case moving && !forward && strafe > 0:
 			clip = "005_rstep"
-		case moving && v.walking:
+		case moving && v.walking && !compelled:
 			clip = "001_walk"
 		case moving:
 			clip = "002_run"
@@ -775,7 +796,7 @@ func (a *App) stepWorld(in *platform.Input, dt float64, lastStep bool) {
 			motion = 3
 		case !forward && strafe > 0:
 			motion = 4
-		case !v.walking || swimming:
+		case !v.walking || swimming || compelled:
 			motion = 1
 		}
 	}
@@ -875,7 +896,8 @@ func (a *App) drawWorldView(w, h int) {
 		forward = forward.Scale(20 / forward.Len())
 	}
 	v.weather.update(a.weatherForView(), float32(a.frameDT), eye.Add(forward).Add(render.V3{0, 15, 0}))
-	weatherColor, weatherNear, weatherFar := v.weather.fog(v.world.FogColor, v.world.FogStart*distanceScale, v.world.FogEnd*distanceScale)
+	fogStart, fogEnd := v.world.FogRange(settings.VisualDistance, distanceScale)
+	weatherColor, weatherNear, weatherFar := v.weather.fog(v.world.FogColor, fogStart, fogEnd)
 	s.FogColor, s.FogStart, s.FogEnd = weatherColor, weatherNear, weatherFar
 	if v.weather.blend > 0 {
 		s.ClearBackground(weatherColor)

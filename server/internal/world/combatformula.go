@@ -280,6 +280,21 @@ func (h hitDamage) skillHit(def *db.SkillDef, caster, current, maximum damagePoo
 	return damage, crit
 }
 
+func (h hitDamage) skillHitWithREC(def *db.SkillDef, caster, current, maximum damagePools, rec uint32) ([3]int32, bool) {
+	damage, crit := h.skillHit(def, caster, current, maximum)
+	var bonus int64
+	switch def.DamageType {
+	case 6: // Detonation stores the REC multiplier.
+		bonus = int64(rec) * int64(max(def.DamageHP, 0))
+	case 7: // Mental Impact stores the fixed part of REC + fixed damage.
+		bonus = int64(rec) + int64(max(def.DamageHP, 0))
+	default:
+		return damage, crit
+	}
+	damage[0] = int32(min(int64(damage[0])+bonus, maxDamage))
+	return damage, crit
+}
+
 func characterHitDamage(s *CharacterStats, kind int, guard int32, defenseAttr uint8, levelPercent, targetLuc int64) hitDamage {
 	return hitDamage{
 		attack: int64(s.Attack[kind]), variance: s.Variance, guard: guard, critical: s.Critical, targetLuc: targetLuc,
@@ -295,7 +310,7 @@ func playerDamage(s *CharacterStats, m *mobCombat, kind int) (int32, bool) {
 func playerSkillDamage(s *CharacterStats, m *mobCombat, def *db.SkillDef, current, maximum damagePools) ([3]int32, bool) {
 	kind := int(def.Kind)
 	h := characterHitDamage(s, kind, m.Guard[kind], m.Attrib, 100-mobLevelPenalty(s.Level, m.Level), m.Luc)
-	return h.skillHit(def, currentDamagePools(s), current, maximum)
+	return h.skillHitWithREC(def, currentDamagePools(s), current, maximum, s.Rec)
 }
 
 func userDamage(att, def *CharacterStats, kind int) (int32, bool) {
@@ -306,7 +321,7 @@ func userDamage(att, def *CharacterStats, kind int) (int32, bool) {
 func userSkillDamage(att, def *CharacterStats, sk *db.SkillDef, caster damagePools) ([3]int32, bool) {
 	kind := int(sk.Kind)
 	h := characterHitDamage(att, kind, def.Guard[kind], def.DefenseAttr, 100, int64(def.Luc))
-	return h.skillHit(sk, caster, currentDamagePools(def), maximumDamagePools(def))
+	return h.skillHitWithREC(sk, caster, currentDamagePools(def), maximumDamagePools(def), att.Rec)
 }
 
 func mobHitDamage(m *mobCombat, a *db.MobAttack, s *CharacterStats, kind int, attr uint8) hitDamage {

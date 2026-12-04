@@ -245,3 +245,29 @@ func TestInactiveElementalLapisGiveNoOtherBonusOrTriggeredSkill(t *testing.T) {
 		t.Fatal("first element / ordinary lapis bonus priority", e, skills)
 	}
 }
+
+func TestEP5ElementalSkinsApplyAndClear(t *testing.T) {
+	s, _ := lapisSession(t)
+	defs := loadEP5CatalogFixture(t)
+	for id := uint16(359); id <= 362; id++ {
+		for rank := uint8(1); rank <= 3; rank++ {
+			def := defs.Skill(id, rank)
+			if def == nil || def.TypeDetail != 95 || def.AttrType != uint8(id-358) {
+				t.Fatalf("skill %d rank %d has an unexpected element definition", id, rank)
+			}
+			buff, ok := s.addEffect(def, 0)
+			if !ok || s.stats().DefenseAttr != def.AttrType {
+				t.Fatalf("skill %d rank %d did not change live defense", id, rank)
+			}
+			s.processBuffsAt(buff.EndsAt)
+			if s.stats().DefenseAttr != 0 {
+				t.Fatalf("skill %d rank %d survived expiry with no armor equipped", id, rank)
+			}
+		}
+	}
+	s.addEffect(defs.Skill(359, 1), 0)
+	s.clearBuffsOnDeath()
+	if s.stats().DefenseAttr != 0 {
+		t.Fatal("removed elemental skin survived death")
+	}
+}

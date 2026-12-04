@@ -591,3 +591,56 @@ func TestSceneDescriptorsReuseSetsAndReplaceTextures(t *testing.T) {
 		t.Fatal("changing a scene material allocated a new descriptor set")
 	}
 }
+
+func TestDistortionWarpsWorldBeforeUI(t *testing.T) {
+	device := testPassDevice(t)
+	frame, err := device.NewFrame(128, 128, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer frame.Close()
+	whiteImage, err := device.uploadRGBA(1, 1, []byte{255, 255, 255, 255})
+	if err != nil {
+		t.Fatal(err)
+	}
+	white := &SpriteTexture{device: device, image: whiteImage}
+	defer white.Close()
+	vertices := [][10]float32{{-1, -1, .5}, {0, -1, .5}, {0, 1, .5}, {-1, 1, .5}}
+	data := unsafe.Slice((*byte)(unsafe.Pointer(&vertices[0])), len(vertices)*meshStride)
+	mesh, err := device.NewMesh(data, []uint32{0, 1, 2, 0, 2, 3})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer mesh.Close()
+	identity := [16]float32{1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1}
+	uniforms := SceneUniforms{Model: identity, ModelView: identity, ModelViewProjection: identity,
+		Tint: [4]float32{1, 0, 0, 1}, MaterialFlags: [4]uint32{5}}
+	capture := func(strength float32) *image.NRGBA {
+		t.Helper()
+		frame.Reset()
+		frame.SetDistortion(strength, .4, 42)
+		frame.AddMesh(mesh, uniforms, MeshMaterial{}, MeshRaster{})
+		green := [4]float32{0, 1, 0, 1}
+		vertex := func(x, y float32) SpriteVertex {
+			return SpriteVertex{Position: [2]float32{x, y}, Color: green, Label: [2]float32{-1, 0}}
+		}
+		a, b, c, d := vertex(60, 8), vertex(68, 8), vertex(68, 16), vertex(60, 16)
+		frame.Add([]SpriteVertex{a, b, c, a, c, d}, white, nil, SpriteOptions{Size: [2]float32{128, 128}, PixelScale: 1})
+		im, err := frame.Capture([4]float32{0, 0, 0, 1})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return im
+	}
+	plain, warped := capture(0), capture(1)
+	if bytes.Equal(plain.Pix, warped.Pix) {
+		t.Fatal("distortion did not warp the scene")
+	}
+	for y := 8; y < 16; y++ {
+		for x := 60; x < 68; x++ {
+			if want := (color.NRGBA{G: 255, A: 255}); plain.NRGBAAt(x, y) != want || warped.NRGBAAt(x, y) != want {
+				t.Fatalf("the overlay changed at %d, %d", x, y)
+			}
+		}
+	}
+}

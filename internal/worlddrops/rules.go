@@ -10,6 +10,7 @@ import (
 )
 
 const (
+	MaxGrade  = 5000
 	Table     = "PS_GameDefs_WorldDrops"
 	Scale     = 100_000_000
 	RollRange = 100 * Scale
@@ -52,7 +53,7 @@ func ParseChance(text string) (uint64, error) {
 func Validate(rules []Rule) error {
 	var previous int64
 	for _, r := range rules {
-		if r.Index <= previous || r.Grade < 1 || r.Grade > 1024 || r.MinLevel < 1 || r.MaxLevel < r.MinLevel || r.DropChance > RollRange {
+		if r.Index <= previous || r.Grade < 1 || r.Grade > MaxGrade || r.MinLevel < 1 || r.MaxLevel < r.MinLevel || r.DropChance > RollRange {
 			return fmt.Errorf("invalid world drop rule %d: check index, grade, level range and chance", r.Index)
 		}
 		previous = r.Index

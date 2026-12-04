@@ -101,3 +101,13 @@ publish a selection, 1 to ask for an ally's selection) followed by a
 little-endian uint32. The reply contains the ally ID and target ID, both
 uint32. World checks group membership, shared map and visibility before
 replying. A target ID of zero represents an empty selection.
+
+GX `0x7F31` sends the active forced movement source to the affected player.
+The payload starts with a `uint32` actor ID and a `uint8` kind (0 for player,
+1 for monster). An actor ID of zero clears forced movement. Confusion (75)
+and Soul Menace (76) append a `uint8` detail and a horizontal heading as
+two `float32` values (X, Z). Movement samples still use `0x0501` and World
+validates their direction.
+
+GX `0x7F32` carries a `uint32` caster ID for Mental Impact's one-time target
+change on the affected client.

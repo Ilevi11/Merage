@@ -3,6 +3,7 @@ package app
 import (
 	"math"
 
+	"github.com/Spelunkern/Shaiya-GX/internal/game"
 	"github.com/Spelunkern/Shaiya-GX/internal/proto"
 )
 
@@ -17,6 +18,11 @@ func (a *App) blowPending(victim uint32) bool {
 	v := a.wv
 	for _, n := range v.pendingNumbers {
 		if n.target == victim {
+			return true
+		}
+	}
+	for _, p := range v.projectiles {
+		if p.hit != nil && p.hit.target == victim {
 			return true
 		}
 	}
@@ -41,6 +47,10 @@ func (a *App) deathHeld(victim uint32) bool {
 	_, held := a.wv.deathWaits[victim]
 	return held
 }
+
+// visiblyDead reports a death that has started on screen. A victim whose
+// lethal blow is still in the air keeps its name, plate and target effects.
+func (a *App) visiblyDead(e *game.Entity) bool { return e.Dead && !a.deathHeld(e.ID) }
 
 // noticeDeath handles a death packet and reports whether it waits for a blow.
 func (a *App) noticeDeath(victim uint32) bool {
@@ -99,6 +109,17 @@ func (a *App) updateDeathWaits() {
 		case a.clock >= deadline || !a.blowPending(id):
 			a.landDeath(id, 0)
 		}
+	}
+	a.releaseDeadTarget()
+}
+
+// releaseDeadTarget drops a monster from the target frame when its death
+// starts, not when the packet arrives (0x50b6a0 and 0x44c2c0 test the dying
+// state 4 set by 0x4332c0). A dead player stays selected, as in the original.
+func (a *App) releaseDeadTarget() {
+	e := a.state.Entities[a.state.Target]
+	if e != nil && e.Kind == game.KindMob && e.Dead && !a.deathHeld(e.ID) && !a.blowPending(e.ID) {
+		a.state.Target = 0
 	}
 }
 

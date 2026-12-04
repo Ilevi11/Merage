@@ -114,6 +114,25 @@ A skill's listed success chance is an additional roll. For example, an 80%
 hit chance and a 50% skill success chance give a 40% chance to land, assuming
 the target can be affected. Blocks and monster skill immunities still apply.
 
+## Forced movement
+
+Energy Blackhole (341) can force hostile players in its area to approach the
+caster. Monsters in range can take its damage. Mental Storm - Lure (348)
+applies the same forced movement to one hostile player. While the effect lasts,
+the affected player can use potions and consumables and change equipment.
+Attacks, spells and manual movement are disabled until the effect ends.
+
+Mental Storm - Confusion (349) makes the affected player run in a changing
+random direction. Soul Menace (352) sends them away from the caster's position
+at impact. Both use the same action and inventory rules. Mental Storm -
+Distortion (350) warps the affected player's world view for its duration.
+
+Mental Impact (343) switches the affected player's target to the caster
+once. Monsters turn to the caster when hit. Detonation (344) adds REC times
+its rank multiplier to the regular hit. Mental Impact adds REC and its
+rank's fixed amount. Absorption Aura (346) adds flat damage absorption.
+Etain Shield (366) blocks incoming debuff damage and status application.
+
 ## When monsters cast
 
 Each attack opportunity with a routine spell ready and in range gives the
@@ -197,3 +216,10 @@ recipient retains its stats and basic attack, and uses the temporary NPC skills
 by clicking the bar above quick potions. An empty slot stays empty. The NPC
 skill uses its catalog’s damage, effects, range and reuse. The grant expires
 with the form, and recasting the buff does not reset an active reuse timer.
+
+### Doubling poison
+
+Deadly Poison Shot uses periodic damage type 12. Its first poison pulse uses
+the configured Time Damage after two seconds. Later pulses double up to
+30,000 per pool and stop at the last full two-second interval. A fresh
+application starts the sequence again.

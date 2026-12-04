@@ -22,6 +22,9 @@ func (a *App) openGameMenu() {
 		return
 	}
 	a.menuOpen = true
+	if a.wv != nil {
+		a.wv.menuRight = false
+	}
 	if a.menuConfirm != nil {
 		a.menuConfirm.Visible = false
 	}
@@ -29,6 +32,26 @@ func (a *App) openGameMenu() {
 	a.gameMenu.CharSelect = a.screen != screenWorld
 	a.gameMenu.Open(ui.MenuMain)
 	a.tooltip = nil
+}
+
+func (a *App) closeGameMenu(in *platform.Input) {
+	in.NotifyWindowClosed()
+	a.gameMenu.DiscardPage()
+	a.applyClientSettings()
+	a.menuOpen = false
+}
+
+func (a *App) menuBlocksPointer(x, y, w, h int) bool {
+	if !a.menuOpen || a.gameMenu == nil {
+		return false
+	}
+	if a.menuPending || a.menuConfirm != nil && a.menuConfirm.Visible ||
+		a.gameMenu.DisplayPopupOpen() || a.gameMenu.BindingCapture() {
+		return true
+	}
+	left, top := a.gameMenu.Origin(w, h)
+	width, height := a.gameMenu.Size()
+	return x >= left && x < left+width && y >= top && y < top+height
 }
 
 // Options is an ordinary window. It owns pointer gestures started inside it,
@@ -45,11 +68,11 @@ func (a *App) gameMenuControls(in *platform.Input, w, h int) (platform.Input, bo
 	if in.Pressed && over {
 		v.uiLeft = -3
 	}
-	if in.RightPressed && over {
-		v.uiRight = true
+	if in.RightPressed || !in.RightDown {
+		v.menuRight = in.RightPressed && in.RightDown && over
 	}
-	owned := v.uiLeft == -3 || v.uiRight || a.windowDrag.position == &a.gameMenu.Position
-	cameraDrag := v.mouselook && in.RightDown && !in.RightPressed && !v.uiRight
+	owned := v.uiLeft == -3 || v.menuRight || a.windowDrag.position == &a.gameMenu.Position
+	cameraDrag := in.RightDown && !in.RightPressed && (v.mouselook || v.uiRight && v.uiRightWindow)
 	captured := owned || over && !cameraDrag && (in.Pressed || in.Clicked || in.MouseDown || in.RightPressed || in.RightDown || in.Wheel != 0)
 	menuInput := *in
 	if !captured && !modal {
@@ -85,9 +108,6 @@ func (a *App) gameMenuControls(in *platform.Input, w, h int) (platform.Input, bo
 		if v.uiLeft == -3 {
 			v.uiLeft = 0
 		}
-	}
-	if !in.RightDown {
-		v.uiRight = false
 	}
 	return controls, keyboardCapture || captured || in.HasKey(platform.KeyEscape) || hasChar(in, 'o')
 }
@@ -131,10 +151,7 @@ func (a *App) updateGameMenu(in *platform.Input, w, h int) {
 		return
 	}
 	if !a.gameMenu.BindingCapture() && hasChar(in, 'o') {
-		in.NotifyWindowClosed()
-		a.gameMenu.DiscardPage()
-		a.applyClientSettings()
-		a.menuOpen = false
+		a.closeGameMenu(in)
 		return
 	}
 	previousPage := a.gameMenu.Page
@@ -313,4 +330,9 @@ func (a *App) gameMenuOwnsInput(in *platform.Input, w, h int) bool {
 }
 
 // FrameLimit is the player's frame cap in frames per second, 0 when unlimited.
-func (a *App) FrameLimit() int { return a.clientSettings().FPSLimit }
+func (a *App) FrameLimit() int {
+	if a.clientSettings().FPSCap {
+		return ui.FPSCapLimit
+	}
+	return 0
+}

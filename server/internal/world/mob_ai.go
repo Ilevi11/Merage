@@ -262,6 +262,9 @@ func (h *mobAIHost) Call(name string, args []any) (any, error) {
 		return m.AggroTarget != 0, nil
 	case "legacy_end_battle_stub":
 		return nil, nil
+	case "has_linked_boss_successor":
+		a := m.event
+		return a != nil && a.principal && a.boss != nil && a.boss.stage+1 < len(a.boss.mobs), nil
 	case "target_user_id":
 		return m.AggroTarget, nil
 	case "random_0_99":
@@ -320,6 +323,8 @@ func (h *mobAIHost) Call(name string, args []any) (any, error) {
 		case "set_recovery_multiplier":
 			o.recovery = v
 		}
+	case "clear_defensive_element":
+		o.elementSet = false
 	case "set_defensive_element":
 		v := int(n(0))
 		if v < 0 || v > 8 {
@@ -390,9 +395,9 @@ func (h *mobAIHost) Call(name string, args []any) (any, error) {
 			o.needReset = true
 		}
 	case "attack_ai":
-		h.attack(aiBool(args, 0))
+		h.attack(aiBool(args, 0), false)
 	case "battle":
-		h.attack(false)
+		h.attack(false, aiBool(args, 0))
 	case "reset_generic":
 		m.AggroTarget = 0
 		o.lastTarget = 0
@@ -413,6 +418,11 @@ func (h *mobAIHost) Call(name string, args []any) (any, error) {
 			return nil, fmt.Errorf("invalid recruitment policy")
 		}
 		h.recruit(uint32(n(0)), m.PosX, m.PosZ, m.ChaseRange, kind)
+	case "recruit_around_mob":
+		if user := uint32(n(0)); user != 0 {
+			pos := m.positionAt(h.now)
+			h.recruit(user, pos[0], pos[2], float32(n(1)), "all_idle")
+		}
 	case "recruit_around_user":
 		user := uint32(n(0))
 		for _, p := range h.players {
@@ -495,7 +505,7 @@ func (h *mobAIHost) Call(name string, args []any) (any, error) {
 		distance := float32(n(0))
 		for i := range h.shard.entities.Mobs {
 			candidate := &h.shard.entities.Mobs[i]
-			if candidate.ID == m.ID || candidate.CurrentHP == 0 || candidate.AggroTarget != 0 {
+			if candidate.ID == m.ID || candidate.CurrentHP == 0 || candidate.AggroTarget != 0 || candidate.returningHome {
 				continue
 			}
 			d := DistanceXZ(m.PosX, m.PosZ, candidate.PosX, candidate.PosZ)
@@ -504,11 +514,12 @@ func (h *mobAIHost) Call(name string, args []any) (any, error) {
 				distance = d
 			}
 		}
+		o.selectedValid = best != nil
+		o.arrived = false
 		if best != nil {
 			o.selected = navPoint{best.PosX, best.PosY, best.PosZ}
-			o.selectedValid = true
-			o.arrived = false
 		}
+		return o.selectedValid, nil
 	case "fixed_move":
 		if o.hold || m.returningHome || m.CurrentHP == 0 || !m.nav.allowsXZ(h.mapID, float32(n(1)), float32(n(2))) {
 			return nil, nil
@@ -648,7 +659,7 @@ func (h *mobAIHost) moveSelected(run bool) {
 	h.tick.Moves = append(h.tick.Moves, m.moveTo(h.mapID, h.now, next, motion))
 }
 
-func (h *mobAIHost) attack(stationary bool) {
+func (h *mobAIHost) attack(stationary, chaseOnly bool) {
 	m := h.mob
 	mods := m.mods()
 	if m.def == nil || !mods.canAct() || m.lua.fixed || m.movingAt(h.now) {
@@ -658,7 +669,7 @@ func (h *mobAIHost) attack(stationary bool) {
 	if target == nil {
 		return
 	}
-	canAttack := !h.now.Before(m.nextAttackAt)
+	canAttack := !chaseOnly && !h.now.Before(m.nextAttackAt)
 	var weakest *PlayerCombatSnapshot
 	if canAttack && mods.VisionFix == 0 {
 		weakest = m.targetWeakest(h.players)

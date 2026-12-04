@@ -63,7 +63,11 @@ func (a *App) updateBottom(in *platform.Input, w, h int) bool {
 	case ui.BottomMall:
 		a.openMall()
 	case ui.BottomOptions:
-		a.openGameMenu()
+		if a.menuOpen {
+			a.closeGameMenu(in)
+		} else {
+			a.openGameMenu()
+		}
 	}
 	switch action {
 	case ui.BottomNone, ui.BottomInventory, ui.BottomSkills, ui.BottomSubActions, ui.BottomStatus, ui.BottomGuild, ui.BottomQuests:

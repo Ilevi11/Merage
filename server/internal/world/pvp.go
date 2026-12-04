@@ -202,6 +202,7 @@ func (s *Session) applyUserHit(h pendingUserHit) bool {
 		return false
 	}
 	s.lastCombatAt = time.Now()
+	s.interruptLogout()
 	if h.GemAttack {
 		s.applyGemAttack(h.AttackerID)
 		return false

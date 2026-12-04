@@ -132,10 +132,10 @@ an apparently declared later phase from executing (see anomalies).
 | 13 | `troll1` | 8 | At HP ≤15%, set physical-defense multiplier 2 and advance stage |
 | 14 | `spink1` | 6 | HP ≤35%: skill 95; HP ≤10% at the next stage: strength 2 and physical defense .5. Skill 65 after >60 s in Battle. Random opening speech 17/18 |
 | 15 | `goldenpig` | 2 | Attack-type mask 0-only and battle type 1; idle/random walking, run while attacked, consume momentary-hit flag. A fresh hit after >7 s enables summon `(1967,10,1,0)`; >10 s running without returning to the hit branch resets target state |
-| 16 | `sorp3` | 5 | At HP ≤20%, seek a non-battle mob with radius argument 12, move to selected position, then recruit around target with radius 7 and advance stage |
-| 17 | `sorpnamed1` | 6 | HP ≤50%: attack mask 5, masked Battle for >5 s, then restore. HP ≤25% before final stage: skill 42, directional movement argument 15 after >1 s, await arrival, skill 63, then >1 s and final stage |
+| 16 | `sorp3` | 5 | At HP ≤20%, seek a non-battle mob with radius argument 12, move to selected position, then recruit around target with radius 7 and advance stage in the original. GX recruits around the arrival point and resumes combat if no destination is found. |
+| 17 | `sorpnamed1` | 6 | HP ≤50%: attack mask 5, masked Battle for >5 s, then restore in the original. GX explicitly suppresses attacks for five seconds while allowing pursuit. HP ≤25% before final stage: skill 42, directional movement argument 15 after >1 s, await arrival, skill 63, then >1 s and final stage |
 | 18 | `sorpnamed2` | 5 | HP ≤45%: skill 95, >1.5 s, skill 40, >1 s, advance stage. HP ≤20%: strength 1.5 |
-| 19 | `sorp2` | 5 | Reactive entry; HP ≤40%: strength 1.5; HP ≤10% takes priority, records escape origin, recruits around target with radius 10, runs until escape distance ≥20 |
+| 19 | `sorp2` | 5 | Reactive entry; HP ≤40%: strength 1.5; HP ≤10% takes priority, records escape origin, recruits around target with radius 10 and runs until escape distance ≥20 in the original. GX centers the request on the fleeing mob. |
 | 20 | `croconamed1` | 2 | Stage-gated HP 80/50/30/15%: skill 127; skill 95 → >1 s →65; skill127; strength2. Script calls the native `IsEndBattle` stub (see caveat) |
 | 21 | `croconamed2` | 2 | Stage-gated HP 80/60/30/10%: skill18;178;95 → >1 s →72; attack-speed multiplier2 |
 | 22 | `croconamed3` | 2 | HP 85% at stage0:34;60% at stage1:115; **ungated** HP ≤35%:95 → >1 s →65. Later HP≤10%/stage3 defense2 branch can be shadowed |
@@ -146,11 +146,11 @@ an apparently declared later phase from executing (see anomalies).
 | 27 | `helltouthnamed1` | 4 | HP≤75% stage0:130;≤30% stage1:170. Skill104 after >180 s in Battle |
 | 28 | `Deinos` | 2 | Independent clocks: skill253 after>90 s, skill246 after>180 s; strength2 after>150 s, maintained in a separate Battle1 for>30 s, then strength1 |
 | 29 | `Parridalis` | 2 | Skill196 after>45 s; skill95 after>90 s; skill34 after>180 s. Strength2 after>120 s, separate Battle1>30 s, then strength1 |
-| 30 | `Alcarian` | 2 | Skill58 after>45 s;95 after>120 s; strength2 after>90 s for>30 s. Once at HP≤10%, speech then>2 s, summon `(1703,1,1,4)`, skill254, advance stage |
-| 31 | `ZinAlcaria` | 2 | Initial mask5 for>5 s, restore, then engage. Skill58 after>45 s;95 after>105 s; strength2.5 after>90 s for>30 s, then strength1 |
-| 32 | `Belizabeth` | 2 | Skill18 after>60 s. After>300 s: enable recovery, interval1000 ms; after>1 s set recovery multiplier .35 and physical-defense .55; after>35 s restore both multipliers to1, disable recovery and reset both clocks |
-| 33 | `Kirhiross` | 4 | Five successive Battle phases, each>120 s, call `SerChangeRegist(1..5)` with >1 s transition states. These change defensive element codes, not five generic spell immunities; includes speeches24/27/28/29/30 |
-| 34 | `CrypticOne` | 2 | After>35 s choose eligible attacking user with highest current HP and skill251. After>240 s open a >45 s hit-count phase; each positive count heals `count*50000` via AddEnergy, then resets that count |
+| 30 | `Alcarian` | 2 | Skill58 after>45 s;95 after>120 s; strength2 after>90 s for>30 s. Once at HP≤10%, speech then>2 s, summon `(1703,1,1,4)`, skill254, advance stage. In GX linked encounters the registered successor appears after the first boss dies, so Lua skips the standalone summon. |
+| 31 | `ZinAlcaria` | 2 | Initial mask5 for>5 s, restore, then engage. Skill58 after>45 s;95 after>105 s; strength2.5 after>90 s for>30 s, then strength1. In GX the increase also ends when the encounter resets. |
+| 32 | `Belizabeth` | 2 | Skill18 after>60 s. After>300 s: enable recovery, interval1000 ms; after>1 s set recovery multiplier .35 and physical-defense .55; after>35 s restore both multipliers to1, disable recovery and reset both clocks. GX also clears the special recovery and defense modifier when the encounter resets. |
+| 33 | `Kirhiross` | 4 | Five successive Battle phases, each>120 s, call `SerChangeRegist(1..5)` with >1 s transition states. These change defensive element codes, not five generic spell immunities; includes speeches24/27/28/29/30. GX restores the template element on reset and reports the selected mob’s AI-controlled element to the client independently of debuffs. |
+| 34 | `CrypticOne` | 2 | After>35 s choose eligible attacking user with highest current HP and skill251. After>240 s open a >45 s hit-count phase; each positive count heals `count*50000` via AddEnergy, then resets that count. GX also clears the count on phase exit and encounter reset. |
 | 35 | `Haruhion` | 0 | Skill174 after>30 s and182 after>105 s on independent clocks |
 | 36 | `Freezing` | 0 | First Battle transition is **unconditional** to skill174; later >105 s skill172 transition can be shadowed |
 
@@ -219,6 +219,9 @@ The callback is not necessarily executed on the same update as a native attack:
 | 118 / `118.lua` | 2469 | OnDeath creates one2470 at the native zero-coordinate fallback location |
 | 104 / missing `104.lua` | 1890 | Assigned in seed but no script in either original package copy. Loader reports the error and clears Lua execution flags; the initialized native stack is not replaced with AI0 |
 | Other100–255 | none in seed | Same filename construction; no matching script in this package. Do not invent behavior for absent files |
+
+GX measures the AI 116 split and AI 117 cyclone delays by elapsed time.
+Both delays continue across the 32-bit world clock rollover.
 
 Comments inside some Lua headers mention a different AI number; **the actual
 AI byte and filename determine dispatch**, not that comment. Zero coordinates in

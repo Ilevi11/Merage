@@ -89,8 +89,8 @@ type SkillDef struct {
 	// CGameData::LoadConstSkill (0x004bffe0) normalizes these on load.
 	Kind           uint8 // clamp(TypeAttack, 1, 3) - 1: 0 melee, 1 ranged, 2 magic
 	TypeEffect     uint8 // 0 passive, 1 attack, 2 heal, 3 debuff, 4 buff, ...
-	DamageType     uint8 // AttackDamage mode 0..5
-	TimeDamageType uint8 // TimeDamage mode 0, 3, 4, 5
+	DamageType     uint8 // AttackDamage mode 0..7
+	TimeDamageType uint8 // TimeDamage mode 0, 3, 4, 5, 12
 	TypeShow       uint8 // 0: not learnable
 	DamageSP       int32
 	DamageMP       int32

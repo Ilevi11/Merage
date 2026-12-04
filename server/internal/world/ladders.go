@@ -83,7 +83,7 @@ func (s *Session) handleLadder(p []byte) {
 		s.notifyLadder()
 		return
 	}
-	if s.dead || s.mounted || s.player != nil && s.player.IsSitting() || s.movementSpeed() == 0 ||
+	if s.dead || s.compelled() || s.mounted || s.player != nil && s.player.IsSitting() || s.movementSpeed() == 0 ||
 		!s.nearLadder(index, m.pos[0], m.pos[1], m.pos[2]) {
 		m.ladder.Active = false
 		s.notifyLadder()

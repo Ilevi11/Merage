@@ -5,6 +5,46 @@ The timing rules below describe current GX behavior. The
 confirmed differences in scheduling, prepared-cast recovery, one-second reuse,
 the two Wind Spins and Stinger. Full native timing parity is not established.
 
+## EP5 class skills for testing
+
+The temporary EP5 class-skill rows (340–366 except 357) have been removed
+from the player catalog. GX still implements the mechanics described below.
+Use the [Wiki skill format reference](wiki/format-tables.md#editing-skill-behavior-in-gx-studio)
+to author skills with these parameters. The historical test definitions are
+available to the isolated regression suite.
+
+Detail 74 makes an affected player run toward the caster until the effect
+expires or is removed. Movement input, attacks and spells are blocked during
+that time. Players can still use potions and consumables and change equipment.
+Pursuit stops within 1.5 units and resumes if the caster moves out of reach.
+A missing or dead caster pauses pursuit for the remaining duration. Energy
+Blackhole (341) can pull hostile players in its caster-centered area and deals
+damage to monsters. Mental Storm - Lure (348) targets one hostile player at
+every rank. Blackhole's magic release uses the normal firing cue from EP5.
+
+Detail 75 (Mental Storm - Confusion) chooses a random horizontal heading and
+changes it after 1–5 seconds. Detail 76 (Soul Menace) sends the victim away
+from the caster's position at impact along a fixed heading. Both effects use
+the same combat and inventory rules as detail 74. Detail 77 (Mental Storm -
+Distortion) animates the original 27 × 20 scene-warp grid before the HUD in
+Vulkan. The fade and UV offsets follow the EP5 client routines
+`0x54f9a0`, `0x54fa20` and `0x54fba0`. The extracted ranks have
+`SuccessType = 0`, so their stored success percentages do not add a separate
+success roll. Normal accuracy and evasion still apply.
+
+Dance of Death (96) bypasses preparation and chain requirements for its
+duration and uses each skill's normal reuse. Mass Ambush (97) conceals the
+caster and allies in range. An affected player reveals themselves on moving
+or performing an attack or skill. Etain Shield (98) blocks incoming debuff
+skills before damage or status application.
+
+Mental Impact (126) selects the caster once on the affected player's client.
+A hit on a monster changes its target immediately, with subsequent target
+selection governed by its hate ledger. Ability 48 adds flat absorption.
+Detonation adds effective REC times its rank multiplier (damage type 6).
+Mental Impact adds effective REC plus the rank's fixed amount (damage type 7).
+Both additions follow the regular hit calculated for the skill's attack class.
+
 Single-target heals and buffs use the caster when an enemy is selected. The
 combat selection remains on the enemy, so an offensive skill can follow without
 reselecting it. Valid friendly players keep their selected recipient; stale,
@@ -119,3 +159,19 @@ restoration/chaining, localized framed obstacle failures, the native alpha
 curve, native target-effect codecs, visibility filtering and removal. GL checks
 use original icons; the disposable N2 suite queries real player and mob effects
 through the encrypted connection.
+
+## Doubling poison
+
+Periodic damage type 12 (detail 61) uses the configured Time Damage values
+for its first pulse after two seconds. Each subsequent pulse doubles that
+damage, up to 30,000 per affected pool. Only full intervals count, including
+a pulse due exactly at expiry. Reapplying the effect starts a new sequence.
+Deadly Poison Shot uses this rule on player and monster targets.
+
+### Elemental skins
+
+Flame Skin, Aqua Skin, Earth Skin and Storm Skin (359–362) use detail 95 to
+set the caster's effective defense element. Expiry or removal restores the
+equipped chest armor's element, or neutral defense if there is no armor.
+Etain Shield's tooltip shows its rank's duration and describes incoming
+debuff damage and status protection.

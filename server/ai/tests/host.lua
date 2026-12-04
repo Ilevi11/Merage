@@ -9,10 +9,10 @@ function M.new()
         return function(self, ...) self.log[#self.log+1] = {name,...} end
     end
     for _, name in ipairs({"set_damage_multiplier","set_physical_defense_multiplier",
-        "set_attack_speed_multiplier","recruit_around_user","summon_legacy","select_attack_type",
+        "set_attack_speed_multiplier","recruit_around_user","recruit_around_mob","summon_legacy","select_attack_type",
         "set_battle_type","say_legacy","announce_legacy","select_escape_direction",
         "enable_all_attack_types","record_escape_origin","set_recovery_multiplier","enable_recovery",
-        "set_recovery_interval_ms","set_defensive_element","select_target_user","begin_hit_count",
+        "set_recovery_interval_ms","set_defensive_element","clear_defensive_element","select_target_user","begin_hit_count",
         "end_hit_count","reset_hit_count","heal","use_mob_skill","battle","random_walk","random_run",
         "move_to_selected_position","clear_target_flags","return_home","idle_wander","attack_ai",
         "recruit_idle","reset_generic","disable_lua_callbacks","update_instance_portal","announce",
@@ -25,6 +25,7 @@ function M.new()
     function h:find_target() self.log[#self.log+1]={"find_target"}; return self.acquiring end
     function h:legacy_end_battle_stub() self.log[#self.log+1]={"legacy_end_battle_stub"}; return nil end
     function h:random_0_99() return self.random end
+    function h:has_linked_boss_successor() return self.linked_successor == true end
     function h:target_user_id() return self.target end
     function h:consume_recent_hit() local result=self.attacked; self.attacked=false; return result end
     function h:arrived_at_selected_position() return self.arrival end

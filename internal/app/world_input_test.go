@@ -94,6 +94,18 @@ func TestBottomMenuSharesPanelTogglesAndOwnsPointer(t *testing.T) {
 		t.Fatal("menu press escaped its pointer owner")
 	}
 }
+func TestBottomOptionsButtonToggles(t *testing.T) {
+	a := inputApp()
+	a.screen = screenWorld
+	for _, wantOpen := range []bool{true, false} {
+		a.worldControls(&platform.Input{MouseX: 895, MouseY: 715, Pressed: true, MouseDown: true}, 1024, 768)
+		controls := a.worldControls(&platform.Input{MouseX: 895, MouseY: 715, Clicked: true}, 1024, 768)
+		if a.menuOpen != wantOpen || controls.Clicked {
+			t.Fatalf("menuOpen=%v, want %v, world click=%v", a.menuOpen, wantOpen, controls.Clicked)
+		}
+	}
+}
+
 func TestOpenInventoryAllowsWorldKeysAndActionBar(t *testing.T) {
 	a := inputApp()
 	a.inventory.open = true
@@ -314,12 +326,26 @@ func TestCameraRightDragKeepsOwnershipAcrossPanels(t *testing.T) {
 	if controls.RightDown {
 		t.Fatal("camera drag survived release")
 	}
-	// A right press that starts over chat still belongs to chat on exit.
-	a.wv.mouselook = false
-	a.worldControls(&platform.Input{MouseX: 20, MouseY: 500, RightPressed: true, RightDown: true}, 1024, 768)
-	controls = a.worldControls(&platform.Input{MouseX: 400, MouseY: 300, RightDown: true}, 1024, 768)
-	if controls.RightDown {
-		t.Fatal("UI press escaped into camera orbit")
+	// A right press on a window or HUD element is that element's click, but
+	// holding it orbits the camera like a press over the world.
+	a.inventoryUI.Position.Move(270, 0, 1024, 768, 256, 486)
+	for _, start := range [][2]int{{300, 20}, {20, 500}} { // inventory, chat
+		a.wv.mouselook = false
+		press := a.worldControls(&platform.Input{MouseX: start[0], MouseY: start[1], RightPressed: true, RightDown: true}, 1024, 768)
+		if press.RightDown || press.RightPressed || !a.wv.uiRight {
+			t.Fatal("window right click reached the world", start, press)
+		}
+		for _, p := range [][2]int{start, {800, 200}, {400, 300}} {
+			controls = a.worldControls(&platform.Input{MouseX: p[0], MouseY: p[1], RightDown: true, Down: "W"}, 1024, 768)
+			if !controls.RightDown || controls.Down != "W" || a.wv.uiRight {
+				t.Fatal("held right button over a window did not orbit the camera", start, p, controls)
+			}
+			a.wv.mouselook = true
+		}
+		controls = a.worldControls(&platform.Input{MouseX: start[0], MouseY: start[1]}, 1024, 768)
+		if controls.RightDown {
+			t.Fatal("camera drag survived release", start)
+		}
 	}
 }
 

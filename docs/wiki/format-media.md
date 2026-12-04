@@ -32,9 +32,22 @@ The outer PNG chunk keeps standard big-endian framing and CRC. [Chunk parser and
 
 *Watermill wood material.*
 
-DDS stores texture properties, pixels and authored mipmaps. GX reads DXT1, DXT2/3, DXT4/5 and supported uncompressed 24/32-bit channel masks. GX uses DDS for 3D materials and effect textures. The importer converts interface DDS to PNG. [DDS reader](../../internal/data/image/dds.go)
+DDS stores texture properties, pixels and authored mipmaps. GX completes missing mip levels for model DDS files during asset preparation. GX reads DXT1, DXT2/3, DXT4/5 and supported uncompressed 24/32-bit channel masks. GX uses DDS for 3D materials and effect textures. The importer converts interface DDS to PNG. [DDS reader](../../internal/data/image/dds.go)
 
 `DDS ` at 0, header size at 4, height at 12, width at 16, mip count at 28, pixel-format flags at 80, FourCC at 84, bit count at 88, masks at 92/96/100/104. The supported level payload starts at 128. Block levels use 8 bytes per 4×4 DXT1 block and 16 bytes for DXT2/3/4/5.
+
+Run `tools/complete-model-mips.sh DATA_DIR OUTPUT_DIR` to stage only changed
+DDS files with their paths relative to the client data folder. The output
+directory must be new. Optional paths after it limit the scan to specific
+model textures. Pass `--apply` instead of an output directory to update a
+loose data folder in place. Back up custom assets before using this mode.
+
+The tool handles characters, monsters, NPCs, vehicles, equipment and cloak
+cloth. It keeps declared level bytes and compression, adds lower resolutions
+down to 1×1 and verifies that all decoded levels match the former model
+loader. Run it for older or customized data before using a client that
+expects prepared model mipmaps. Interface, effect and world textures retain
+their existing preparation and loading paths.
 
 ## TGA
 

@@ -53,7 +53,7 @@ Press **H** to toggle white catalog IDs. Monster IDs appear on nameplates alread
 
 Inventory (I), Status (T), Skills (K) and Actions (B) open independently through either hotkeys or the bottom bar. Opening one keeps the others visible. New frames use free horizontal space when possible; manually positioned frames keep their layout. Overlapping personal panels route clicks, title dragging and Escape in their drawing order: Status, Actions, Skills, Inventory. Escape closes one panel at a time. A visible message box, such as the guild house Etin confirmation, takes presses on its area before any window behind it can start a drag.
 
-Options remains nonmodal: opening it preserves keyboard movement and automatic travel. Pointer gestures belong to the window where they started. Characters and Exit sit the character and show the native countdown window (5 seconds); standing up or Cancel aborts it.
+Options remains nonmodal: opening it preserves keyboard movement and automatic travel. Pointer gestures belong to the window where they started. **Characters** and **Exit** show a five-second countdown. Standing up, choosing **Cancel**, receiving a hostile attack (including a miss), or taking damage interrupts it.
 
 Options are saved in `CONFIG.INI` in the client folder (the folder holding `data/`, normally beside the executable), as in the original client. A missing file is created with the defaults at start. Options with an original key keep its section and name (`[VIDEO]`, `[SOUND]`, `[USER]`, `[INTERFACE]`); GX-only options are in `[GX]` and key bindings in `[KEYS]`. Volumes are percentages. A former `settings.json` in the user configuration folder is migrated on the first start.
 
@@ -212,7 +212,13 @@ ranged release. Wind Spin and Enhance Wind Spin use their dedicated spin sound.
 A direct melee skill's confirmed weapon hit, damage number, and eligible
 target reaction follow the ALT contact markers. One result with two contacts divides
 its damage presentation between them. A lethal hit starts the monster's death
-at first contact.
+at first contact. Health bars wait for the visible contact. A dying monster stays
+targeted, with its name and effects, until its death starts. Flying spells apply
+their damage, number and death on arrival.
+
+Spell effects on a caster or target move with their owner and keep the heading
+they were cast with. Skills with target type 1 or 7 leave their effect in place;
+each recipient's own effect still follows that recipient.
 
 Spell impact audio uses separate target and area selectors. The primary area
 announcement places the cue at the caster or target center. Secondary player
@@ -251,7 +257,7 @@ half/three-quarter/full view and fog ranges; this scaling is an implementation
 adaptation, not a claim that the entire native distance pipeline is recovered.
 The Etc. Option area lists two options per row: Own/Other Shadows, Own Cape
 and Other Capes, Own/Other Helmets, Own/Other Skill FX and Own/Other Enchant,
-then Map Effects, Water Surface, Mob Effects, Anti Aliasing and VSync. Own
+then Map Effects, Water Surface, Mob Effects and Anti Aliasing. Own
 covers your character; Other covers other players, and effects without an
 owner such as fireworks or NPC quest markers. Checked Cape/Helmet boxes mean visible; the
 stored hide flags remain compatible with existing settings. Changes preview live, Cancel restores them, Reset restores defaults, and OK
@@ -311,32 +317,21 @@ On Wayland, Borderless and Fullscreen differ only in focus-loss handling, which
 the compositor decides. Returning to Windowed restores the previous window size
 and maximized state. Both settings apply on OK, Cancel discards them, and
 explicit `-w`/`-h` arguments force a window. The choice is saved as
-`SCREEN_MODE` in the `VIDEO` section of CONFIG.INI. The frame limit and VSync
-are in the same panel.
+`SCREEN_MODE` in the `VIDEO` section of CONFIG.INI. VSync and
+FPS Cap (120) are stacked checkboxes in the same panel; the cap is saved as `FPS_LIMIT`
+(0 or 120) under `[GX]`. The graphics API is chosen only in CONFIG.INI
+(`RENDERER`, Windows) or automatically.
 
-Help remains visible but disabled in the options menu.
+The options menu has no Help page.
 Validation covers the mode transitions on GLFW's headless platform and settings
 save/restart.
 
 ## Antialiasing
 
-The former `Color Bit` slot offers **Off** (default), FXAA, TAA and supported
-MSAA levels. Existing settings remain Off; unsupported saved MSAA counts fall
-back to the nearest lower supported count. Colour/depth format support is queried
-separately. Selection previews immediately; OK saves and Cancel restores it.
-
-MSAA resolves scene colour and float depth before glow/UI, including water
-refraction captures. FXAA filters the scene in one pass. TAA uses subpixel Halton
-sampling, camera/depth reprojection, depth rejection and neighbourhood/variance
-clamping, with resets for scene/camera cuts, resize and mode changes. It restores
-stable colour/depth before annotations; HUD/text are not filtered. Visibility
-culling uses the jittered projection, while UI anchors and input rays stay stable.
-FXAA, TAA and supported MSAA have been verified to reload after saving with OK
-and activate their actual rendering resources on a fresh application instance.
-TAA currently has no per-object/skinned motion-vector buffer, so fast animation
-and translucent effects still need broader ghosting evaluation. At 1080p its
-three colour/depth surfaces use about 47.5 MiB; Off allocates no AA surfaces and
-switching Off releases them. Shadows and clipped reflections remain unjittered.
+The **Anti Aliasing** checkbox selects MSAA 4x and is on by default. Off disables
+antialiasing. Changes preview live, OK saves them and Cancel restores them. MSAA
+resolves scene colour and depth before glow and interface drawing; HUD and text
+are not filtered.
 
 ## Water and scene transparency
 
@@ -380,6 +375,11 @@ the right) 1px to the right of the name and 3px above it. The name stays centred
 the native temporary -6px offset is compensated before its final draw.
 Own kills come from 0x020E/0x0105 and other players' from 0x0522; a character
 without kills shows no icon.
+
+The Status window shows each base attribute in white. Base includes the
+class and race defaults, automatic level gains and assigned points.
+Equipment and combat effects contribute to the signed modifier beside it.
+Bonuses are yellow, penalties are red, and zero modifiers are omitted.
 
 In the expanded Status window, tap **+** to allocate one point or hold it to add ten points per second after a short delay. **Apply** sends the draft to World for confirmation.
 
@@ -612,8 +612,10 @@ Blacksmith selectors and action buttons use original EP5 sprites at the existing
 positions: `repair_button3`, `repair_button4`, `rapis_button2` and
 `Btn_Remodeling`. There are no blank button faces with replacement labels.
 Equipment, socketed/new lapis, hammers, lapisias, materials and recreation runes
-share inventory tooltips. Only the required enchantment material uses a muted icon/tooltip hint; lapisias
-are chosen by the player.
+share inventory tooltips. The required enchantment material is suggested with a muted icon and
+a normal item tooltip; lapisias are chosen by the player. The window shows the native
+instructions (SysMsg 5506, 5178 and 5420). Enchant results use 67 and 68 with the level.
+The service menu has a Recreation button.
 
 A read-only server quote provides the current success rate and gold cost.
 Linking and extraction confirmations format original SysMsgTxt 10011/840;
@@ -713,11 +715,12 @@ Floating combat numbers now use the native anchor policy from `0x450a10`:
 players add 1.2 to their logical origin (2.1 above GX feet), while creatures use
 the authored MON height plus native 0.2 headroom (`0x431770`) instead of a fixed
 1.2 offset. Their sampled position
-still detaches from the actor when the number is emitted.
+still detaches from the actor when the number is emitted. Terrain, walls and
+static objects hide numbers and overhead text; characters do not.
 
 Physical bows, crossbows and javelins now use the original arrow/thrown weapon
 models for basic attacks and offensive physical skills. Recipient effects and
-numbers wait for arrival; health still follows the server. See the
+numbers wait for arrival, and health bars follow the visible contact. See the
 [ranged-projectile guide](ranged-projectiles.md).
 
 See [skill targeting and effects](skill-targeting-and-effects.md) for friendly

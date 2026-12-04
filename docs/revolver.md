@@ -12,9 +12,9 @@ configurable cells. The Z/X potion shortcuts are a separate control.
 | Alt + 1–4 | Select a page and reset its cursor |
 | Click the page number | Cycle pages |
 | Arrow buttons | Step through the current sequence |
-| Editor button | Show or hide the complete sequence for editing |
-| + and − in the editor | Change the number of visible cells |
-| Orientation button | Rotate around the bar’s center, with the frame kept inside the screen |
+| Editor button | Show or hide the complete sequence while the compact frame stays in place |
+| + and − in the editor | Change the number of visible editor cells without moving the compact frame |
+| Orientation button | Rotate from the panel’s top-left corner |
 
 Drag a learned skill from K or a basic action from B to any of the three compact
 cells or to an editor cell. You can also copy a shortcut from a regular action bar. Drag between editor
@@ -37,6 +37,11 @@ the cursor once. A rejected use leaves the skill selected for a retry.
   renders the previous/current/next icons, with `0xff646464` on the outer icons.
   `0x4e65c0` reads position, orientation, current page and editor state from
   the INI. `0x4e7be0` handles the mouse and R, Alt + R and Alt + 1–4.
+- The editor toggle at `0x4e8428–0x4e854f` grows below the horizontal
+  frame or to the left of the vertical frame. The vertical toggle compensates
+  its window X by 53 pixels to keep the compact frame stationary. The plus and
+  minus handlers change the editor length independently. Rotation at
+  `0x4e8147–0x4e8339` preserves the outer window origin.
 - `0x4e77d0` accepts learned skills and basic actions. Basic actions and
   cooldown feedback advance the cursor directly. Skill acknowledgments at
   `0x57bdd8`, `0x57e383` and `0x57fc54` check the caster and skill before

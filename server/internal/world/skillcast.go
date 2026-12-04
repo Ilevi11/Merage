@@ -21,6 +21,9 @@ const (
 // ActiveBuff is a self-buff on the session's character: stat bonuses
 // and/or a heal-over-time.
 type ActiveBuff struct {
+	forcedHeading, priorHeading     [2]float32
+	nextHeadingAt, headingChangedAt time.Time
+
 	ID                     uint32
 	MapCurse               bool
 	SkillID                uint16
@@ -34,6 +37,7 @@ type ActiveBuff struct {
 	Form                   formLook
 	CasterUser             uint32 // the user that applied a debuff (its damage counts as theirs)
 	prevTick               time.Time
+	poisonPulse            uint8
 	Abilities              [3]buffAbility
 	HealHP, HealSP, HealMP uint32
 	nextTickAt             time.Time // zero: no heal component
@@ -90,12 +94,14 @@ func newBuff(id uint32, def *db.SkillDef, now, ends time.Time, log logPrinter) A
 	if def.TypeEffect == typeEffectBuff && def.TypeDetail == detailDetection {
 		b.nextTickAt = now // the first sweep is immediate
 	}
-	if def.TypeDetail == 82 || def.TypeDetail == 91 || def.TypeDetail == detailAbilityDown || def.TypeDetail == detailAbilityDown2 || isPotential(def) {
-		for i, t := range def.AbilityType {
-			b.Abilities[i] = buffAbility{t, int32(def.AbilityValue[i])}
-			if !applyAbility(&EquipmentStats{}, def.TypeEffect, t, 0) {
-				log.Printf("GX Server World buff ability_type=%d not modeled (value=%d) skill_id=%d", t, def.AbilityValue[i], def.SkillID)
-			}
+	hasStatAbilities := def.TypeDetail == 82 || def.TypeDetail == 91 || def.TypeDetail == detailAbilityDown || def.TypeDetail == detailAbilityDown2 || isPotential(def)
+	for i, t := range def.AbilityType {
+		if !hasStatAbilities && !(def.TypeEffect == typeEffectBuff && t == abilityBattlefieldRune) {
+			continue
+		}
+		b.Abilities[i] = buffAbility{t, int32(def.AbilityValue[i])}
+		if !applyAbility(&EquipmentStats{}, def.TypeEffect, t, 0) {
+			log.Printf("GX Server World buff ability_type=%d not modeled (value=%d) skill_id=%d", t, def.AbilityValue[i], def.SkillID)
 		}
 	}
 	return b
@@ -157,7 +163,7 @@ func (s *Session) skillReady(id uint16) bool {
 // for this one to be usable. SysMsg 315 is the client's "A previous skill is
 // required".
 func (s *Session) previousSkillCooling(def *db.SkillDef) bool {
-	return def.PrevSkillID == 0 || !s.skillReady(def.PrevSkillID)
+	return def.PrevSkillID == 0 || s.hasBuffDetail(detailDanceOfDeath) || !s.skillReady(def.PrevSkillID)
 }
 
 const msgPreviousSkillRequired = 315
@@ -201,6 +207,13 @@ func (s *Session) beginSkill(op packet.Opcode, k db.CharacterSkill, def *db.Skil
 	}
 	ch := s.char
 	number := k.Number
+	if def.TypeEffect == typeEffectDebuff && (proto.ForcedMovementDetail(def.TypeDetail) || def.TypeDetail == proto.SkillDetailDistortion) {
+		if def.TargetType != targetTypeEnemiesNearCaster && op != opUserSkillPvP {
+			s.sendSkillMessage(k.SkillID, 317)
+			return
+		}
+		op = opUserSkillPvP
+	}
 	if def.TargetType == proto.SkillTargetRaid && !proto.SupportsRaidSkillTarget(def.TypeEffect) {
 		s.sendSkillMessage(k.SkillID, 317)
 		return
@@ -226,6 +239,9 @@ func (s *Session) beginSkill(op packet.Opcode, k db.CharacterSkill, def *db.Skil
 		target = s.friendlySkillRecipient(def, target)
 	}
 	castTime := time.Duration(def.ReadyTime) * 250 * time.Millisecond
+	if s.hasBuffDetail(detailDanceOfDeath) {
+		castTime = 0
+	}
 	if castTime == 0 {
 		s.resolveSkillDefinition(target, k, def, op, nil)
 		return
@@ -321,6 +337,7 @@ func (s *Session) beginSkill(op packet.Opcode, k db.CharacterSkill, def *db.Skil
 		s.breakCombatForm()
 		s.breakStealth()
 	}
+	s.breakMassAmbush()
 	s.send(packet.New(packet.AutoAttackStop).MustFinish(), "0x0212 auto attack stop (casting)")
 	w := packet.New(packet.SkillCastStarted)
 	w.U32(ch.ID)
@@ -357,11 +374,12 @@ func (s *Session) processPendingCast() {
 
 func (s *Session) startCooldown(k db.CharacterSkill, def *db.SkillDef, prepared ...bool) {
 	now := time.Now()
+	s.breakMassAmbush()
 	s.reserveBasicAttack(now, s.speeds().attack)
 	if len(prepared) == 0 || !prepared[0] {
 		s.lastActionAt = now
 		s.clipFloorAt, s.clipFloor = now, 0
-		if def.ReadyTime == 0 && !def.MobSkill && def.TypeEffect != 0 {
+		if (def.ReadyTime == 0 || s.hasBuffDetail(detailDanceOfDeath)) && !def.MobSkill && def.TypeEffect != 0 {
 			s.clipFloor = skilltiming.ClipFloor(k.SkillID)
 		}
 	}
@@ -500,6 +518,7 @@ func (s *Session) processBuffsAt(now time.Time) {
 		s.log.Printf("GX Server World applied skill expired skill_id=%d level=%d", b.SkillID, b.SkillLevel)
 		return true
 	}, "after expiry")
+	s.tickCompulsion(now)
 }
 
 // persistBuffs snapshots remaining buff time (frozen while offline).
@@ -519,7 +538,7 @@ func (s *Session) buffSnapshot() []db.AppliedBuff {
 func (s *Session) buffSnapshotExcept(exclude func(*ActiveBuff) bool) []db.AppliedBuff {
 	var rows []db.AppliedBuff
 	for _, b := range s.buffs {
-		if b.MapCurse || b.Form.kind != proto.FormNone && b.Form.kind != proto.FormDegeneration || exclude != nil && exclude(&b) {
+		if b.MapCurse || b.Effect == typeEffectDebuff && proto.ForcedMovementDetail(b.Detail) || b.Form.kind != proto.FormNone && b.Form.kind != proto.FormDegeneration || exclude != nil && exclude(&b) {
 			continue
 		}
 		rows = append(rows, db.AppliedBuff{SkillID: b.SkillID, Level: b.SkillLevel, LeftSeconds: uint32(max(time.Until(b.EndsAt), 0) / time.Second)})

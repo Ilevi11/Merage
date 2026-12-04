@@ -52,7 +52,7 @@ func TestDisplayModeRoundTripHeadless(t *testing.T) {
 		if err = w.ApplyDisplay(DisplayMode{Width: 800, Height: 600}, screen); err != nil {
 			t.Fatal(screen, err)
 		}
-		if (w.GetMonitor() != nil) != (screen != ScreenWindowed) {
+		if (w.GetMonitor() != nil) != (screen == ScreenFullscreen) {
 			t.Fatal("screen mode monitor", screen)
 		}
 	}

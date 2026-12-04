@@ -19,12 +19,12 @@ companion editor for game data and maps.
 
 ## Download and play
 
-The [gx-v0.1.28 complete portable build](https://drive.google.com/file/d/1BzxHvysS4D5HOQ7WSs2NRHuAHzOrPQMF/view?usp=sharing)
+The [gx-v0.1.30 complete portable build](https://drive.google.com/file/d/1rckUugsoWFXZZRJaSd24tw7zVmYEpsoS/view?usp=sharing)
 bundles the Windows and Linux clients, GX Server, game data, a development
 database for local play, and tools including GX Studio. Everything is ready
 to use after extraction. You can get started without building from source
-or setting up a separate database. The Direct3D 11 fallback described below
-applies to builds from the current source.
+or setting up a separate database. The latest GitHub packages include the current client binaries and the
+distributable GX Server, development database and server maps.
 
 1. Extract the entire package to a writable folder. Keep `Client/` and
    `Server/` intact.

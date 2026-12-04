@@ -1,6 +1,7 @@
 package world
 
 import (
+	"github.com/Spelunkern/Shaiya-GX/internal/proto"
 	"github.com/Spelunkern/Shaiya-GX/internal/skillrange"
 	"time"
 
@@ -261,6 +262,9 @@ func (s *Session) skillHit(target uint32, def *db.SkillDef, k db.CharacterSkill,
 	}
 	// TypeEffect 3 leaves the skill on the mob (CMob::AddApplySkill).
 	if alive && def.TypeEffect == typeEffectDebuff {
+		if def.TypeDetail == proto.SkillDetailMentalImpact {
+			ForceMobTarget(ch.MapID, target, ch.ID)
+		}
 		if speed, ok := ApplyMobEffect(ch.MapID, target, ch.ID, def); ok {
 			if lapisDebuff {
 				sendNear(ch.MapID, r.Mob.PosX, r.Mob.PosZ, CombatRadius, frame, "skill use")
@@ -323,7 +327,13 @@ func (s *Session) clearBuffsOnDeath() {
 	kept := s.buffs[:0]
 	var removed []uint32
 	var gone []ActiveBuff
+	compelled := s.compelled()
 	for _, b := range s.buffs {
+		if b.Effect == typeEffectDebuff && proto.ForcedMovementDetail(b.Detail) {
+			removed = append(removed, b.ID)
+			gone = append(gone, b)
+			continue
+		}
 		if b.MapCurse || (duelDeath && b.SkillID > 200 && b.SkillLevel != db.NPCSkillWireLevel) {
 			kept = append(kept, b)
 			continue
@@ -336,6 +346,12 @@ func (s *Session) clearBuffsOnDeath() {
 		gone = append(gone, b)
 	}
 	s.buffs = kept
+	if compelled {
+		s.publishCompulsion()
+	}
+	if s.player != nil {
+		s.player.setBattlefieldRunes(s.buffs)
+	}
 	s.syncVisibility()
 	for _, id := range removed {
 		w := packet.New(packet.BuffRemove)
@@ -343,6 +359,9 @@ func (s *Session) clearBuffsOnDeath() {
 		s.send(w.MustFinish(), "0x050E buff removed by death")
 	}
 	for _, b := range gone {
+		if b.Effect == typeEffectBuff && b.Detail == 95 {
+			s.removeElement(b)
+		}
 		s.partyEffect(false, b.SkillID, b.SkillLevel)
 	}
 	if len(removed) > 0 {

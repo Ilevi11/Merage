@@ -9,6 +9,9 @@ import (
 )
 
 func (a *App) autoAttackNearest() bool {
+	if a.state.CompulsionSource != 0 {
+		return true
+	}
 	target := a.state.Target
 	e := a.state.Entities[target]
 	if e == nil || e.Dead || e.ID == a.state.SelfID || e.Kind != game.KindMob && e.Kind != game.KindUser {
@@ -56,6 +59,10 @@ func (a *App) approachLoot(id uint32) bool {
 // server packets remain responsible for attacks, pickup and item removal.
 func (a *App) updateActionApproach(in *platform.Input) bool {
 	v := a.wv
+	if a.state.CompulsionSource != 0 {
+		v.approachTarget, v.approachSkill, v.travel = 0, nil, false
+		return true
+	}
 	if v.approachTarget == 0 || in.SuppressAutoRun {
 		return true
 	}

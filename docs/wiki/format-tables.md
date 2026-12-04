@@ -60,6 +60,134 @@ Plain files start directly at the first count. [Envelope reader](../../internal/
 Unlisted bytes are left uninterpreted by this reader. The visual selector
 and player toggle views overlap at byte 5. [Skill reader](../../internal/data/sdata/skill.go)
 
+### Editing skill behavior in GX Studio
+
+The group index is the skill ID. The first payload byte is the rank. A blank
+rank has rank zero. Keep player and NPC groups separate, especially when an
+NPC and a player definition share an ID. Make matching edits in the client
+catalog and the server database for fields used by both. Names, descriptions,
+icons, animation and visual/audio selectors belong to the client catalog.
+Combat and requirements are enforced by World.
+
+| Fields | Meaning |
+|---|---|
+| `Name`, `Description`, `Icon`, `Animation`, `VisualCode`, `Sound` | Display name and tooltip, icon index, action and visual/audio selectors. Some skill IDs have dedicated client recipes. A numeric selector alone does not create a new effect asset. |
+| `ReqLevel`, `Country`, six class flags, `SkillPoint`, `TypeShow` | Learning level, faction, permitted classes, point cost and display category. Show values 0–4 are legacy/hidden, passive, basic, combat and special. |
+| `NeedWeapon1`–`NeedWeapon15`, `Shield` | Allowed equipment for the cast. These flags describe a requirement, separate from the attack category. |
+| `Grow`, `Disable` | Preserved legacy fields. GX uses unified progression. Use abilities 32–34 for supported combat category locks. |
+| `SP`, `MP`, `ReadyTime`, `ResetTime` | Resource costs, preparation in quarter-seconds and reuse in seconds. Authored reuse of 0 or 1 second has no per-skill cooldown in GX. |
+| `PrevSkillID` | A chain requires the named skill to be cooling down. Zero leaves the chain unrestricted. Effect 96 bypasses this condition. |
+| `TypeAttack`, `TypeEffect`, `TypeDetail` | Roll category, execution family and specific mechanic. Attack values 1, 2 and 3 are melee, ranged and magic. The server uses melee as the default when an active skill uses 0. |
+| `SuccessType`, `SuccessValue`, `StateType` | Modes 1–3 use the configured percent as an additional hit roll in the general attack path. Mode 0 uses the normal hit check alone. Specialized effects can interpret these fields differently. State class selects status resistance/protection. |
+| `AttackRange`, `ApplyRange`, `TargetType`, `MultiAttack` | Cast reach, area radius, recipients and repeat count. Detail 22 uses the repeat count, capped at 60. |
+| `DamageType`, `DamageHP/SP/MP`, `AddDamageHP/SP/MP` | Formula selector and immediate values. Extra damage is a separate component on supported hit paths. |
+| `TimeDamageType`, `TimeDamageHP/SP/MP`, `HealHP/SP/MP`, `TimeHealHP/SP/MP` | Periodic damage mode and values, immediate healing amounts and periodic healing amounts. Detail 81 uses periodic healing every three seconds. |
+| `KeepTime`, `FixRange` | Duration and persistence mode. Mode 0 uses seconds. Mode 1 uses hours and persists through death. Mode 2 uses seconds and persists through death, subject to effect-specific rules. |
+| `AttrType` | Element 0 neutral, 1–4 fire/water/earth/wind, 5–8 advanced fire/water/earth/wind. Used for attack overrides or defense according to the detail. |
+| `AbilityType1`–`AbilityType3`, `AbilityValue1`–`AbilityValue3` | Up to three ability selectors and signed amounts. The definition loader converts a zero amount to one for a nonzero selector. Effect-specific interpretation takes precedence. |
+| `Weapon1`, `Weapon2`, `Weaponvalue`, `Bag` | Passive weapon categories and magnitude. The legacy backpack mechanic is retired in GX. |
+| `Arrow`, `DefenceType`, `DefenceValue`, `LimitHP` | Threat bonus, hit category for blocks, block magnitude or charges per detail, and the HP threshold for a Potential. |
+| `ChangeType`, `ChangeLevel` | Transformation selector and companion value, such as a monster ID. Selectors 10–12 are evolutions, 100 is disguise, 101 is degeneration and 102 is monster copy. |
+
+**Execution families.** `TypeEffect` 0 is passive, 1 attack, 2 heal or
+dispel, 3 debuff, 4 buff, 5 ground trap or damaging field, and 6 one-time
+utility. Other values have no general player cast handler. In
+`TargetType`, 0 is the default path, 1 is a field target, 2 the caster,
+3 a selected target, 4 and 5 party scopes for supportive effects, 6 enemies
+around the caster, 7 an area around the selected target or a selected ally
+for supportive skills, and 8 the full raid for supported heals and buffs.
+Opcode, effect family and detail also determine whether a target is legal.
+
+`StateType` 0 is unclassified. The catalog labels 1–8 as sleep, stun,
+silence, darkness, immobilize, slow, flat damage and Death's Touch.
+Values 9–15 are HP/SP/MP periodic damage, Mental Smasher, reduced attack
+or defense, Slump Shot and Misfortune. Select the mechanic with
+`TypeDetail` even when configuring a matching status class.
+
+`NeedWeapon1`–`NeedWeapon15` map to one-/two-handed sword,
+one-/two-handed axe, dual swords, spear, one-/two-handed blunt, reverse
+sword, dagger, javelin, staff, bow, crossbow and knuckles, in that order.
+The passive weapon selectors also accept 19 for shield.
+
+| Selector | Mode | Behavior in GX |
+|---|---:|---|
+| `DamageType` | 0 | Fixed configured damage. |
+| | 1 | Normal hit with a flat bonus. |
+| | 2 | Normal hit with an attack multiplier. |
+| | 3 | Configured amount multiplied by the caster's corresponding current pool. |
+| | 4 / 5 | Percentage of the target's maximum / current pool. |
+| | 6 | Normal hit plus effective REC multiplied by `DamageHP`. |
+| | 7 | Normal hit plus effective REC and `DamageHP`. |
+| `TimeDamageType` | 0 | Fixed periodic amount. |
+| | 3 | Current pool multiplied by the configured amount. |
+| | 4 / 5 | Percentage of maximum / current pool. |
+| | 12 | First pulse after two seconds at the configured amount. Each later pulse doubles up to 30,000 per pool. Reapplication restarts the sequence. Only full intervals count. |
+| | 1 / 2 and other values | No periodic formula in the general GX handler. |
+
+Periodic damage modes 0, 3, 4 and 5 normally tick every three seconds and
+can settle a partial interval at expiry. Monster targets use the HP
+component of damage over time.
+
+#### Effect details
+
+| Detail | Mechanic and relevant fields |
+|---:|---|
+| 0 | No specific mechanic. |
+| 1 / 8 / 10 | Passive weapon attack, weapon speed or shield defense. Uses `Weapon1/2` and `Weaponvalue` as appropriate. |
+| 2 / 5 | Retired backpack and interpretation details. |
+| 4 / 6 | Passive ability bonuses and HP-triggered Potentials. Potentials use `LimitHP` and their own duration and reuse. |
+| 21–27 | Single hit (21), repeat hits (22), caster sacrifice (23), ignore defense element (24), pool damage (25), generic attack handling (26), drain (27). The formula comes from `DamageType`. |
+| 41–43 | Heal, dispel and sacrifice heal. Use heal fields and legal friendly targeting. |
+| 61–63 | Periodic damage, ability reduction, and damage on expiry. |
+| 64–68 | Stun, immobilize, sleep, disable combat abilities, and remove the effective defense element. |
+| 69 / 72 | Taunt and monster target/provoke behavior. `ApplyRange`, `Arrow` and the targeting route matter. |
+| 74 | Forced pursuit of the caster. The target stops within 1.5 units and continues if the caster moves out of reach. |
+| 75 | Confusion. Forced running with a random heading updated after 1–5 seconds. |
+| 76 | Fear. Forced running away from the caster's position at impact. |
+| 77 | Distortion. Vulkan warps the affected player's world view with a 27×20 mesh while preserving the HUD. Player targets only. |
+| 81 / 82 | Periodic healing / active stat abilities. |
+| 83–87 | Reflection, periodic caster aura, magic block, ranged block, and Health Assistant. Reflection uses ability slots per attack category. Aura damage uses `DamageHP`; the Fire Thorn implementation has a fixed six-unit reach. |
+| 88 / 89 | Stealth / prevents targeting by mobs. |
+| 90 / 91 / 92 / 93 | Transformation, ability exchange, attack protection and nearby stealth detection. |
+| 94 / 95 | Apply attack / defense element from `AttrType`. The visible item element and effective character element are separate. |
+| 96 | Dance of Death bypasses preparation and linked-skill requirements. Normal reuse still applies. |
+| 97 | Mass Ambush conceals nearby allies and the caster. Each character loses it on movement, attacks or skill use. |
+| 98 | Etain Shield blocks the damage and status of incoming debuff skills. |
+| 101 / 102 | Ground trap / periodic damaging field. |
+| 121–125 | Resurrection, Soul Burn, target inspection, one-time success check and return to bind. |
+| 126 | Mental Impact selects the caster once for the player. A hit monster immediately turns to the caster and can retarget normally afterward. |
+| 1062 | Legacy editor label. There is no general player effect handler for this detail in GX. |
+
+Details 74–76 block manual movement, attacks and spells while allowing
+potions, consumables and equipment changes. The archived EP5 Blackhole was
+configured to damage mobs without applying forced pursuit to them. A detail
+or numeric value absent from the tables has no documented GX behavior.
+
+#### Ability selectors
+
+| Values | Uses |
+|---|---|
+| 0 | Empty slot. |
+| 1–3 | Maximum HP, MP and SP. |
+| 4–9 | STR, REC, INT, WIS, DEX and LUC. |
+| 10–12 | Sitting recovery for HP, SP and MP. |
+| 13–19 | SP cost, MP cost, reach, attack speed, movement speed, critical chance and cooldown reduction. |
+| 20–22 / 23–25 | Accuracy / attack power in melee, ranged or magic order. |
+| 26–28 / 29–31 | Defense / evasion in melee, ranged or magic order. |
+| 32–34 | Prevent melee, ranged or magic actions. |
+| 35, 36, 38, 39, 44 | Experience gain, wear protection, death EXP protection, warehouse recall and gold bonus. |
+| 37 | Preserved legacy selector. The general stat handler does not apply a modifier. |
+| 47 / 48 | Battlefield Rune PvP kill bonus / flat damage absorption. |
+
+The temporary EP5 level 50–60 player rows (340–366 except 357) are retired
+from the shipped test catalog. Their gameplay handlers and the GX Studio
+controls remain available for authoring skills. For an older asset pack,
+`go run ./cmd/skillpatch -ep5-test-skills-only -input Skill.SData -output Skill.clean.SData`
+blanks the imported player ranks while keeping group indices stable. Use
+distinct input/output files and apply this only to the retired trial data.
+The linked skill guide
+covers timing, edge cases and examples. [Skill targeting and effects](../skill-targeting-and-effects.md)
+
 ### NPC and quest catalog
 
 The NPC block consists of 13 consecutive counted groups. Every row starts

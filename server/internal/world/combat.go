@@ -202,6 +202,7 @@ func (s *Session) applyIncomingMobDamage(d pendingDamage) bool {
 	if def == nil {
 		return false
 	}
+	s.interruptLogout()
 	mc, ok := MobCombatByID(ch.MapID, d.MobGlobalID)
 	if !ok {
 		mc = mobCombatFor(def)
@@ -272,7 +273,7 @@ func (s *Session) applyMobSkill(d pendingDamage, md *db.MobDef, mc *mobCombat, s
 		drain := first && sk.TypeDetail == detailDrain
 		var damage [3]int32
 		result := uint8(attackSuccessNormal)
-		if s.blocksAttack(int(sk.Kind)) || s.immuneToLapisSkill(sk) || s.blocksStatusSkill(sk) || !mobSkillHits(mc, sk, stats) {
+		if s.blocksDebuff(sk) || s.blocksAttack(int(sk.Kind)) || s.immuneToLapisSkill(sk) || s.blocksStatusSkill(sk) || !mobSkillHits(mc, sk, stats) {
 			result = attackResultMiss
 		} else {
 			duelHitBy(s.player, 0)

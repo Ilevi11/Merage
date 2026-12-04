@@ -46,7 +46,7 @@ func buildDropCatalog() {
 	defs := db.MustDefs()
 	var all []*db.ItemDef
 	for _, d := range defs.Items {
-		if d.Grade > 0 && d.Grade <= 1024 && d.Type != 0 && d.TypeID != 0 && !isQuestItemType(d.Type) {
+		if d.Grade > 0 && d.Grade <= worlddrops.MaxGrade && d.Type != 0 && d.TypeID != 0 && !isQuestItemType(d.Type) {
 			all = append(all, d)
 		}
 	}

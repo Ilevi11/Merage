@@ -86,6 +86,20 @@ func (s *Session) teamUsable(p *ConnectedPlayer) bool {
 func (s *Session) friendlyTargets(def *db.SkillDef, target uint32, completed ...bool) ([]*ConnectedPlayer, bool, bool) {
 	me := s.player
 	target = s.friendlySkillRecipient(def, target)
+	if def.TypeEffect == typeEffectBuff && def.TypeDetail == detailMassAmbush {
+		out := []*ConnectedPlayer{me}
+		center := skillrange.Position{s.char.PosX, s.char.PosY, s.char.PosZ}
+		for _, p := range PlayersNear(s.char.MapID, center[0], center[2], float32(def.ApplyRange)) {
+			if p == me || !p.IsAlive() || !s.teamUsable(p) {
+				continue
+			}
+			c := p.Snapshot()
+			if s.skillAreaContains(center, skillrange.Position{c.PosX, c.PosY, c.PosZ}, float32(def.ApplyRange)) {
+				out = append(out, p)
+			}
+		}
+		return out, true, true
+	}
 	switch def.TargetType {
 	case targetTypeOther, targetTypeOtherAlt:
 		if target == 0 || target == s.char.ID {

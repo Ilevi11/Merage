@@ -236,23 +236,3 @@ func Equal(a, b Catalog) bool {
 	}
 	return true
 }
-
-// AppendGatekeepers inserts new NPCs at the end of native group 2 while
-// retaining the original text bytes for all later groups.
-func AppendGatekeepers(doc *Document, npcs, gates []Row) ([]byte, error) {
-	cat := doc.Catalog
-	first := slices.IndexFunc(cat[NPCs], func(row Row) bool { return row[0].(int64) > 2 })
-	if first < 0 {
-		first = len(cat[NPCs])
-	}
-	cat[NPCs] = slices.Insert(slices.Clone(cat[NPCs]), first, npcs...)
-	cat[Gates] = append(slices.Clone(cat[Gates]), gates...)
-	texts := make(map[TextKey]nativeText, len(doc.texts))
-	for key, value := range doc.texts {
-		if key.Table == NPCs && key.Row >= first {
-			key.Row += len(npcs)
-		}
-		texts[key] = value
-	}
-	return Encode(cat, &Document{texts: texts}, nil)
-}

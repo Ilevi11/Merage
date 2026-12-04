@@ -34,6 +34,7 @@ func (s *Session) applyEnvironmentalDamage(amount uint32, opcode proto.Opcode, c
 		return
 	}
 	s.cancelTravelCast()
+	s.interruptLogout()
 	s.commitMovement()
 	s.cancelMove()
 	s.breakStealth()

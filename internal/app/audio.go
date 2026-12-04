@@ -194,8 +194,14 @@ func (a *App) playSkillSound(source uint32, id uint16, level uint8, preparing bo
 func skillReleaseSounds(id uint16, d sdata.Skill, weapon uint8) []string {
 	// These actions return before the normal physical release cue.
 	switch id {
-	case 38, 156, 341:
+	case 38, 156:
 		return []string{"ef_in_spin01.ogg"}
+	case 341:
+		// The native spin cue at 0x57d506 is reached only by physical attacks.
+		// The imported magic ranks use the normal cue at 0x57c846.
+		if d.Attack == 1 || d.Attack == 2 {
+			return []string{"ef_in_spin01.ogg"}
+		}
 	case 56:
 		return nil
 	}

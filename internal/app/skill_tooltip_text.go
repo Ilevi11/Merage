@@ -49,6 +49,17 @@ func refreshPlayerTooltip(key sdata.SkillKey, d *sdata.Skill) {
 	duration := d.KeepSeconds()
 	radius := d.ApplyRange
 	switch {
+	case key.ID == 343 && d.Effect == 3 && d.Detail == 126 && d.DamageType == 7:
+		d.Description = fmt.Sprintf("Deals normal skill damage plus your REC and %d. Affected players target you once. Hit monsters turn to you.", d.Damage[0])
+	case key.ID == 344 && d.Effect == 1 && d.DamageType == 6:
+		d.Description = fmt.Sprintf("Deals normal skill damage plus %d times your REC to enemies within %d m.", d.Damage[0], radius)
+	case key.ID == 350 && d.Effect == 3 && d.Detail == 77 && duration > 0:
+		d.Description = fmt.Sprintf("Distorts an enemy player's view for %s.", skillDuration(duration))
+		if d.SuccessType >= 1 && d.SuccessType <= 3 && d.SuccessValue < 100 {
+			d.Description += fmt.Sprintf(" Base chance: %d%%.", d.SuccessValue)
+		}
+	case key.ID == 366 && d.Effect == 4 && d.Detail == 98 && duration > 0:
+		d.Description = fmt.Sprintf("Blocks incoming debuff skills, including their damage and status effects, for %s.", skillDuration(duration))
 	case d.Effect == 2 && (d.Detail == 41 && d.Heal[0] > 0 || d.Detail == 42):
 		subject := "the target"
 		switch d.Target {

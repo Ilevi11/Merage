@@ -67,7 +67,31 @@ func (s *Session) addEffect(def *db.SkillDef, casterMob uint32, sourceUser ...ui
 	if len(sourceUser) == 1 {
 		b.CasterUser = sourceUser[0]
 	}
+	forced := b.Effect == typeEffectDebuff && proto.ForcedMovementDetail(b.Detail)
+	if forced {
+		s.initForcedHeading(&b, now)
+	}
 	s.buffs = append(s.buffs, b)
+	if forced {
+		s.autoAttack, s.pendingSkill = false, nil
+		s.attackMoveUntil, s.movement.dashUntil = time.Time{}, time.Time{}
+		s.cancelMove()
+		s.cancelVehicleCast()
+		s.endMyShop()
+		if s.player != nil {
+			if s.player.vehicleState().State == proto.VehiclePassenger {
+				s.dismount()
+			}
+			if s.player.IsSitting() {
+				s.player.SetSitting(false)
+				s.broadcastNear(buildCharacterMotion(s.char.ID, proto.MotionStandUp), "stand for forced movement", true)
+			}
+		}
+		s.publishCompulsion()
+	}
+	if s.player != nil {
+		s.player.setBattlefieldRunes(s.buffs)
+	}
 	if b.Form.kind != proto.FormNone {
 		s.tickTransform()
 	}
@@ -93,6 +117,9 @@ func (s *Session) addEffect(def *db.SkillDef, casterMob uint32, sourceUser ...ui
 // canAddEffect also guards item consumption, so a refused lower-level buff
 // cannot consume a candy or start its cooldown.
 func (s *Session) canAddEffect(def *db.SkillDef, sourceUser ...uint32) bool {
+	if s.blocksDebuff(def) {
+		return false
+	}
 	form := formOf(def)
 	if form == proto.FormEvolution && db.MustDefs().Mobs[def.ChangeLevel] == nil {
 		return false
@@ -161,7 +188,7 @@ func (s *Session) speeds() playerSpeeds {
 		if wc, ok := equippedWeaponCombat(s.items); ok {
 			at = wc.AttackTime
 		}
-		if s.cast == nil && !s.degenerated() { // a transformed user cannot attack
+		if s.cast == nil && !s.degenerated() && !s.compelled() {
 			sp.attack = attackspeed.Tier(at, st.AttackSpeed)
 		}
 		if m == 0 {
@@ -222,6 +249,10 @@ func (s *Session) removeEffects(match func(*ActiveBuff) bool, why string) {
 
 func (s *Session) removeEffectsInternal(match func(*ActiveBuff) bool, why string, includeMapCurses bool) {
 	before := s.speeds()
+	var forced ActiveBuff
+	if b := s.activeCompulsion(); b != nil {
+		forced = *b
+	}
 	kept := s.buffs[:0]
 	var removed []ActiveBuff
 	for i := range s.buffs {
@@ -234,6 +265,16 @@ func (s *Session) removeEffectsInternal(match func(*ActiveBuff) bool, why string
 	s.buffs = kept
 	if len(removed) == 0 {
 		return
+	}
+	var next ActiveBuff
+	if b := s.activeCompulsion(); b != nil {
+		next = *b
+	}
+	if next.ID != forced.ID {
+		s.publishCompulsion()
+	}
+	if s.player != nil {
+		s.player.setBattlefieldRunes(s.buffs)
 	}
 	for _, b := range removed {
 		s.removeElement(b)
@@ -277,13 +318,12 @@ func playerTimeDamage(def *db.SkillDef, st *CharacterStats, elapsed time.Duratio
 	return mobTimeDamage(def, cur, maxv, elapsed)
 }
 
-// tickDebuffs runs the damage of applied debuffs: detail 61 every 3 s and
-// on expiry, detail 63 on expiry. Returns whether the player died.
+// tickDebuffs runs the damage of applied debuffs: detail 61 normally every 3 s and
+// on expiry (type 12 uses two-second pulses), detail 63 on expiry. Returns whether the player died.
 func (s *Session) tickDebuffs(now time.Time) bool {
 	if s.invulnerable() {
 		return false
 	}
-	ch := s.char
 	effects := append([]ActiveBuff(nil), s.buffs...)
 	for i := range effects {
 		b := &effects[i]
@@ -297,81 +337,110 @@ func (s *Session) tickDebuffs(now time.Time) bool {
 		expiring := !b.MapCurse && !b.EndsAt.After(now)
 		var damage [3]int32
 		switch {
+		case b.Detail == detailTimeDamage && def.TimeDamageType == timeDamageDoubling:
+			through := now
+			if expiring {
+				through = b.EndsAt
+			}
+			for {
+				damage, due := nextDoublingPoisonPulse(def, &b.prevTick, &b.poisonPulse, through)
+				if !due {
+					break
+				}
+				s.saveDebuffTick(b)
+				if s.applyDebuffTick(b, def, damage) {
+					return true
+				}
+			}
+			continue
 		case b.Detail == detailTimeDamage && (expiring || now.Sub(b.prevTick) >= effectTick):
 			st := s.stats()
 			damage = playerTimeDamage(def, &st, now.Sub(b.prevTick))
 			b.prevTick = now
-			for j := range s.buffs {
-				if s.buffs[j].ID == b.ID {
-					s.buffs[j].prevTick = now
-					break
-				}
-			}
+			s.saveDebuffTick(b)
 		case b.Detail == detailDeathSentence && expiring:
 			damage[0] = int32(min(s.stats().CurrentHP, 65535))
 		default:
 			continue
 		}
-		if b.CasterUser != 0 && s.safeZoneProtection().protects(s.faction) {
-			continue
-		}
-		if damage[0] > 0 || damage[1] > 0 || damage[2] > 0 {
-			s.breakCombatForm()
-			s.cancelTravelCast()
-			s.breakStealth()
-		}
-		hp := uint32(max(damage[0], 0))
-		sp, mp := uint32(max(damage[1], 0)), uint32(max(damage[2], 0))
-		// A mirror also turns periodic damage back on whoever applied it.
-		var back [3]uint32
-		mirrored := b.Detail == detailTimeDamage && hp+sp+mp > 0 && s.reflects(min(int(def.Kind), 2), nil)
-		if mirrored {
-			back = [3]uint32{hp, sp, mp}
-			hp, sp, mp = 0, 0, 0
-			damage = [3]int32{}
-		}
-		if sp > 0 || mp > 0 {
-			s.spendDelta(mp, sp)
-			if hp == 0 {
-				s.persist()
-			}
-		}
-		var killed bool
-		if mirrored {
-			// nothing reaches this character
-		} else if b.CasterUser != 0 {
-			killed = s.takeUserDamage(b.CasterUser, hp)
-		} else {
-			killed = s.takeMobDamage(pendingDamage{MobGlobalID: b.CasterMob}, hp, nil)
-		}
-		if hp > 0 { // Health Assistant moved part of it to SP / MP
-			hp = s.assisted[0]
-			damage[1], damage[2] = damage[1]+int32(s.assisted[1]), damage[2]+int32(s.assisted[2])
-		}
-		w := packet.New(packet.SkillKeep)
-		w.U32(ch.ID)
-		w.U16(b.SkillID)
-		w.U8(b.SkillLevel)
-		w.U16(uint16(min(hp, 65535)))
-		w.U16(uint16(min(max(damage[1], 0), 65535)))
-		w.U16(uint16(min(max(damage[2], 0), 65535)))
-		sendNear(ch.MapID, ch.PosX, ch.PosZ, CombatRadius, w.MustFinish(), "0x050F debuff damage")
-		if mirrored {
-			s.mirrorDamage(b.CasterUser, b.CasterMob, back)
-		}
-		if killed {
-			if b.CasterUser != 0 {
-				s.afterUserDamage(b.CasterUser, true)
-			} else {
-				s.afterMobDamage(pendingDamage{MobGlobalID: b.CasterMob}, true)
-			}
-			s.dead, s.autoAttack, s.cast = true, false, nil
-			s.clearBuffsOnDeath()
+		if s.applyDebuffTick(b, def, damage) {
 			return true
 		}
-		st := s.stats()
-		s.send(buildCurrentHitpoints(&st), "0x0521 current hp after debuff damage")
 	}
+	return false
+}
+
+func (s *Session) saveDebuffTick(b *ActiveBuff) {
+	for j := range s.buffs {
+		if s.buffs[j].ID == b.ID {
+			s.buffs[j].prevTick, s.buffs[j].poisonPulse = b.prevTick, b.poisonPulse
+			return
+		}
+	}
+}
+
+func (s *Session) applyDebuffTick(b *ActiveBuff, def *db.SkillDef, damage [3]int32) bool {
+	ch := s.char
+	if b.CasterUser != 0 && s.safeZoneProtection().protects(s.faction) {
+		return false
+	}
+	if damage[0] > 0 || damage[1] > 0 || damage[2] > 0 {
+		s.interruptLogout()
+		s.breakCombatForm()
+		s.cancelTravelCast()
+		s.breakStealth()
+	}
+	hp := uint32(max(damage[0], 0))
+	sp, mp := uint32(max(damage[1], 0)), uint32(max(damage[2], 0))
+	// A mirror also turns periodic damage back on whoever applied it.
+	var back [3]uint32
+	mirrored := b.Detail == detailTimeDamage && hp+sp+mp > 0 && s.reflects(min(int(def.Kind), 2), nil)
+	if mirrored {
+		back = [3]uint32{hp, sp, mp}
+		hp, sp, mp = 0, 0, 0
+		damage = [3]int32{}
+	}
+	if sp > 0 || mp > 0 {
+		s.spendDelta(mp, sp)
+		if hp == 0 {
+			s.persist()
+		}
+	}
+	var killed bool
+	if mirrored {
+		// nothing reaches this character
+	} else if b.CasterUser != 0 {
+		killed = s.takeUserDamage(b.CasterUser, hp)
+	} else {
+		killed = s.takeMobDamage(pendingDamage{MobGlobalID: b.CasterMob}, hp, nil)
+	}
+	if hp > 0 { // Health Assistant moved part of it to SP / MP
+		hp = s.assisted[0]
+		damage[1], damage[2] = damage[1]+int32(s.assisted[1]), damage[2]+int32(s.assisted[2])
+	}
+	w := packet.New(packet.SkillKeep)
+	w.U32(ch.ID)
+	w.U16(b.SkillID)
+	w.U8(b.SkillLevel)
+	w.U16(uint16(min(hp, 65535)))
+	w.U16(uint16(min(max(damage[1], 0), 65535)))
+	w.U16(uint16(min(max(damage[2], 0), 65535)))
+	sendNear(ch.MapID, ch.PosX, ch.PosZ, CombatRadius, w.MustFinish(), "0x050F debuff damage")
+	if mirrored {
+		s.mirrorDamage(b.CasterUser, b.CasterMob, back)
+	}
+	if killed {
+		if b.CasterUser != 0 {
+			s.afterUserDamage(b.CasterUser, true)
+		} else {
+			s.afterMobDamage(pendingDamage{MobGlobalID: b.CasterMob}, true)
+		}
+		s.dead, s.autoAttack, s.cast = true, false, nil
+		s.clearBuffsOnDeath()
+		return true
+	}
+	st := s.stats()
+	s.send(buildCurrentHitpoints(&st), "0x0521 current hp after debuff damage")
 	return false
 }
 
@@ -504,4 +573,23 @@ func (s *Session) reflectToMob(mobGlobalID uint32, damage [3]uint16) {
 	w.U16(0)
 	sendNear(ch.MapID, ch.PosX, ch.PosZ, CombatRadius, w.MustFinish(), "0x051B reflected hit")
 	s.resolveMobDamage(&r)
+}
+
+const (
+	detailDanceOfDeath = 96
+	detailMassAmbush   = 97
+	detailEtainShield  = 98
+)
+
+func (s *Session) blocksDebuff(def *db.SkillDef) bool {
+	return def.TypeEffect == typeEffectDebuff && s.hasBuffDetail(detailEtainShield)
+}
+
+func (s *Session) hasBuffDetail(detail uint8) bool {
+	for _, b := range s.buffs {
+		if b.Effect == typeEffectBuff && b.Detail == detail {
+			return true
+		}
+	}
+	return false
 }

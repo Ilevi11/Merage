@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"math"
+	"os"
 	"slices"
 	"unsafe"
 
@@ -37,13 +38,17 @@ type Device struct {
 	effectKeyPool   vk.DescriptorPool
 
 	batchTextures bool
-	uploads       textureUploadBatch
-	freeUploads   []textureUploadBatch
+	// deviceGeometry keeps meshes in device memory (discrete adapters).
+	deviceGeometry bool
+	geometry       geometryBatch
+	freeChunks     []allocation
+	uploads        textureUploadBatch
+	freeUploads    []textureUploadBatch
 
 	maxStorageRange int
 	software        bool
 	memory          vk.PhysicalDeviceMemoryProperties
-	gpuMemory       map[vk.DeviceMemory]uint64
+	blocks          map[memoryPoolKey][]*memoryBlock
 	gpuBytes        uint64
 	gpuCapacity     uint64
 }
@@ -203,8 +208,8 @@ func (d *Device) openAdapter(candidate adapter, family uint32) error {
 		d.anisotropy = min(16, limits.MaxSamplerAnisotropy)
 	}
 	d.software = candidate.props.DeviceType == vk.PHYSICAL_DEVICE_TYPE_CPU
+	d.deviceGeometry = candidate.props.DeviceType == vk.PHYSICAL_DEVICE_TYPE_DISCRETE_GPU && os.Getenv("GX_VK_HOST_GEOMETRY") != "1"
 	d.memory = vk.GetPhysicalDeviceMemoryProperties(d.physical)
-	d.gpuMemory = make(map[vk.DeviceMemory]uint64)
 	for _, heap := range d.memory.MemoryHeaps[:d.memory.MemoryHeapCount] {
 		if heap.Flags&vk.MEMORY_HEAP_DEVICE_LOCAL_BIT != 0 {
 			d.gpuCapacity += uint64(heap.Size)
@@ -224,12 +229,13 @@ func (d *Device) openAdapter(candidate adapter, family uint32) error {
 }
 
 type commandStream struct {
-	pool    vk.CommandPool
-	command vk.CommandBuffer
-	fence   vk.Fence
-	active  bool
-	uploads textureUploadBatch
-	retired []allocation
+	pool     vk.CommandPool
+	command  vk.CommandBuffer
+	fence    vk.Fence
+	active   bool
+	uploads  textureUploadBatch
+	geometry geometryBatch
+	retired  []allocation
 }
 
 func (d *Device) openCommands() error { return d.initCommands(&d.commands) }
@@ -258,6 +264,7 @@ func (d *Device) initCommands(stream *commandStream) error {
 
 func (d *Device) closeCommands(stream *commandStream) {
 	stream.uploads.complete(d)
+	stream.geometry.complete(d)
 	stream.releaseRetired(d)
 	if stream.fence != 0 {
 		vk.DestroyFence(d.logical, stream.fence, nil)
@@ -322,6 +329,10 @@ func (d *Device) Close() {
 		_ = vk.DeviceWaitIdle(d.logical)
 		d.closeCommands(&d.commands)
 		d.uploads.complete(d)
+		d.geometry.complete(d)
+		for i := range d.freeChunks {
+			d.freeChunks[i].close(d)
+		}
 		for i := range d.freeUploads {
 			d.freeUploads[i].close(d)
 		}
@@ -331,6 +342,7 @@ func (d *Device) Close() {
 		if d.effectKeyLayout != 0 {
 			vk.DestroyDescriptorSetLayout(d.logical, d.effectKeyLayout, nil)
 		}
+		d.releaseBlocks()
 		vk.DestroyDevice(d.logical, nil)
 	}
 	if d.instance != 0 {
@@ -366,6 +378,7 @@ func (d *Device) submit(stream *commandStream, info vk.SubmitInfo2, record func(
 		return fmt.Errorf("begin Vulkan command buffer: %w", err)
 	}
 	d.uploads.record(stream.command)
+	d.geometry.record(stream.command)
 	if record != nil {
 		record(stream.command)
 	}
@@ -381,6 +394,7 @@ func (d *Device) submit(stream *commandStream, info vk.SubmitInfo2, record func(
 	}
 	stream.active = true
 	stream.uploads, d.uploads = d.uploads, textureUploadBatch{}
+	stream.geometry, d.geometry = d.geometry, geometryBatch{}
 	return nil
 }
 
@@ -393,6 +407,7 @@ func (d *Device) waitCommands(stream *commandStream) error {
 	}
 	stream.active = false
 	stream.uploads.complete(d)
+	stream.geometry.complete(d)
 	stream.releaseRetired(d)
 	return nil
 }

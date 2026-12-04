@@ -6,22 +6,22 @@ import (
 	"github.com/Spelunkern/Shaiya-GX/internal/platform"
 )
 
-func TestNativeOptionsMenuRoutesAllEightButtons(t *testing.T) {
+func TestNativeOptionsMenuRoutesAllButtons(t *testing.T) {
 	m, err := NewGameMenu(marketTextures{})
 	if err != nil {
 		t.Fatal(err)
 	}
-	for index := 0; index < 8; index++ {
+	for index := 0; index < len(m.buttons); index++ {
 		m.Open(MenuMain)
 		x, y := m.Origin(1024, 768)
-		in := platform.Input{MouseX: x + 70, MouseY: y + 80 + 32*index, Pressed: true, MouseDown: true}
+		in := platform.Input{MouseX: x + 70, MouseY: y + mainButtonsY + 3 + 32*index, Pressed: true, MouseDown: true}
 		m.Update(&in, 1024, 768)
 		in.Pressed, in.MouseDown, in.Clicked = false, false, true
 		action := m.Update(&in, 1024, 768)
-		if index < 6 && m.Page != MenuPage(index+1) {
+		if index < charactersButton && m.Page != MenuPage(index+1) {
 			t.Fatal("wrong subpage", index, m.Page)
 		}
-		if index == 6 && action != MenuCharacters || index == 7 && action != MenuExit {
+		if index == charactersButton && action != MenuCharacters || index == exitButton && action != MenuExit {
 			t.Fatal("wrong session action", index, action)
 		}
 	}
@@ -143,44 +143,6 @@ func TestCapeAndHelmetCheckmarksMeanVisible(t *testing.T) {
 	}
 }
 
-func TestHelpPageTabsEntriesAndScroll(t *testing.T) {
-	m, err := NewGameMenu(marketTextures{})
-	if err != nil {
-		t.Fatal(err)
-	}
-	m.Open(MenuHelp)
-	x, y := m.Origin(1024, 768)
-	click := func(px, py int) {
-		in := platform.Input{MouseX: x + px, MouseY: y + py, Pressed: true, MouseDown: true}
-		m.Update(&in, 1024, 768)
-		in.Pressed, in.MouseDown, in.Clicked = false, false, true
-		m.Update(&in, 1024, 768)
-	}
-	if m.help.tab != 0 || m.help.entry != 0 {
-		t.Fatal("help must open on Basic Play / Move")
-	}
-	click(110, 140) // Fight
-	if m.help.entry != 1 {
-		t.Fatalf("entry %d", m.help.entry)
-	}
-	click(215, 140) // Chat: two stacked pictures, 600 rows
-	if m.help.entry != 3 || m.help.pageRows() != 600 {
-		t.Fatalf("chat entry %d rows %d", m.help.entry, m.help.pageRows())
-	}
-	m.Update(&platform.Input{MouseX: x + 200, MouseY: y + 200, Wheel: -1}, 1024, 768)
-	if m.help.offset == 0 {
-		t.Fatal("the wheel did not scroll the chat page")
-	}
-	click(200, 70) // Play Guide tab
-	if m.help.tab != 1 || m.help.entry != 0 || m.help.offset != 0 || m.help.pageRows() != 200 {
-		t.Fatal("tab change did not reset the page")
-	}
-	click(310, 140) // Trade
-	if m.help.entry != 3 {
-		t.Fatalf("play guide entry %d", m.help.entry)
-	}
-}
-
 func TestSoundOptionCheckboxes(t *testing.T) {
 	m, err := NewGameMenu(marketTextures{})
 	if err != nil {
@@ -206,35 +168,25 @@ func TestSoundOptionCheckboxes(t *testing.T) {
 	}
 }
 
-func TestGraphicsRendererSelectionSavesOnConfirmation(t *testing.T) {
+func TestGraphicsHasNoRendererSelector(t *testing.T) {
 	menu, _ := NewGameMenu(marketTextures{})
+	menu.Settings.Renderer = platform.RendererDX11
 	menu.Open(MenuGraphics)
 	x, y := menu.Origin(1024, 768)
 	click := func(dx, dy int) int {
 		menu.Update(&platform.Input{MouseX: x + dx, MouseY: y + dy, Pressed: true, MouseDown: true}, 1024, 768)
 		return menu.Update(&platform.Input{MouseX: x + dx, MouseY: y + dy, Clicked: true}, 1024, 768)
 	}
-	choices := platform.RendererChoices()
-	if !platform.RendererConfigurable {
-		click(listButtonX+5, apiRowY+4)
-		if menu.DisplayPopupOpen() {
-			t.Fatal("Linux exposed a renderer selector")
-		}
-		return
+	click(278, 125)
+	if menu.DisplayPopupOpen() {
+		t.Fatal("the renderer selector is still reachable")
 	}
-	for i, api := range choices[1:] {
-		click(listButtonX+5, apiRowY+4)
-		click(listPopupX+20, apiRowY+16+PlayerMenuTextInset+(i+1)*PlayerMenuRowHeight+4)
-		if menu.Settings.Renderer != api || menu.SavedSettings().Renderer != platform.RendererAuto {
-			t.Fatalf("render selection was not pending until confirmation: %v", menu.Settings.Renderer)
-		}
-	}
-	if result := click(menu.ok.OffX+5, menu.ok.OffY+5); result != MenuSave || menu.SavedSettings().Renderer != choices[len(choices)-1] {
-		t.Fatalf("confirm did not save the chosen API: result=%d renderer=%v", result, menu.SavedSettings().Renderer)
+	if click(menu.reset.OffX+5, menu.reset.OffY+5) != MenuChanged || menu.Settings.Renderer != platform.RendererDX11 {
+		t.Fatal("Reset changed the configured renderer")
 	}
 }
 
-func TestGraphicsFrameLimitAndVSyncSitUnderResolution(t *testing.T) {
+func TestGraphicsVSyncAndFPSCapToggleStacked(t *testing.T) {
 	menu, _ := NewGameMenu(marketTextures{})
 	menu.Open(MenuGraphics)
 	x, y := menu.Origin(1024, 768)
@@ -242,15 +194,13 @@ func TestGraphicsFrameLimitAndVSyncSitUnderResolution(t *testing.T) {
 		menu.Update(&platform.Input{MouseX: x + dx, MouseY: y + dy, Pressed: true, MouseDown: true}, 1024, 768)
 		return menu.Update(&platform.Input{MouseX: x + dx, MouseY: y + dy, Clicked: true}, 1024, 768)
 	}
-	if click(vsyncX+5, vsyncY+5) != MenuChanged || menu.Settings.VSync {
+	if click(vsyncX+5, vsyncY+5) != MenuChanged || menu.Settings.VSync || menu.Settings.FPSCap {
 		t.Fatal("VSync checkbox did not toggle")
 	}
-	click(listButtonX+5, fpsRowY+4)
-	if !menu.DisplayPopupOpen() {
-		t.Fatal("frame limit list did not open")
-	}
-	if click(listPopupX+20, fpsRowY+16+PlayerMenuTextInset+2*PlayerMenuRowHeight+4) != MenuChanged || menu.Settings.FPSLimit != 60 || menu.DisplayPopupOpen() {
-		t.Fatal("frame limit selection", menu.Settings.FPSLimit)
+	for _, want := range []bool{true, false} {
+		if click(vsyncX+5, fpsCapY+5) != MenuChanged || menu.Settings.FPSCap != want || menu.Settings.VSync {
+			t.Fatal("FPS Cap checkbox did not toggle")
+		}
 	}
 }
 
@@ -262,25 +212,17 @@ func TestGraphicsDropdownsCloseOnLeaveAndSwitchDirectly(t *testing.T) {
 	at := func(dx, dy int, press, release bool) {
 		menu.Update(&platform.Input{MouseX: x + dx, MouseY: y + dy, Pressed: press, MouseDown: press, Clicked: release}, 1024, 768)
 	}
-	at(listBoxX+5, fpsRowY+4, true, false)
-	at(listBoxX+5, fpsRowY+4, false, true)
-	if !menu.fps.open {
+	at(displayBoxX+5, screenRowY+4, true, false)
+	at(displayBoxX+5, screenRowY+4, false, true)
+	if !menu.screen.open {
 		t.Fatal("value box press did not open the list")
 	}
 	at(displayButtonX+5, resolutionY, true, false)
-	if menu.fps.open || !menu.displayOpen {
+	if menu.screen.open || !menu.displayOpen {
 		t.Fatal("another trigger did not switch lists")
 	}
 	at(20, 400, false, false)
 	if menu.DisplayPopupOpen() {
 		t.Fatal("leaving the list kept it open")
-	}
-	if !platform.RendererConfigurable {
-		return
-	}
-	at(listButtonX+5, apiRowY+4, true, false)
-	at(listPopupX+20, apiRowY+16+PlayerMenuTextInset+PlayerMenuRowHeight+4, false, true)
-	if menu.DisplayPopupOpen() || menu.Settings.Renderer != platform.RendererVulkan {
-		t.Fatal("press, drag and release did not select", menu.Settings.Renderer)
 	}
 }

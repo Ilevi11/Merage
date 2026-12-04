@@ -71,7 +71,7 @@ func Validate(boxes []Box) error {
 			limit = worlddrops.RollRange
 		}
 		for _, r := range b.Rewards {
-			if r.Item <= 0 || (b.ItemType == Grade && r.Item > 1024) || r.Chance > limit {
+			if r.Item <= 0 || (b.ItemType == Grade && r.Item > worlddrops.MaxGrade) || r.Chance > limit {
 				return fmt.Errorf("box %d has an invalid reward item or chance", b.Index)
 			}
 		}

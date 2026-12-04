@@ -56,6 +56,9 @@ func (a *App) confirmedAnimation(p []byte) {
 		m := a.state.LastMotion
 		if m.ID == a.state.SelfID && (m.Motion == proto.MotionSitDown || m.Motion == proto.MotionStandUp) {
 			v.sitPending = false
+			if m.Motion == proto.MotionStandUp && a.relog.active {
+				a.cancelRelog()
+			}
 		}
 		if m.Motion == proto.MotionSitDown || m.Motion == proto.MotionStandUp {
 			if actor := a.playerActor(m.ID); actor != nil && !actor.PlayingAction(8) {
@@ -366,14 +369,14 @@ func (a *App) deliverAttackResult(result proto.AttackResult, actor *scene.Charac
 			firstPending := first > actor.Time
 			firstContact := apply(result.HP-half, true)
 			if firstPending {
-				v.pendingNumbers = append(v.pendingNumbers, pendingNumber{actionClock{actor, actor.ActionID(), first}, result.Target, firstContact})
+				v.pendingNumbers = append(v.pendingNumbers, pendingNumber{actionClock{actor, actor.ActionID(), first}, result.Target, result.HP - half, firstContact})
 			} else {
 				firstContact()
 			}
-			v.pendingNumbers = append(v.pendingNumbers, pendingNumber{actionClock{actor, actor.ActionID(), second}, result.Target, apply(half, false)})
+			v.pendingNumbers = append(v.pendingNumbers, pendingNumber{actionClock{actor, actor.ActionID(), second}, result.Target, half, apply(half, false)})
 			return
 		case first > actor.Time:
-			v.pendingNumbers = append(v.pendingNumbers, pendingNumber{actionClock{actor, actor.ActionID(), first}, result.Target, apply(result.HP, true)})
+			v.pendingNumbers = append(v.pendingNumbers, pendingNumber{actionClock{actor, actor.ActionID(), first}, result.Target, result.HP, apply(result.HP, true)})
 			return
 		}
 	}

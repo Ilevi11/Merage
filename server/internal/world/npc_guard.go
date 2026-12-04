@@ -283,6 +283,7 @@ func (s *Session) applyGuardStrike(hit npcGuardStrike) bool {
 		return false
 	}
 	s.lastCombatAt = time.Now()
+	s.interruptLogout()
 	s.cancelMove()
 	s.breakStealth()
 	s.cancelTravelCast()

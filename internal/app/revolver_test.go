@@ -30,9 +30,17 @@ func TestRevolverPageControlsAndProfile(t *testing.T) {
 			t.Fatal("control did not capture release", control)
 		}
 	}
+	main := a.revolverLayout(w, h).Main
+	v.Position.Move(640, 220, w, h, main.W, main.H)
+	main = a.revolverLayout(w, h).Main
 	click(2)
 	for range 5 {
 		click(5)
+	}
+	click(6)
+	click(5)
+	if got := a.revolverLayout(w, h).Main; got != main {
+		t.Fatalf("editor controls moved the compact frame from %v to %v", main, got)
 	}
 	if v.Page != 3 || !v.Expanded || v.count() != 6 {
 		t.Fatal("revolver page or slot limits incorrect", v.Page, v.Expanded, v.count())
@@ -47,6 +55,9 @@ func TestRevolverPageControlsAndProfile(t *testing.T) {
 		t.Fatal("reset changed the revolver page or failed to select its first cell")
 	}
 	click(7)
+	if got := a.revolverLayout(w, h).Main; got != main {
+		t.Fatalf("page switch moved the compact frame from %v to %v", main, got)
+	}
 	if v.Page != 0 {
 		t.Fatal("clicking page four should wrap to page one")
 	}
@@ -204,9 +215,9 @@ func TestRevolverControlHitsMatchVerticalArtwork(t *testing.T) {
 	a.state.SelfID = 12
 	v := a.revolverState()
 	const w, h = 1024, 768
-	center := func() [2]int {
-		main := a.revolverLayout(w, h).Main
-		return [2]int{main.X + main.W/2, main.Y + main.H/2}
+	origin := func() [2]int {
+		panel := a.revolverLayout(w, h).Panel
+		return [2]int{panel.X, panel.Y}
 	}
 	click := func(dx, dy int) {
 		t.Helper()
@@ -222,15 +233,15 @@ func TestRevolverControlHitsMatchVerticalArtwork(t *testing.T) {
 	}
 	for _, expanded := range []bool{false, true} {
 		v.Expanded = expanded
-		panel := a.revolverLayout(w, h).Panel
-		v.Position.Move(400, 240, w, h, panel.W, panel.H)
-		before := center()
+		main := a.revolverLayout(w, h).Main
+		v.Position.Move(400, 240, w, h, main.W, main.H)
+		before := origin()
 		click(146, 19) // Horizontal circular arrow.
 		if !v.Position.Vertical || v.Expanded != expanded {
 			t.Fatalf("horizontal rotate failed (editor=%t)", expanded)
 		}
-		if got := center(); got != before {
-			t.Fatalf("horizontal rotate moved the bar center from %v to %v", before, got)
+		if got := origin(); got != before {
+			t.Fatalf("horizontal rotate moved the panel origin from %v to %v", before, got)
 		}
 		v.selected = 2
 		click(47, 24) // Advance.
@@ -245,17 +256,21 @@ func TestRevolverControlHitsMatchVerticalArtwork(t *testing.T) {
 		if v.selected != 0 || !v.Position.Vertical || v.Expanded != expanded {
 			t.Fatalf("vertical reset activated the wrong control (editor=%t)", expanded)
 		}
+		stationary := a.revolverLayout(w, h).Main
 		click(14, 146) // Vertical editor button.
 		if v.Expanded == expanded || !v.Position.Vertical {
 			t.Fatalf("vertical editor activated the wrong control (editor=%t)", expanded)
 		}
-		before = center()
+		if got := a.revolverLayout(w, h).Main; got != stationary {
+			t.Fatalf("editor toggle moved the compact frame from %v to %v", stationary, got)
+		}
+		before = origin()
 		click(36, 146) // Vertical circular arrow.
 		if v.Position.Vertical || v.Expanded == expanded {
 			t.Fatalf("vertical rotate activated the wrong control (editor=%t)", expanded)
 		}
-		if got := center(); got != before {
-			t.Fatalf("vertical rotate moved the bar center from %v to %v", before, got)
+		if got := origin(); got != before {
+			t.Fatalf("vertical rotate moved the panel origin from %v to %v", before, got)
 		}
 	}
 }

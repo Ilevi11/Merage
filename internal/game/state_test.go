@@ -325,8 +325,8 @@ func TestCombatUsesAuthoritativeHealth(t *testing.T) {
 	if _, err := s.Apply(death.Bytes()); err != nil {
 		t.Fatal(err)
 	}
-	if !s.Entities[55].Dead || s.Entities[55].HP != 0 || s.Target != 0 {
-		t.Fatal("death retained target or live state")
+	if !s.Entities[55].Dead || s.Entities[55].HP != 0 || s.Target != 55 {
+		t.Fatal("death kept live state or dropped the selection early")
 	}
 }
 
@@ -757,5 +757,25 @@ func TestDrowningDeathNoticeIsRecorded(t *testing.T) {
 	w.U32(77)
 	if _, err := s.Apply(w.Bytes()); err != nil || s.LastDrowningDeath != 77 {
 		t.Fatal("drowning death notice not applied", err, s.LastDrowningDeath)
+	}
+}
+
+func TestSelectedMobElementUpdatesAndClears(t *testing.T) {
+	s := New()
+	e := &Entity{Kind: KindMob, ID: 42}
+	s.Entities[e.ID], s.Target = e, e.ID
+	if got := e.DefensiveElement(3); got != 3 {
+		t.Fatalf("missing template fallback: %d", got)
+	}
+	for _, want := range []uint8{1, 5, 0, 3} {
+		w := proto.NewWriter(proto.GXMobElement)
+		w.U32(e.ID)
+		w.U8(want)
+		if _, err := s.Apply(w.Bytes()); err != nil {
+			t.Fatal(err)
+		}
+		if s.Target != e.ID || s.Entities[e.ID] != e || e.DefensiveElement(3) != want {
+			t.Fatalf("live element %d not applied to the existing target", want)
+		}
 	}
 }

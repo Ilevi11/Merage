@@ -148,7 +148,7 @@ func skillDebuffText(d *sdata.Skill) (string, bool) {
 				continue
 			}
 			switch d.TimeDamageType {
-			case 0:
+			case 0, 12:
 				damage = append(damage, fmt.Sprintf("%d %s", amount, skillResources[i]))
 			case 4, 5:
 				damage = append(damage, skillPercentAmount(amount, d.TimeDamageType, skillResources[i]))
@@ -162,6 +162,9 @@ func skillDebuffText(d *sdata.Skill) (string, bool) {
 			}
 		}
 		if len(damage) > 0 {
+			if d.TimeDamageType == 12 {
+				return fmt.Sprintf("Poisons for %s. The first pulse deals %s after 2 seconds. Each pulse doubles the damage up to 30,000 per resource.", duration, skillTextList(damage)), true
+			}
 			return fmt.Sprintf("Deals periodic damage equal to %s every 3 seconds for %s.", skillTextList(damage), duration), true
 		}
 	case 62, 67:

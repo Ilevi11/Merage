@@ -15,6 +15,7 @@ import (
 func main() {
 	input := flag.String("input", "", "source Skill.SData")
 	output := flag.String("output", "", "new output file")
+	ep5TestOnly := flag.Bool("ep5-test-skills-only", false, "remove the temporary EP5 player ranks from Skill.SData")
 	retiredOnly := flag.Bool("retired-only", false, "only remove retired player skills")
 	soulBurnOnly := flag.Bool("soul-burn-only", false, "only enable Soul Burn")
 	debuffTextOnly := flag.Bool("combat-debuff-text-only", false, "only update Slump Shot and Confusion tooltips")
@@ -30,6 +31,7 @@ func main() {
 		apply    func([]byte) ([]byte, sdata.SkillCatalogReport, error)
 	}{
 		{*retiredOnly, sdata.RemoveRetiredPlayerSkills},
+		{*ep5TestOnly, sdata.RemoveEP5TestSkills},
 		{*soulBurnOnly, sdata.EnableSoulBurn},
 		{*debuffTextOnly, sdata.UpdateCombatDebuffTooltips},
 		{*npcSpecialOnly, sdata.RepairNPCSkillCatalog},

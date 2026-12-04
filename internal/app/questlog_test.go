@@ -37,6 +37,20 @@ func TestQuestJournalSelectionAndCancel(t *testing.T) {
 	}
 }
 
+func TestQuestLogKeepsPersonalWindowsOpen(t *testing.T) {
+	a := inputApp()
+	a.questUI, _ = ui.NewQuestLog(inputTextures{})
+	a.questConfirm, _ = ui.NewMessage(inputTextures{})
+	a.questDataLoaded = true
+	a.questDefs = []sdata.Quest{}
+	a.inventory.open, a.skills.open, a.status.open = true, true, true
+
+	a.worldControls(&platform.Input{Chars: []rune{'u'}}, 1024, 768)
+	if !a.questLog.open || !a.inventory.open || !a.skills.open || !a.status.open {
+		t.Fatal("opening the quest log closed a personal window")
+	}
+}
+
 func TestQuestTimeHintUsesBoundedServerMinutes(t *testing.T) {
 	a := inputApp()
 	q := proto.ActiveQuest{ID: 12, MinutesLeft: 3}

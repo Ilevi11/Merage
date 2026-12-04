@@ -545,7 +545,7 @@ func TestGroupRespawn(t *testing.T) {
 	}
 }
 
-// TestCraftRules checks the lapisia/gem rules against the EP4.5 data.
+// TestCraftRules checks the lapisia and gem rules against the distributed catalog.
 func TestCraftRules(t *testing.T) {
 	if _, err := os.Stat("data/game"); err != nil {
 		t.Chdir("../..")
@@ -568,7 +568,7 @@ func TestCraftRules(t *testing.T) {
 	if lapisiaFits(armorLap, 1) || !lapisiaFits(armorLap, 16) || !lapisiaFits(armorLap, 17) {
 		t.Error("armor lapisia targets")
 	}
-	if lapisiaMoney(weaponLap.ReqIg) != 2500000 || lapisiaMoney(armorLap.ReqIg) != 1040000 {
+	if lapisiaMoney(weaponLap.ReqIg) != 3500000 || lapisiaMoney(armorLap.ReqIg) != 2500000 {
 		t.Errorf("lapisia costs %d %d", lapisiaMoney(weaponLap.ReqIg), lapisiaMoney(armorLap.ReqIg))
 	}
 	// A two-socket item takes two Slot-1 gems, not a third.
@@ -983,7 +983,11 @@ func TestUserAttack(t *testing.T) {
 		t.Fatal("PvP death must preserve inventory and gold without dropping it")
 	}
 
-	// Party kills also preserve inventory while awarding exp and kill credit.
+	// Party kills preserve inventory and award kill credit. The rune affects
+	// the owner's counter independently from the other credited party member.
+	if _, ok := attacker.addEffect(db.MustDefs().EffectSkill(327, 1), 0, attacker.char.ID); !ok {
+		t.Fatal("could not apply Battlefield Rune")
+	}
 	pt := &party{id: 990901, itemDivision: 3, maxLevel: 40, members: []*ConnectedPlayer{attacker.player, ally.player}}
 	partyMu.Lock()
 	attacker.player.party, ally.player.party = pt, pt
@@ -1010,8 +1014,12 @@ func TestUserAttack(t *testing.T) {
 		}
 		before := m.char.Kills
 		m.tickPvP()
-		if m.char.Kills != before+1 {
-			t.Fatalf("member %d kills %d, want %d", m.char.ID, m.char.Kills, before+1)
+		want := before + 1
+		if m == attacker {
+			want++
+		}
+		if m.char.Kills != want {
+			t.Fatalf("member %d kills %d, want %d", m.char.ID, m.char.Kills, want)
 		}
 	}
 	if enemy.char.Deaths != 2 {

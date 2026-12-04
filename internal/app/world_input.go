@@ -119,8 +119,13 @@ func (a *App) worldControls(in *platform.Input, w, h int) platform.Input {
 	}
 	// A right drag belongs to its press owner until release. Virtual cursor
 	// movement or a panel opened by a hotkey cannot transfer it to the UI.
-	cameraDrag := v.mouselook && in.RightDown && !in.RightPressed && !v.uiRight
+	// A press on a window or HUD element keeps the right click itself (item
+	// use), but holding the button orbits the camera from the next frame on.
+	// Buff icons, the drop dialog and owners outside the panel list (player
+	// menu, chat menus, full map, game menu) keep the whole press.
+	cameraDrag := in.RightDown && !in.RightPressed && (v.mouselook || v.uiRight && v.uiRightWindow)
 	if cameraDrag {
+		v.uiRight, v.uiRightWindow = false, false
 		pointer := *in
 		pointer.RightDown = false
 		pointer.Wheel = 0
@@ -219,6 +224,7 @@ func (a *App) worldControls(in *platform.Input, w, h int) platform.Input {
 		}
 	}
 
+	rightWindow := false
 	for index, update := range []func(*platform.Input, int, int) bool{a.updateDropDialog, a.updateMall, a.updatePersonalMarket, a.updateGuild, a.updateEvolutionBar, a.updateQuickPotions, a.updateRevolver, a.updateBarEditing, a.updateQuestLog, a.updateStatus, a.updateSubActions, a.updateSkills, a.updateInspect, a.updateInventory, a.updateDuel, a.updateExchange, a.updateShop, a.updateQuestTracker, a.updateBottom, a.updateHUDPointer, a.updateChatPointer, a.updateBuffs, a.updateMinimap, a.updatePartyPointer} {
 		if captured {
 			break
@@ -235,6 +241,7 @@ func (a *App) worldControls(in *platform.Input, w, h int) platform.Input {
 			if in.Pressed {
 				v.uiLeft = index + 1
 			}
+			rightWindow = index < len(rightDragWindows) && rightDragWindows[index]
 			break
 		}
 	}
@@ -244,13 +251,14 @@ func (a *App) worldControls(in *platform.Input, w, h int) platform.Input {
 	}
 	if in.RightPressed {
 		v.uiRight = captured
+		v.uiRightWindow = captured && rightWindow
 	}
 	pointerOwned := v.uiLeft != 0 || v.uiRight
 	if in.Clicked || !in.MouseDown {
 		v.uiLeft = 0
 	}
 	if !in.RightDown {
-		v.uiRight = false
+		v.uiRight, v.uiRightWindow = false, false
 	}
 	if captured {
 		controls.Chars = nil
@@ -301,4 +309,33 @@ func (v *worldView) worldLeftPress(controls, pointer *platform.Input, free bool)
 		controls.Clicked = false
 		v.worldPressActed = false
 	}
+}
+
+// rightDragWindows marks, by position in worldControls' panel update list,
+// where a held right button orbits the camera after the panel's right click.
+var rightDragWindows = []bool{
+	false, // updateDropDialog: modal quantity prompt
+	true,  // updateMall
+	true,  // updatePersonalMarket
+	true,  // updateGuild
+	true,  // updateEvolutionBar
+	true,  // updateQuickPotions
+	true,  // updateRevolver
+	true,  // updateBarEditing
+	true,  // updateQuestLog
+	true,  // updateStatus
+	true,  // updateSubActions
+	true,  // updateSkills
+	true,  // updateInspect
+	true,  // updateInventory
+	true,  // updateDuel
+	true,  // updateExchange
+	true,  // updateShop
+	true,  // updateQuestTracker
+	true,  // updateBottom
+	true,  // updateHUDPointer
+	true,  // updateChatPointer
+	false, // updateBuffs: right click cancels the buff
+	true,  // updateMinimap
+	true,  // updatePartyPointer
 }

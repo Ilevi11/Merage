@@ -48,7 +48,7 @@ triples `min` and `max`, and optional float32 `arrival_y`.
 
 *Default zone settings from the distributed server Map.ini.*
 
-Sectioned gameplay catalogs. `Map.ini` controls map rules and starts. `SafeZones.INI` supplies protected areas. `WorldDrops.ini`, `ItemBoxes.ini` and `ItemEnchant.ini` supply economy rules. `GuildHouse.ini`, `Obelisk.ini` and `KillStatus.ini` supply their feature rules. `Notices.ini` and `MobAIMessages.ini` supply text and related settings. [Teleport runes](teleport-runes.md) reference gatekeeper destinations in `NpcQuest.SData`.
+Sectioned gameplay catalogs. `Map.ini` controls map rules and starts. `SafeZones.INI` supplies protected areas. `WorldDrops.ini`, `ItemBoxes.ini` and `ItemEnchant.ini` supply economy rules. `GuildHouse.ini`, `Obelisk.ini` and `KillStatus.ini` supply their feature rules. `Notices.ini` and `MobAIMessages.ini` supply text and related settings. [Teleport runes](teleport-runes.md) reference faction destinations in `TeleportRunes.ini`.
 
 [World catalog loader](../../server/internal/world/gameini.go) · [Distributed gameplay catalogs](../../server/data/game)
 
