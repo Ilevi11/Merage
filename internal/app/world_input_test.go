@@ -398,3 +398,29 @@ func TestEquippedItemCannotBeDroppedOutsideInventory(t *testing.T) {
 		t.Fatal("dropReleased opened drop prompt for an equipped item")
 	}
 }
+
+// The wheel zooms the camera over windows and HUD elements that do not use it;
+// windows that scroll with it keep it.
+func TestWheelZoomsCameraOverWindowsThatDoNotScroll(t *testing.T) {
+	a := inputApp()
+	a.msg = chatTestMessages
+	a.inventory.open = true
+	a.inventoryUI.Position.Move(270, 0, 1024, 768, ui.InventoryWidth, ui.InventoryHeight)
+	controls := a.worldControls(&platform.Input{MouseX: 300, MouseY: 40, Wheel: -120, Down: "W"}, 1024, 768)
+	if controls.Wheel != -120 || controls.Down != "W" {
+		t.Fatal("wheel over the inventory did not zoom the camera", controls.Wheel)
+	}
+	controls = a.worldControls(&platform.Input{MouseX: 40, MouseY: ui.ChatOrigin(768) + 130, Wheel: 120}, 1024, 768)
+	if controls.Wheel != 0 {
+		t.Fatal("wheel over the chat history zoomed the camera")
+	}
+	a.inventory.open = false
+	bx, by := a.actionBar.Origin(0, 1024, 768)
+	controls = a.worldControls(&platform.Input{MouseX: bx + 20, MouseY: by + 10, Wheel: 120}, 1024, 768)
+	if !a.skills.barPointer || controls.Wheel != 120 {
+		t.Fatal("wheel over the skill bar did not zoom the camera", a.skills.barPointer, controls.Wheel)
+	}
+	if len(wheelZoomPanels) != len(rightDragWindows) {
+		t.Fatal("panel tables out of step", len(wheelZoomPanels), len(rightDragWindows))
+	}
+}

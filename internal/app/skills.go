@@ -32,6 +32,7 @@ type skillsView struct {
 	cooldownTotal       map[uint16]float64 // full-bar seconds the server set for a running timer
 	pressedUntil        [ui.TotalActionSlots]float64
 	heldActions         uint32
+	barPointer          bool // this frame's pointer went to the skill bar, not the skill book
 	offset              int
 	category            uint8
 	deadline            float64
@@ -209,6 +210,7 @@ func (a *App) updateSkills(in *platform.Input, w, h int) bool {
 		a.actionBar.Hover = -1
 	}
 	if !captured && a.updateActions(in, w, h) {
+		v.barPointer = true
 		return true
 	}
 	if !v.open {
