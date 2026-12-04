@@ -5,6 +5,14 @@ The timing rules below describe current GX behavior. The
 confirmed differences in scheduling, prepared-cast recovery, one-second reuse,
 the two Wind Spins and Stinger. Full native timing parity is not established.
 
+## EP5 class skills for testing
+
+The player catalog includes EP5 class skills 340–366, excluding unused ID 357.
+Test ranks 1–3 require character levels 50, 55 and 60 respectively. Mass Ambush
+has one rank at level 50. These are temporary learning requirements. The data
+keeps native effects, weapon restrictions and class restrictions. Combat and
+visual support for the imported skills is being verified separately.
+
 Single-target heals and buffs use the caster when an enemy is selected. The
 combat selection remains on the enemy, so an offensive skill can follow without
 reselecting it. Valid friendly players keep their selected recipient; stale,

@@ -60,6 +60,9 @@ var retireCosmeticItemsMigration string
 //go:embed battlefield_rune.sql
 var battlefieldRuneMigration string
 
+//go:embed ep5_test_skills.sql
+var ep5TestSkillsMigration string
+
 var migrations = []migration{
 	{1, "atomic_session_handoff", `CREATE TABLE IF NOT EXISTS GX_SessionHandoff(UserUID INTEGER PRIMARY KEY,Identity BLOB NOT NULL,AESMaterial BLOB NOT NULL,SessionID INTEGER NOT NULL,ExpiresAt INTEGER NOT NULL)`},
 	{2, "indexed_account_lookup", `CREATE INDEX IF NOT EXISTS GX_Users_UserID ON PS_UserData_Users_Master(UserID)`},
@@ -247,6 +250,7 @@ var migrations = []migration{
 		SET AbilityType1=47
 		WHERE SkillID=327 AND SkillLevel=1 AND SkillName='Battlefield Rune (1 Hour)'
 		  AND TypeEffect=4 AND TypeDetail=82 AND AbilityType1=48`},
+	{45, "ep5_class_skills_test_levels", ep5TestSkillsMigration},
 }
 
 // Base user_version=1 remains compatible with the distributed development seed.

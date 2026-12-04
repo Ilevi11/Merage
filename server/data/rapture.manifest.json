@@ -41,7 +41,7 @@
     "PS_GameDefs_Mobs": 2474,
     "PS_GameDefs_NpcSkills": 348,
     "PS_GameDefs_ProductList": 85,
-    "PS_GameDefs_Skills": 810,
+    "PS_GameDefs_Skills": 886,
     "PS_GameDefs_StatusDefs": 360,
     "PS_UserData_CreatedGuilds": 1,
     "PS_UserData_UserLoginStatus": 10,
@@ -50,5 +50,5 @@
     "PS_UserData_Users_Master": 10,
     "Rapture_LoginLog": 1476
   },
-  "sha256": "17f3f007357227c21bf145e9b7043517801dd3202c6daf5f53026d2b5b0d0438"
+  "sha256": "fc1dcdfda228497eb2e2dc6c70fa1a416164c4bc6c9c5f4d8fed74deec25eed4"
 }
