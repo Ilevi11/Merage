@@ -192,10 +192,13 @@ func (p *scenePass) init() (err error) {
 		if i&2 != 0 {
 			mip = vk.SAMPLER_MIPMAP_MODE_NEAREST
 		}
+		// GX: anisotropic filtering keeps ground and walls sharp at grazing
+		// angles and distance.
 		p.samplers[i], err = vk.CreateSampler(d.logical, &vk.SamplerCreateInfo{
 			MagFilter: vk.FILTER_LINEAR, MinFilter: vk.FILTER_LINEAR, MaxLod: vk.LOD_CLAMP_NONE,
 			MipmapMode:   mip,
 			AddressModeU: mode, AddressModeV: mode, AddressModeW: mode,
+			AnisotropyEnable: d.anisotropy > 1, MaxAnisotropy: max(1, d.anisotropy),
 		}, nil)
 		if err != nil {
 			return err

@@ -7,6 +7,7 @@ import _ "embed"
 //go:generate glslc --target-env=vulkan1.3 --target-spv=spv1.5 -DGX_VULKAN -o tone.frag.spv tone.frag
 //go:generate glslc --target-env=vulkan1.3 --target-spv=spv1.5 -DGX_VULKAN -o fxaa.frag.spv fxaa.frag
 //go:generate glslc --target-env=vulkan1.3 --target-spv=spv1.5 -DGX_VULKAN -o temporal.frag.spv temporal.frag
+//go:generate glslc --target-env=vulkan1.3 --target-spv=spv1.5 -DGX_VULKAN -o enhance.frag.spv enhance.frag
 
 //go:embed fullscreen.vert
 var FullscreenVertex string
@@ -37,6 +38,9 @@ var TemporalFragment string
 
 //go:embed temporal.frag.spv
 var TemporalFragmentSPIRV []byte
+
+//go:embed enhance.frag.spv
+var EnhanceFragmentSPIRV []byte
 
 func BrightnessExponent(level int) float32 {
 	factor := 1 + float32(min(4, max(0, level))-2)*.15

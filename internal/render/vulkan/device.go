@@ -25,6 +25,7 @@ type Device struct {
 	commands        commandStream
 	lastPresent     *commandStream
 	name            string
+	anisotropy      float32 // GX: sampler anisotropy for world textures (0 = off)
 	bc              bool
 	clip            bool
 	maxIndirect     uint32
@@ -179,6 +180,7 @@ func (d *Device) openAdapter(candidate adapter, family uint32) error {
 		PNext: unsafe.Pointer(features),
 		PEnabledFeatures: &vk.PhysicalDeviceFeatures{
 			TextureCompressionBC:                   supported.TextureCompressionBC,
+			SamplerAnisotropy:                      supported.SamplerAnisotropy,
 			ShaderClipDistance:                     supported.ShaderClipDistance,
 			MultiDrawIndirect:                      supported.MultiDrawIndirect,
 			DrawIndirectFirstInstance:              mapBatches,
@@ -197,6 +199,9 @@ func (d *Device) openAdapter(candidate adapter, family uint32) error {
 		return err
 	}
 	d.physical, d.logical, d.family, d.name = candidate.handle, logical, family, candidate.props.DeviceName
+	if supported.SamplerAnisotropy {
+		d.anisotropy = min(16, limits.MaxSamplerAnisotropy)
+	}
 	d.software = candidate.props.DeviceType == vk.PHYSICAL_DEVICE_TYPE_CPU
 	d.memory = vk.GetPhysicalDeviceMemoryProperties(d.physical)
 	d.gpuMemory = make(map[vk.DeviceMemory]uint64)

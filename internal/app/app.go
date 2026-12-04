@@ -818,6 +818,11 @@ func (a *App) Draw(w, h int) {
 			glow = 0
 		}
 		frame.SetPostProcess(glow, settings.Brightness)
+		if a.loading.active || a.screen != screenWorld {
+			frame.SetEnhance(0, 0)
+		} else {
+			frame.SetEnhance(settings.Sharpen, settings.ColorGrade)
+		}
 		sw, sh := scaledSize(w, h, settings.Details)
 		if err := frame.SetSceneSize(sw, sh); err != nil {
 			frame.RecordError(err)

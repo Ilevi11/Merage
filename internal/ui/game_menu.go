@@ -94,6 +94,9 @@ type ClientSettings struct {
 	ShakeScreen, WordBalloon, HideDamage   bool
 	// GX: interface size in percent (Ctrl+mouse wheel); 0 or 100 is normal.
 	UISize int `json:",omitempty"`
+	// GX scene enhancement levels 0-3 (/gfx): sharpening, colour grade and
+	// ambient occlusion.
+	Sharpen, ColorGrade, AO int
 }
 
 func DefaultClientSettings() ClientSettings {
@@ -101,7 +104,8 @@ func DefaultClientSettings() ClientSettings {
 		OwnName: true, PlayerNames: true, MonsterNames: true, Shadows: true, Water: true, SkillEffects: true, VSync: true,
 		EnchantEffects: true, MapEffects: true, MobEffects: true, OtherShadows: true,
 		OtherSkillEffects: true, OtherEnchantEffects: true,
-		WarningMsg: true, ShakeScreen: true, WordBalloon: true}
+		WarningMsg: true, ShakeScreen: true, WordBalloon: true,
+		Sharpen: 2, ColorGrade: 2, AO: 2}
 }
 
 func (c ClientSettings) Valid() bool {

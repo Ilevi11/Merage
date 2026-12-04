@@ -113,6 +113,7 @@ type Frame struct {
 	depth                      float32
 	post                       *postEffects
 	fxaa                       bool
+	sharpen, grade             int // GX scene enhancement levels (0 = off)
 	temporal                   *temporalAA
 	temporalInput              *temporalFrame
 	temporalSequence           uint64
@@ -444,6 +445,14 @@ func (f *Frame) SetMSAA(samples int) error {
 }
 
 func (f *Frame) SetFXAA(enabled bool) { f.fxaa = enabled }
+
+// SetEnhance sets the GX sharpening and colour grade levels (0-3, 0 = off)
+// applied to the 3D scene before the interface.
+func (f *Frame) SetEnhance(sharpen, grade int) {
+	f.sharpen, f.grade = min(max(sharpen, 0), 3), min(max(grade, 0), 3)
+}
+
+func (f *Frame) enhancing() bool { return f.sharpen > 0 || f.grade > 0 }
 
 func (f *Frame) ResetTemporal() {
 	if f.temporal != nil {
@@ -1213,7 +1222,7 @@ func (f *Frame) sceneEnd() int {
 }
 
 func (f *Frame) preparePostProcess() (err error) {
-	if f.glow <= 0 && f.brightness < 0 && !f.fxaa {
+	if f.glow <= 0 && f.brightness < 0 && !f.fxaa && !f.enhancing() {
 		return nil
 	}
 	if f.post == nil {
@@ -1230,6 +1239,9 @@ func (f *Frame) preparePostProcess() (err error) {
 	}
 	if err == nil && f.fxaa && f.post.fxaa == 0 {
 		err = f.post.initFXAA()
+	}
+	if err == nil && f.enhancing() && f.post.enhance == 0 {
+		err = f.post.initEnhance()
 	}
 	if err != nil {
 		f.post.close()
@@ -1281,6 +1293,9 @@ func (f *Frame) record(cmd vk.CommandBuffer, clear [4]float32) attachment {
 	}
 	if f.temporalInput != nil {
 		f.temporal.resolve(cmd, *f.temporalInput)
+	}
+	if f.enhancing() {
+		f.post.enhanceScene(cmd, f.sharpen, f.grade)
 	}
 	if f.depthRequested {
 		f.annotation.capture(cmd, f.target, f.hoverArea)

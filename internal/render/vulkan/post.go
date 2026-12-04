@@ -147,6 +147,9 @@ func (p *screenPass) draw(cmd vk.CommandBuffer, pipeline vk.Pipeline, input vk.D
 }
 
 type postEffects struct {
+	enhColor                           attachment
+	enhance                            vk.Pipeline
+	enhInput                           vk.DescriptorSet
 	aaColor                            attachment
 	fxaa                               vk.Pipeline
 	fxaaInput                          vk.DescriptorSet
@@ -158,7 +161,7 @@ type postEffects struct {
 }
 
 func newPostEffects(target *offscreen) (*postEffects, error) {
-	screen, err := target.device.newScreenPass(4)
+	screen, err := target.device.newScreenPass(8)
 	if err != nil {
 		return nil, err
 	}
@@ -176,6 +179,33 @@ func (p *postEffects) initFXAA() (err error) {
 		p.fxaaInput, err = p.screen.newInput(t.color.view)
 	}
 	return err
+}
+
+func (p *postEffects) initEnhance() (err error) {
+	t := p.target
+	p.enhColor, err = t.device.newAttachment(vk.Extent3D{Width: t.width, Height: t.height, Depth: 1}, colorFormat,
+		vk.IMAGE_USAGE_COLOR_ATTACHMENT_BIT|vk.IMAGE_USAGE_TRANSFER_SRC_BIT, vk.IMAGE_ASPECT_COLOR_BIT)
+	if err == nil {
+		p.enhance, err = p.screen.pipeline(shaders.EnhanceFragmentSPIRV, colorFormat, vk.FORMAT_UNDEFINED, false)
+	}
+	if err == nil {
+		p.enhInput, err = p.screen.newInput(t.color.view)
+	}
+	return err
+}
+
+// enhanceScene sharpens and grades the 3D scene in place, before the
+// interface is drawn (same round trip as FXAA).
+func (p *postEffects) enhanceScene(cmd vk.CommandBuffer, sharpen, grade int) {
+	t := p.target
+	vk.CmdEndRendering(cmd)
+	transitionColor(cmd, t.color.image, colorTarget, colorSample)
+	transitionColor(cmd, p.enhColor.image, colorUndefined, colorTarget)
+	beginColor(cmd, p.enhColor.view, t.width, t.height)
+	p.screen.draw(cmd, p.enhance, p.enhInput, t.width, t.height, [3]uint32{uint32(sharpen), uint32(grade), 0})
+	vk.CmdEndRendering(cmd)
+	copyPostColor(cmd, t, p.enhColor)
+	t.resume(cmd)
 }
 
 func (p *postEffects) initGlow() (err error) {
@@ -217,12 +247,13 @@ func (p *postEffects) initTone() (err error) {
 
 func (p *postEffects) close() {
 	d := p.target.device
-	for _, pipeline := range []vk.Pipeline{p.filter, p.blend, p.tone, p.fxaa} {
+	for _, pipeline := range []vk.Pipeline{p.filter, p.blend, p.tone, p.fxaa, p.enhance} {
 		if pipeline != 0 {
 			vk.DestroyPipeline(d.logical, pipeline, nil)
 		}
 	}
 	p.screen.close()
+	p.enhColor.close(d)
 	p.aaColor.close(d)
 	p.toned.close(d)
 	p.filtered.close(d)
