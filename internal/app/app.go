@@ -818,6 +818,7 @@ func (a *App) Draw(w, h int) {
 			glow = 0
 		}
 		frame.SetPostProcess(glow, settings.Brightness)
+		frame.SetAO(0, 0, 0) // the world view enables it with its camera range
 		if a.loading.active || a.screen != screenWorld {
 			frame.SetEnhance(0, 0)
 		} else {

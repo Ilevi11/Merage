@@ -113,7 +113,9 @@ type Frame struct {
 	depth                      float32
 	post                       *postEffects
 	fxaa                       bool
-	sharpen, grade             int // GX scene enhancement levels (0 = off)
+	sharpen, grade             int     // GX scene enhancement levels (0 = off)
+	aoLevel                    int     // GX ambient occlusion (0 = off)
+	aoNear, aoFar              float32 // world camera depth range for AO
 	temporal                   *temporalAA
 	temporalInput              *temporalFrame
 	temporalSequence           uint64
@@ -453,6 +455,15 @@ func (f *Frame) SetEnhance(sharpen, grade int) {
 }
 
 func (f *Frame) enhancing() bool { return f.sharpen > 0 || f.grade > 0 }
+
+// SetAO enables GX ambient occlusion for this frame's 3D scene; near and far
+// are the world camera's depth range (reverse-Z perspective).
+func (f *Frame) SetAO(level int, near, far float32) {
+	f.aoLevel, f.aoNear, f.aoFar = level, near, far
+	if near <= 0 || far <= near {
+		f.aoLevel = 0
+	}
+}
 
 func (f *Frame) ResetTemporal() {
 	if f.temporal != nil {
@@ -1222,7 +1233,7 @@ func (f *Frame) sceneEnd() int {
 }
 
 func (f *Frame) preparePostProcess() (err error) {
-	if f.glow <= 0 && f.brightness < 0 && !f.fxaa && !f.enhancing() {
+	if f.glow <= 0 && f.brightness < 0 && !f.fxaa && !f.enhancing() && f.aoLevel <= 0 {
 		return nil
 	}
 	if f.post == nil {
@@ -1242,6 +1253,9 @@ func (f *Frame) preparePostProcess() (err error) {
 	}
 	if err == nil && f.enhancing() && f.post.enhance == 0 {
 		err = f.post.initEnhance()
+	}
+	if err == nil && f.aoLevel > 0 && f.post.ao == 0 {
+		err = f.post.initAO()
 	}
 	if err != nil {
 		f.post.close()
@@ -1287,6 +1301,9 @@ func (f *Frame) record(cmd vk.CommandBuffer, clear [4]float32) attachment {
 	if sceneTarget != f.target {
 		vk.CmdEndRendering(cmd)
 		f.target.upscale(cmd, sceneTarget)
+	}
+	if f.aoLevel > 0 {
+		f.post.occlude(cmd, f.aoLevel, f.aoNear, f.aoFar)
 	}
 	if f.fxaa {
 		f.post.antialias(cmd)

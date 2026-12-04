@@ -147,6 +147,8 @@ func (p *screenPass) draw(cmd vk.CommandBuffer, pipeline vk.Pipeline, input vk.D
 }
 
 type postEffects struct {
+	ao                                 vk.Pipeline
+	aoInput                            vk.DescriptorSet
 	enhColor                           attachment
 	enhance                            vk.Pipeline
 	enhInput                           vk.DescriptorSet
@@ -208,6 +210,52 @@ func (p *postEffects) enhanceScene(cmd vk.CommandBuffer, sharpen, grade int) {
 	t.resume(cmd)
 }
 
+var depthSample = colorAccess{vk.IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL, vk.PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT,
+	vk.ACCESS_2_SHADER_SAMPLED_READ_BIT}
+
+// initAO builds the GX ambient-occlusion pass: it samples the resolved scene
+// depth and multiplies its shading onto the scene colour.
+func (p *postEffects) initAO() (err error) {
+	p.ao, err = p.screen.device.newGraphicsPipeline(graphicsPipeline{
+		vertex: shaders.FullscreenVertexSPIRV, fragment: shaders.SSAOFragmentSPIRV,
+		assembly: vk.PipelineInputAssemblyStateCreateInfo{Topology: vk.PRIMITIVE_TOPOLOGY_TRIANGLE_LIST},
+		raster:   vk.PipelineRasterizationStateCreateInfo{LineWidth: 1},
+		blend: []vk.PipelineColorBlendAttachmentState{{
+			BlendEnable:         true,
+			SrcColorBlendFactor: vk.BLEND_FACTOR_ZERO, DstColorBlendFactor: vk.BLEND_FACTOR_SRC_COLOR,
+			ColorWriteMask: vk.COLOR_COMPONENT_R_BIT | vk.COLOR_COMPONENT_G_BIT | vk.COLOR_COMPONENT_B_BIT,
+		}},
+		colorFormats: []vk.Format{colorFormat}, depthFormat: vk.FORMAT_UNDEFINED,
+		samples: vk.SAMPLE_COUNT_1_BIT, layout: p.screen.layout,
+	})
+	if err == nil {
+		p.aoInput, err = p.screen.newInput(p.target.depth.view)
+	}
+	return err
+}
+
+// occlude darkens creases and contact points of the opaque scene. The depth
+// attachment is sampled outside rendering and returned to its attachment
+// layout before the scene pass resumes.
+func (p *postEffects) occlude(cmd vk.CommandBuffer, level int, near, far float32) {
+	t := p.target
+	vk.CmdEndRendering(cmd)
+	transitionDepth(cmd, t.depth.image, depthTarget, depthSample)
+	transitionColor(cmd, t.color.image, colorTarget, colorTarget)
+	vk.CmdBeginRendering(cmd, &vk.RenderingInfo{
+		RenderArea: vk.Rect2D{Extent: vk.Extent2D{Width: t.width, Height: t.height}}, LayerCount: 1,
+		PColorAttachments: []vk.RenderingAttachmentInfo{{
+			ImageView: t.color.view, ImageLayout: vk.IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL,
+			LoadOp: vk.ATTACHMENT_LOAD_OP_LOAD, StoreOp: vk.ATTACHMENT_STORE_OP_STORE,
+		}},
+	})
+	p.screen.draw(cmd, p.ao, p.aoInput, t.width, t.height,
+		[3]uint32{uint32(level), math.Float32bits(near), math.Float32bits(far)})
+	vk.CmdEndRendering(cmd)
+	transitionDepth(cmd, t.depth.image, depthSample, depthTarget)
+	t.resume(cmd)
+}
+
 func (p *postEffects) initGlow() (err error) {
 	d, t := p.target.device, p.target
 	half := vk.Extent3D{Width: max(1, t.width/2), Height: max(1, t.height/2), Depth: 1}
@@ -247,7 +295,7 @@ func (p *postEffects) initTone() (err error) {
 
 func (p *postEffects) close() {
 	d := p.target.device
-	for _, pipeline := range []vk.Pipeline{p.filter, p.blend, p.tone, p.fxaa, p.enhance} {
+	for _, pipeline := range []vk.Pipeline{p.filter, p.blend, p.tone, p.fxaa, p.enhance, p.ao} {
 		if pipeline != 0 {
 			vk.DestroyPipeline(d.logical, pipeline, nil)
 		}
