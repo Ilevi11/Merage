@@ -4,6 +4,16 @@ This log records delivered changes and data-package updates. Client data is host
 
 ## Unreleased
 
+## gx-v0.1.30
+
+- Fix special monster AIs, elemental indicators, spell impact effects and relog cancellation during combat.
+- Restore earned stat points on reset and show bonus stats separately in the Status window. Add Battlefield Rune kill bonuses.
+- Fix Revolver layout changes and show the native vertical cursor while resizing chat.
+- Retain EP5 effect support and remove the temporary player skill ranks. See the [skill reference](https://github.com/Spelunkern/Shaiya-GX/wiki/Format-Client-Tables#editing-skill-behavior-in-gx-studio).
+- Restore faction destinations in `TeleportRunes.ini`, remove the transport-only gatekeepers and raise loot grades to 5000.
+- Prepare missing model mipmaps with `tools/complete-model-mips.sh`. Run it on loose client data that predates this release.
+- Ship GX Server with the refreshed development SQLite seed, Lua policies, game catalogs and all 75 server maps. A fresh installation copies the seed into its writable runtime. Existing installations should retain their runtime database.
+
 - Use Vulkan 1.3 on Linux and Windows. Windows Auto mode falls back to Direct3D 11 at startup, and Windows players can override the renderer in `CONFIG.INI`. Retire the OpenGL 3.3 option from the playable client.
 
 ## gx-v0.1.21 — 2026-11-26
