@@ -25,7 +25,16 @@ func main() {
 	dataDir := flag.String("data", os.Getenv("SHAIYA_DATA"), "loose data directory or legacy archive directory")
 	flag.Parse()
 	if *dataDir == "" || flag.NArg() == 0 {
-		log.Fatal("usage: assets -data DIR stats | ls [DIR] | cat FILE | png FILE OUT.png | find SUBSTR | eft FILE | 3de FILE | dungeon-sky WLD OUTPUT SKY CLOUD_A CLOUD_B | repair-creature-models OUTDIR")
+		log.Fatal("usage: assets -data DIR stats | ls [DIR] | cat FILE | png FILE OUT.png | find SUBSTR | eft FILE | 3de FILE | dungeon-sky WLD OUTPUT SKY CLOUD_A CLOUD_B | repair-creature-models OUTDIR | complete-model-mips OUTDIR [DDS...]")
+	}
+	if flag.Arg(0) == "complete-model-mips" {
+		if flag.NArg() < 2 {
+			log.Fatal("usage: assets -data DIR complete-model-mips OUTDIR|--apply [DDS...]")
+		}
+		if err := completeModelMips(*dataDir, flag.Arg(1), flag.Args()[2:]); err != nil {
+			log.Fatal(err)
+		}
+		return
 	}
 	a, err := archive.Open(*dataDir)
 	if err != nil {

@@ -322,14 +322,7 @@ func (s *Assets) modelTexture(file string) *render.Texture {
 	}
 	var tex *render.Texture
 	if decoded := s.readTexture(file); decoded.err == nil {
-		// Game.exe 0x53dbd0 asks D3DX for a full chain (MipLevels -1) and the
-		// model sampler blends levels (MIPFILTER LINEAR). Authored levels are
-		// kept; without the missing ones, distant cutouts turn to grain.
-		source := decoded.texture
-		if chain, err := img.CompleteMipChain(source); err == nil {
-			source = chain
-		}
-		tex = s.uploadTexture(source, false)
+		tex = s.uploadTexture(decoded.texture, false)
 	}
 	if tex == nil {
 		s.Missing[file] = true
