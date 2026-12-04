@@ -154,8 +154,7 @@ const wingBackOffset = .06
 
 // backPose is the world matrix for back-worn meshes: the chest bone's rest
 // position in body axes, carried by the bone's current motion and the body.
-// The chest bone is the one nearest the body axis between 72% and 86% of the
-// skeleton's rest height; the choice is cached.
+// The chest bone comes from chestBone; the choice is cached.
 func (c *Character) backPose() (render.M4, bool) {
 	finals := c.finals()
 	if c.clip == nil || len(finals) == 0 || len(c.clip.ani.Bones) != len(finals) {
@@ -163,28 +162,41 @@ func (c *Character) backPose() (render.M4, bool) {
 	}
 	bones := c.clip.ani.Bones
 	if c.backBone <= 0 || c.backBone >= len(finals) {
-		top := float32(0)
-		for _, b := range bones {
-			top = max(top, b.Rest[13])
-		}
-		best, bestScore := -1, float32(1e9)
-		for i, b := range bones {
-			if b.Rest[13] < top*.72 || b.Rest[13] > top*.86 {
-				continue
-			}
-			if score := abs32(b.Rest[12]) + abs32(b.Rest[14]); score < bestScore {
-				best, bestScore = i, score
-			}
-		}
-		if best < 0 {
+		c.backBone = chestBone(bones)
+		if c.backBone < 0 {
 			return render.M4{}, false
 		}
-		c.backBone = best
 	}
 	rest := render.M4(bones[c.backBone].Rest)
 	root := render.Identity()
 	root[12], root[13], root[14] = rest[12], rest[13], rest[14]+wingBackOffset
 	return root.Mul(rest.Inverse()).Mul(finals[c.backBone]).Mul(c.World), true
+}
+
+// chestBone walks the spine: from the highest bone near the body axis (the
+// head) down its parent chain, it returns the first bone at or below 86% of
+// the rest height. Only ancestors of the head qualify, so clavicles and arms,
+// which also start near the axis, are never chosen.
+func chestBone(bones []model.AniBone) int {
+	top := float32(0)
+	for _, b := range bones {
+		top = max(top, b.Rest[13])
+	}
+	head, best := -1, float32(-1)
+	for i, b := range bones {
+		if abs32(b.Rest[12])+abs32(b.Rest[14]) < top*.12 && b.Rest[13] > best {
+			head, best = i, b.Rest[13]
+		}
+	}
+	for i, guard := head, 0; i >= 0 && i < len(bones) && guard < len(bones); i, guard = int(bones[i].Parent), guard+1 {
+		if bones[i].Rest[13] <= top*.86 {
+			if bones[i].Rest[13] < top*.55 {
+				return -1
+			}
+			return i
+		}
+	}
+	return -1
 }
 
 func abs32(v float32) float32 {
