@@ -536,8 +536,11 @@ func (a *App) stepWorld(in *platform.Input, dt float64, lastStep bool) {
 		v.diagonalHeading = v.facing
 	}
 	// While an attack holds the character in place it keeps facing its target;
-	// the held movement key turns it only once the pause is over.
-	if !diagonal && !blocked && a.clock >= v.attackMoveUntil && speed > 0 && !a.state.Self.Dead && (in.RightDown && intent.side != 0 || !v.travel && (intent.forward || intent.back)) {
+	// the held movement key turns it only once the pause is over. Only W and S
+	// take the camera heading (EP5.4 0x43f3c9, 0x43f283): Q and E step from the
+	// character's own facing (0x43e82e, 0x43ece9), so orbiting the camera with
+	// the right button does not bend a strafe into a circle.
+	if !diagonal && !blocked && a.clock >= v.attackMoveUntil && speed > 0 && !a.state.Self.Dead && !v.travel && (intent.forward || intent.back) {
 		v.facing = fwd
 	}
 	right := render.V3{0, 1, 0}.Cross(v.facing)
