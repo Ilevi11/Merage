@@ -26,6 +26,7 @@ type physicalProjectile struct {
 	sequence         int
 	mob              *mobActor
 	showNumber       bool
+	shake            bool // a critical shakes the camera when the missile lands (criticalShakes)
 }
 
 func rangedFamily(weapon uint8) uint8 {
@@ -83,7 +84,7 @@ func (a *App) startPhysicalProjectile(r proto.AttackResult, weapon uint8, actor 
 	a.wv.physicalProjectiles = append(a.wv.physicalProjectiles, physicalProjectile{
 		numberHeight: a.combatNumberHeight(r.Target), cue: actionClock{actor, actor.ActionID(), release},
 		result: r, part: part, weapon: kind, destination: destination.Add(render.V3{0, .9, 0}), hitSound: hit,
-		mob: mob, showNumber: a.showsAttackResult(r),
+		mob: mob, showNumber: a.showsAttackResult(r), shake: true,
 	})
 	return true
 }
@@ -119,6 +120,9 @@ func (p *physicalProjectile) move(destination render.V3, dt float32) bool {
 func (a *App) finishPhysicalProjectile(p *physicalProjectile) {
 	p.cue.actor.RestoreThrownWeapon(p.cue.action)
 	r := p.result
+	if p.shake && a.criticalShakes(r) {
+		a.cameraShake(.2)
+	}
 	if p.showNumber || a.showsAttackResult(r) {
 		if _, ok := a.effectPosition(r.Target); ok {
 			a.showCombatNumber(r.Target, r.HP, r.Result == 1, r.Result == 3, combatDamage)
@@ -223,6 +227,7 @@ func (a *App) queuePhysicalSkill(r proto.SkillResult, d sdata.Skill, secondary b
 	p := &a.wv.physicalProjectiles[len(a.wv.physicalProjectiles)-1]
 	p.impact, p.sequence = effect.ImpactLibrary(r.ID), int(r.Level)-1
 	p.skillHitSound = skillHitSound(r)
+	p.shake = skillBlowShakes(r, d, secondary, a.state.SelfID)
 	if secondary {
 		p.impact, p.sequence = skillSecondaryLibrary(r, d)
 		p.swingQueued = true

@@ -4,6 +4,7 @@ import (
 	"math"
 	"testing"
 
+	"github.com/Spelunkern/Shaiya-GX/internal/data/sdata"
 	"github.com/Spelunkern/Shaiya-GX/internal/game"
 	"github.com/Spelunkern/Shaiya-GX/internal/platform"
 	"github.com/Spelunkern/Shaiya-GX/internal/proto"
@@ -333,5 +334,68 @@ func TestWorldActsOnPressAndSwallowsRelease(t *testing.T) {
 	hud := a.worldControls(&platform.Input{MouseX: 40, MouseY: 50, Pressed: true, MouseDown: true}, 1024, 768)
 	if hud.Clicked {
 		t.Fatal("a panel-owned press reached the world")
+	}
+}
+
+func TestCriticalBasicAttackShakesCamera(t *testing.T) {
+	a := inputApp()
+	a.state.SelfID = 10
+	for _, tc := range []struct {
+		name           string
+		result         uint8
+		source, target uint32
+		shake          bool
+	}{
+		{"own critical", 1, 10, 42, true},
+		{"critical received", 1, 42, 10, true},
+		{"normal hit", 0, 10, 42, false},
+		{"miss", 3, 42, 10, false},
+		{"someone else's critical", 1, 43, 42, false},
+	} {
+		if got := a.criticalShakes(proto.AttackResult{Result: tc.result, Source: tc.source, Target: tc.target}); got != tc.shake {
+			t.Fatal(tc.name, got)
+		}
+	}
+}
+
+func TestSkillCriticalShakesOnlyForStoredBlows(t *testing.T) {
+	single := sdata.Skill{Detail: 0}
+	repeat := sdata.Skill{Detail: 22}
+	for _, tc := range []struct {
+		name      string
+		r         proto.SkillResult
+		d         sdata.Skill
+		secondary bool
+		shake     bool
+	}{
+		{"single hit", proto.SkillResult{ID: 10, Source: 10}, single, false, true},
+		{"repeat hits (Detail 22)", proto.SkillResult{ID: 10, Source: 10}, repeat, false, false},
+		{"excluded skill 156", proto.SkillResult{ID: 156, Source: 10}, single, false, false},
+		{"own area recipient", proto.SkillResult{ID: 10, Source: 10}, single, true, true},
+		{"someone else's area recipient", proto.SkillResult{ID: 10, Source: 42}, single, true, false},
+	} {
+		if got := skillBlowShakes(tc.r, tc.d, tc.secondary, 10); got != tc.shake {
+			t.Fatal(tc.name, got)
+		}
+	}
+}
+
+func TestMagicSkillCriticalShakes(t *testing.T) {
+	a := inputApp()
+	a.state.SelfID = 10
+	crit := proto.SkillResult{Result: 1, ID: 10, Source: 10, Target: 42}
+	if !a.skillCriticalShakes(crit, sdata.Skill{Effect: 1}, false) {
+		t.Fatal("damaging spell critical did not shake")
+	}
+	if a.skillCriticalShakes(crit, sdata.Skill{Effect: 2}, false) {
+		t.Fatal("healing critical shook")
+	}
+	if a.skillCriticalShakes(crit, sdata.Skill{Effect: 1, Detail: 22}, false) {
+		t.Fatal("repeat-hit spell critical shook")
+	}
+	normal := crit
+	normal.Result = 0
+	if a.skillCriticalShakes(normal, sdata.Skill{Effect: 1}, false) {
+		t.Fatal("normal spell hit shook")
 	}
 }
