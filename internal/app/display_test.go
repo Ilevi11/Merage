@@ -143,3 +143,22 @@ func TestScreenModeSelectsAppliesAndPersists(t *testing.T) {
 		t.Fatal("screen mode did not persist", restored)
 	}
 }
+
+func TestOptionsKeyLeavesSettingsPageBeforeClosing(t *testing.T) {
+	a := inputApp()
+	a.menuOpen = true
+	a.gameMenu.Open(ui.MenuSound)
+	saved := a.gameMenu.Settings.CharacterSound
+	a.gameMenu.Settings.CharacterSound = !saved
+	a.updateGameMenu(&platform.Input{Chars: []rune{'o'}}, 1024, 768)
+	if !a.menuOpen || a.gameMenu.Page != ui.MenuMain {
+		t.Fatal("O on the sound page did not return to the options menu", a.menuOpen, a.gameMenu.Page)
+	}
+	if a.gameMenu.Settings.CharacterSound != saved {
+		t.Fatal("unsaved sound change kept")
+	}
+	a.updateGameMenu(&platform.Input{Chars: []rune{'o'}}, 1024, 768)
+	if a.menuOpen {
+		t.Fatal("O on the options menu did not close it")
+	}
+}
