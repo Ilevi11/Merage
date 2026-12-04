@@ -262,6 +262,7 @@ type App struct {
 	hoverPicking                        bool
 	hoveredMob                          uint32
 	hoveredMobX, hoveredMobY            int
+	cursorHold                          cursorHold
 	lastMouseX                          int
 	lastMouseY                          int
 
