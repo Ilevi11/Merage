@@ -122,6 +122,17 @@ applies the same forced movement to one hostile player. While the effect lasts,
 the affected player can use potions and consumables and change equipment.
 Attacks, spells and manual movement are disabled until the effect ends.
 
+Mental Storm - Confusion (349) makes the affected player run in a changing
+random direction. Soul Menace (352) sends them away from the caster's position
+at impact. Both use the same action and inventory rules. Mental Storm -
+Distortion (350) warps the affected player's world view for its duration.
+
+Mental Impact (343) switches the affected player's target to the caster
+once. Monsters turn to the caster when hit. Detonation (344) adds REC times
+its rank multiplier to the regular hit. Mental Impact adds REC and its
+rank's fixed amount. Absorption Aura (346) adds flat damage absorption.
+Etain Shield (366) blocks incoming debuff damage and status application.
+
 ## When monsters cast
 
 Each attack opportunity with a routine spell ready and in range gives the

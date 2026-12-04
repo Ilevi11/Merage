@@ -8,6 +8,11 @@ import _ "embed"
 //go:generate glslc --target-env=vulkan1.3 --target-spv=spv1.5 -DGX_VULKAN -o fxaa.frag.spv fxaa.frag
 //go:generate glslc --target-env=vulkan1.3 --target-spv=spv1.5 -DGX_VULKAN -o temporal.frag.spv temporal.frag
 
+//go:generate glslc --target-env=vulkan1.3 --target-spv=spv1.5 -o distortion.frag.spv distortion.frag
+
+//go:embed distortion.frag.spv
+var DistortionFragmentSPIRV []byte
+
 //go:embed fullscreen.vert
 var FullscreenVertex string
 

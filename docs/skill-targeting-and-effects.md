@@ -22,6 +22,27 @@ Blackhole (341) can pull hostile players in its caster-centered area and deals
 damage to monsters. Mental Storm - Lure (348) targets one hostile player at
 every rank. Blackhole's magic release uses the normal firing cue from EP5.
 
+Detail 75 (Mental Storm - Confusion) chooses a random horizontal heading and
+changes it after 1–5 seconds. Detail 76 (Soul Menace) sends the victim away
+from the caster's position at impact along a fixed heading. Both effects use
+the same combat and inventory rules as detail 74. Detail 77 (Mental Storm -
+Distortion) animates the original 27 × 20 scene-warp grid before the HUD in
+Vulkan. The fade and UV offsets follow the EP5 client routines
+`0x54f9a0`, `0x54fa20` and `0x54fba0`.
+
+Dance of Death (96) bypasses preparation and chain requirements for its
+duration and uses each skill's normal reuse. Mass Ambush (97) conceals the
+caster and allies in range. An affected player reveals themselves on moving
+or performing an attack or skill. Etain Shield (98) blocks incoming debuff
+skills before damage or status application.
+
+Mental Impact (126) selects the caster once on the affected player's client.
+A hit on a monster changes its target immediately, with subsequent target
+selection governed by its hate ledger. Ability 48 adds flat absorption.
+Detonation adds effective REC times its rank multiplier (damage type 6).
+Mental Impact adds effective REC plus the rank's fixed amount (damage type 7).
+Both additions follow the regular hit calculated for the skill's attack class.
+
 Single-target heals and buffs use the caster when an enemy is selected. The
 combat selection remains on the enemy, so an offensive skill can follow without
 reselecting it. Valid friendly players keep their selected recipient; stale,

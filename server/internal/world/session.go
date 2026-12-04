@@ -1085,6 +1085,7 @@ func (s *Session) handleMotion(p []byte) {
 		if !s.startMovementJump(time.Now()) {
 			return
 		}
+		s.breakMassAmbush()
 		s.autoAttack, s.pendingSkill = false, nil
 		if s.cast != nil {
 			s.cast = nil

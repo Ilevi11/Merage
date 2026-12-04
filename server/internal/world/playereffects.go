@@ -67,8 +67,12 @@ func (s *Session) addEffect(def *db.SkillDef, casterMob uint32, sourceUser ...ui
 	if len(sourceUser) == 1 {
 		b.CasterUser = sourceUser[0]
 	}
+	forced := b.Effect == typeEffectDebuff && proto.ForcedMovementDetail(b.Detail)
+	if forced {
+		s.initForcedHeading(&b, now)
+	}
 	s.buffs = append(s.buffs, b)
-	if b.Effect == typeEffectDebuff && b.Detail == proto.SkillDetailCompulsion {
+	if forced {
 		s.autoAttack, s.pendingSkill = false, nil
 		s.attackMoveUntil, s.movement.dashUntil = time.Time{}, time.Time{}
 		s.cancelMove()
@@ -113,6 +117,9 @@ func (s *Session) addEffect(def *db.SkillDef, casterMob uint32, sourceUser ...ui
 // canAddEffect also guards item consumption, so a refused lower-level buff
 // cannot consume a candy or start its cooldown.
 func (s *Session) canAddEffect(def *db.SkillDef, sourceUser ...uint32) bool {
+	if s.blocksDebuff(def) {
+		return false
+	}
 	form := formOf(def)
 	if form == proto.FormEvolution && db.MustDefs().Mobs[def.ChangeLevel] == nil {
 		return false
@@ -242,7 +249,10 @@ func (s *Session) removeEffects(match func(*ActiveBuff) bool, why string) {
 
 func (s *Session) removeEffectsInternal(match func(*ActiveBuff) bool, why string, includeMapCurses bool) {
 	before := s.speeds()
-	source, mob := s.compulsionSource()
+	var forced ActiveBuff
+	if b := s.activeCompulsion(); b != nil {
+		forced = *b
+	}
 	kept := s.buffs[:0]
 	var removed []ActiveBuff
 	for i := range s.buffs {
@@ -256,7 +266,11 @@ func (s *Session) removeEffectsInternal(match func(*ActiveBuff) bool, why string
 	if len(removed) == 0 {
 		return
 	}
-	if next, isMob := s.compulsionSource(); next != source || isMob != mob {
+	var next ActiveBuff
+	if b := s.activeCompulsion(); b != nil {
+		next = *b
+	}
+	if next.ID != forced.ID {
 		s.publishCompulsion()
 	}
 	if s.player != nil {
@@ -532,4 +546,23 @@ func (s *Session) reflectToMob(mobGlobalID uint32, damage [3]uint16) {
 	w.U16(0)
 	sendNear(ch.MapID, ch.PosX, ch.PosZ, CombatRadius, w.MustFinish(), "0x051B reflected hit")
 	s.resolveMobDamage(&r)
+}
+
+const (
+	detailDanceOfDeath = 96
+	detailMassAmbush   = 97
+	detailEtainShield  = 98
+)
+
+func (s *Session) blocksDebuff(def *db.SkillDef) bool {
+	return def.TypeEffect == typeEffectDebuff && s.hasBuffDetail(detailEtainShield)
+}
+
+func (s *Session) hasBuffDetail(detail uint8) bool {
+	for _, b := range s.buffs {
+		if b.Effect == typeEffectBuff && b.Detail == detail {
+			return true
+		}
+	}
+	return false
 }

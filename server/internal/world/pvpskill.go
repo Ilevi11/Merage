@@ -184,7 +184,7 @@ func (s *Session) applyUserSkillHit(h pendingUserHit, stats CharacterStats) bool
 	lapisDebuff := h.ItemCast && sk.TypeEffect == typeEffectDebuff
 	s.cancelMove()
 	kind := min(int(sk.Kind), 2)
-	if s.blocksAttack(kind) || s.immuneToLapisSkill(sk) || s.blocksStatusSkill(sk) || !userSkillHits(&h.Stats, &stats, sk) {
+	if s.blocksDebuff(sk) || s.blocksAttack(kind) || s.immuneToLapisSkill(sk) || s.blocksStatusSkill(sk) || !userSkillHits(&h.Stats, &stats, sk) {
 		if !lapisDebuff {
 			send(attackResultMiss, [3]uint16{}, [3]uint16{}, "pvp skill (miss)")
 		}
@@ -251,8 +251,12 @@ func (s *Session) applyUserSkillHit(h pendingUserHit, stats CharacterStats) bool
 		attacker.QueueUserHit(pendingUserHit{AttackerID: ch.ID, Reflected: true,
 			Damage: [3]uint32{uint32(dealt[0]), uint32(dealt[1]), uint32(dealt[2])}})
 	}
-	if !killed && sk.TypeEffect == typeEffectDebuff && (!mirrored || sk.TypeDetail != proto.SkillDetailCompulsion) {
-		if _, ok := s.addEffect(sk, 0, h.AttackerID); ok {
+	if !killed && sk.TypeEffect == typeEffectDebuff && (!mirrored || !proto.ForcedMovementDetail(sk.TypeDetail) && sk.TypeDetail != proto.SkillDetailDistortion) {
+		if sk.TypeDetail == proto.SkillDetailMentalImpact {
+			if !mirrored {
+				s.forceCombatTarget(h.AttackerID)
+			}
+		} else if _, ok := s.addEffect(sk, 0, h.AttackerID); ok {
 			if lapisDebuff {
 				send(code, shown, [3]uint16{}, "pvp skill")
 			}

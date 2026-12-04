@@ -185,7 +185,7 @@ func (s *Session) handleCharacterMove(p []byte) {
 	y, _ := packet.F32(p[9:])
 	z, _ := packet.F32(p[13:])
 	ch := s.char
-	oldX, oldZ := ch.PosX, ch.PosZ
+	oldX, oldY, oldZ := ch.PosX, ch.PosY, ch.PosZ
 	if !s.compulsionMoveAllowed(x, z) {
 		s.correctMovement("movement must approach the compulsion source")
 		return
@@ -216,6 +216,9 @@ func (s *Session) handleCharacterMove(p []byte) {
 			s.cast = nil
 			s.syncPlayerSpeed(false)
 		}
+	}
+	if moved || ch.PosY != oldY && motion&0x3f != 0 {
+		s.breakMassAmbush()
 	}
 	if moved {
 		s.movement.idleSince = time.Time{}

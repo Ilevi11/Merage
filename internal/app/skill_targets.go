@@ -29,7 +29,7 @@ func (a *App) validSkillTarget(d sdata.Skill, target uint32) bool {
 	if d.Target == 6 {
 		return true
 	}
-	if d.Effect == 3 && d.Detail == proto.SkillDetailCompulsion {
+	if d.Effect == 3 && (proto.ForcedMovementDetail(d.Detail) || d.Detail == proto.SkillDetailDistortion) {
 		e := a.state.Entities[target]
 		return target != a.state.SelfID && e != nil && e.Kind == game.KindUser && !e.Dead
 	}
@@ -62,7 +62,7 @@ func (a *App) validSkillTarget(d sdata.Skill, target uint32) bool {
 
 // Resolve the spell recipient without changing the selected combat target.
 func (a *App) resolveSkillTarget(d sdata.Skill) uint32 {
-	if d.Effect == 3 && d.Detail == proto.SkillDetailCompulsion && d.Target != 6 {
+	if d.Effect == 3 && proto.ForcedMovementDetail(d.Detail) && d.Target != 6 {
 		return a.state.Target
 	}
 	if form := proto.SkillForm(d.Effect, d.Detail, d.ChangeType); form == proto.FormMonsterCopy || form == proto.FormDisguise {

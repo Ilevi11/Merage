@@ -148,6 +148,9 @@ func (p *screenPass) draw(cmd vk.CommandBuffer, pipeline vk.Pipeline, input vk.D
 
 type postEffects struct {
 	aaColor                            attachment
+	distortionColor                    attachment
+	distortionFilter                   vk.Pipeline
+	distortionInput                    vk.DescriptorSet
 	fxaa                               vk.Pipeline
 	fxaaInput                          vk.DescriptorSet
 	target                             *offscreen
@@ -158,7 +161,7 @@ type postEffects struct {
 }
 
 func newPostEffects(target *offscreen) (*postEffects, error) {
-	screen, err := target.device.newScreenPass(4)
+	screen, err := target.device.newScreenPass(5)
 	if err != nil {
 		return nil, err
 	}
@@ -176,6 +179,32 @@ func (p *postEffects) initFXAA() (err error) {
 		p.fxaaInput, err = p.screen.newInput(t.color.view)
 	}
 	return err
+}
+
+func (p *postEffects) initDistortion() (err error) {
+	t := p.target
+	p.distortionColor, err = t.device.newAttachment(vk.Extent3D{Width: t.width, Height: t.height, Depth: 1}, colorFormat,
+		vk.IMAGE_USAGE_COLOR_ATTACHMENT_BIT|vk.IMAGE_USAGE_TRANSFER_SRC_BIT, vk.IMAGE_ASPECT_COLOR_BIT)
+	if err == nil {
+		p.distortionFilter, err = p.screen.pipeline(shaders.DistortionFragmentSPIRV, colorFormat, vk.FORMAT_UNDEFINED, false)
+	}
+	if err == nil {
+		p.distortionInput, err = p.screen.newInput(t.color.view)
+	}
+	return err
+}
+
+func (p *postEffects) distort(cmd vk.CommandBuffer, strength, phase float32, seed uint32) {
+	t := p.target
+	vk.CmdEndRendering(cmd)
+	transitionColor(cmd, t.color.image, colorTarget, colorSample)
+	transitionColor(cmd, p.distortionColor.image, colorUndefined, colorTarget)
+	beginColor(cmd, p.distortionColor.view, t.width, t.height)
+	p.screen.draw(cmd, p.distortionFilter, p.distortionInput, t.width, t.height,
+		[3]uint32{math.Float32bits(strength), math.Float32bits(phase), seed})
+	vk.CmdEndRendering(cmd)
+	copyPostColor(cmd, t, p.distortionColor)
+	t.resume(cmd)
 }
 
 func (p *postEffects) initGlow() (err error) {
@@ -217,13 +246,14 @@ func (p *postEffects) initTone() (err error) {
 
 func (p *postEffects) close() {
 	d := p.target.device
-	for _, pipeline := range []vk.Pipeline{p.filter, p.blend, p.tone, p.fxaa} {
+	for _, pipeline := range []vk.Pipeline{p.filter, p.blend, p.tone, p.fxaa, p.distortionFilter} {
 		if pipeline != 0 {
 			vk.DestroyPipeline(d.logical, pipeline, nil)
 		}
 	}
 	p.screen.close()
 	p.aaColor.close(d)
+	p.distortionColor.close(d)
 	p.toned.close(d)
 	p.filtered.close(d)
 	p.downsample.close(d)

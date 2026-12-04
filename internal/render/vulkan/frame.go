@@ -70,6 +70,9 @@ type SpriteOptions struct {
 // Frame records GX scene and UI draws for a fixed-size target. Reset it
 // before recording a new frame.
 type Frame struct {
+	distortion, distortionPhase float32
+	distortionSeed              uint32
+
 	background                 *[4]float32
 	writeAlpha                 bool
 	colorCopies                []colorCopy
@@ -273,6 +276,7 @@ func (f *Frame) Reset() {
 	f.hoverArea = vk.Rect2D{}
 	f.temporalInput = nil
 	f.sceneScissor = vk.Rect2D{}
+	f.SetDistortion(0, 0, 0)
 	f.err = nil
 }
 
@@ -441,6 +445,10 @@ func (f *Frame) SupportedMSAASamples() []int {
 func (f *Frame) SetMSAA(samples int) error {
 	samples = max(1, samples)
 	return f.sceneTarget().setSamples(vk.SampleCountFlagBits(samples))
+}
+
+func (f *Frame) SetDistortion(strength, phase float32, seed uint32) {
+	f.distortion, f.distortionPhase, f.distortionSeed = strength, phase, seed
 }
 
 func (f *Frame) SetFXAA(enabled bool) { f.fxaa = enabled }
@@ -1213,7 +1221,7 @@ func (f *Frame) sceneEnd() int {
 }
 
 func (f *Frame) preparePostProcess() (err error) {
-	if f.glow <= 0 && f.brightness < 0 && !f.fxaa {
+	if f.glow <= 0 && f.brightness < 0 && !f.fxaa && f.distortion == 0 {
 		return nil
 	}
 	if f.post == nil {
@@ -1230,6 +1238,9 @@ func (f *Frame) preparePostProcess() (err error) {
 	}
 	if err == nil && f.fxaa && f.post.fxaa == 0 {
 		err = f.post.initFXAA()
+	}
+	if err == nil && f.distortion > 0 && f.post.distortionFilter == 0 {
+		err = f.post.initDistortion()
 	}
 	if err != nil {
 		f.post.close()
@@ -1287,6 +1298,9 @@ func (f *Frame) record(cmd vk.CommandBuffer, clear [4]float32) attachment {
 	}
 	if f.glow > 0 {
 		f.post.glow(cmd, f.glow)
+	}
+	if f.distortion > 0 {
+		f.post.distort(cmd, f.distortion, f.distortionPhase, f.distortionSeed)
 	}
 	viewport(cmd, f.target.width, f.target.height)
 	f.drawOverlays(cmd)

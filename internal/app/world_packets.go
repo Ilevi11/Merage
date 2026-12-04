@@ -65,6 +65,15 @@ func (a *App) applyWorldPacket(p []byte) {
 		}
 		return
 	}
+	if proto.Op(p) == proto.GXForcedTarget {
+		if a.state != nil && a.wv != nil && len(p) == 6 {
+			id := proto.NewReader(p).U32()
+			if a.state.Entities[id] != nil && a.abandonAttack() {
+				a.selectGroupTarget(id)
+			}
+		}
+		return
+	}
 	if proto.Op(p) == proto.GXPartyAssist {
 		a.confirmPartyAssist(p)
 		return
@@ -128,6 +137,7 @@ func (a *App) applyWorldPacket(p []byte) {
 			previousLevel = ch.Level
 		}
 	}
+	previousCompulsion := a.state.CompulsionSource
 	ev, err := a.state.Apply(p)
 	if err != nil {
 		clientlog.Warnf("World packet %#04x: %v", proto.Op(p), err)
@@ -145,7 +155,7 @@ func (a *App) applyWorldPacket(p []byte) {
 	if previousPhase == game.PhaseLoading && a.state.Phase == game.PhaseInWorld {
 		a.rememberCharacterSlot()
 	}
-	if ev.Op == proto.GXCompulsion && a.state.CompulsionSource != 0 {
+	if ev.Op == proto.GXCompulsion && previousCompulsion == 0 && a.state.CompulsionSource != 0 {
 		a.beginCompulsion()
 	}
 	if ev.Op == proto.GXOxygen {

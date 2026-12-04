@@ -116,6 +116,8 @@ type Event struct {
 type State struct {
 	CompulsionSource       uint32
 	CompulsionSourceIsMob  bool
+	CompulsionDetail       uint8
+	CompulsionHeading      [2]float32
 	LastAPCardCredit       uint32
 	LastMobSpeech          proto.MobSpeech
 	RaidNotice             string // last 0x1112 raid notice text
@@ -862,11 +864,16 @@ func (s *State) Apply(p []byte) (result Event, applyErr error) {
 		}
 		s.LastAPCardCredit = credit
 	case proto.GXCompulsion:
-		if len(p) != 7 {
+		if len(p) != 7 && len(p) != 16 {
 			return fail(fmt.Errorf("invalid GX compulsion length"))
 		}
 		r := proto.NewReader(p)
 		s.CompulsionSource, s.CompulsionSourceIsMob = r.U32(), r.U8() != 0
+		s.CompulsionDetail = proto.SkillDetailCompulsion
+		if len(p) == 16 {
+			s.CompulsionDetail = r.U8()
+			s.CompulsionHeading = [2]float32{r.F32(), r.F32()}
+		}
 	case proto.GXMobElement:
 		id, element, err := proto.DecodeMobElement(p)
 		if err != nil {

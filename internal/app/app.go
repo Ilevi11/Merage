@@ -813,6 +813,8 @@ func (a *App) Draw(w, h int) {
 			glow = 0
 		}
 		frame.SetPostProcess(glow, settings.Brightness)
+		strength, phase, seed := a.worldDistortion()
+		frame.SetDistortion(strength, phase, seed)
 		sw, sh := scaledSize(w, h, settings.Details)
 		if err := frame.SetSceneSize(sw, sh); err != nil {
 			frame.RecordError(err)

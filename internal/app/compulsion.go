@@ -4,6 +4,7 @@ import (
 	"github.com/Spelunkern/Shaiya-GX/internal/game"
 	"github.com/Spelunkern/Shaiya-GX/internal/proto"
 	"github.com/Spelunkern/Shaiya-GX/internal/render"
+	"math"
 )
 
 func (a *App) beginCompulsion() {
@@ -32,6 +33,10 @@ func (a *App) beginCompulsion() {
 }
 
 func (a *App) compulsionDirection() (render.V3, float32) {
+	if a.state.CompulsionDetail == proto.SkillDetailConfusion || a.state.CompulsionDetail == proto.SkillDetailFear {
+		d := a.state.CompulsionHeading
+		return render.V3{d[0], 0, d[1]}, math.MaxFloat32
+	}
 	source := a.state.Entities[a.state.CompulsionSource]
 	kind := game.KindUser
 	if a.state.CompulsionSourceIsMob {

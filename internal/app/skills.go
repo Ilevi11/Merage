@@ -484,7 +484,7 @@ func (a *App) learnedSkillPacket(k proto.LearnedSkill) []byte {
 	target := a.resolveSkillTarget(def)
 	if def.Target == 6 && def.Effect != 2 && def.Effect != 4 {
 		// Caster-centred areas need no selected victim. Compulsion also hits hostile players.
-		return proto.UseSkillPacket(k.Number, 0, def.Effect == 3 && def.Detail == proto.SkillDetailCompulsion)
+		return proto.UseSkillPacket(k.Number, 0, def.Effect == 3 && proto.ForcedMovementDetail(def.Detail))
 	}
 	if !a.validSkillTarget(def, target) {
 		if a.friendlyMob(a.state.Entities[target]) {

@@ -47,7 +47,7 @@ func (s *Session) syncVisibility() {
 		if b.Effect != typeEffectBuff {
 			continue
 		}
-		if b.Detail == 88 {
+		if b.Detail == 88 || b.Detail == detailMassAmbush {
 			hidden = true
 		}
 		if b.Detail == 89 {
@@ -79,8 +79,17 @@ func (s *Session) breakStealth() {
 	if s.char == nil {
 		return
 	}
-	s.removeEffects(func(b *ActiveBuff) bool { return b.Effect == typeEffectBuff && b.Detail == 88 }, "stealth broken")
+	s.removeEffects(func(b *ActiveBuff) bool {
+		return b.Effect == typeEffectBuff && (b.Detail == 88 || b.Detail == detailMassAmbush)
+	}, "stealth broken")
 	s.syncVisibility()
+}
+
+func (s *Session) breakMassAmbush() {
+	if !s.hasBuffDetail(detailMassAmbush) {
+		return
+	}
+	s.removeEffects(func(b *ActiveBuff) bool { return b.Effect == typeEffectBuff && b.Detail == detailMassAmbush }, "Mass Ambush broken")
 }
 
 // Central outbound guard also covers combat, speed, cast and effect broadcasts

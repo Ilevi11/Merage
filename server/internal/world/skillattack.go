@@ -262,6 +262,9 @@ func (s *Session) skillHit(target uint32, def *db.SkillDef, k db.CharacterSkill,
 	}
 	// TypeEffect 3 leaves the skill on the mob (CMob::AddApplySkill).
 	if alive && def.TypeEffect == typeEffectDebuff {
+		if def.TypeDetail == proto.SkillDetailMentalImpact {
+			ForceMobTarget(ch.MapID, target, ch.ID)
+		}
 		if speed, ok := ApplyMobEffect(ch.MapID, target, ch.ID, def); ok {
 			if lapisDebuff {
 				sendNear(ch.MapID, r.Mob.PosX, r.Mob.PosZ, CombatRadius, frame, "skill use")
@@ -326,7 +329,7 @@ func (s *Session) clearBuffsOnDeath() {
 	var gone []ActiveBuff
 	compelled := s.compelled()
 	for _, b := range s.buffs {
-		if b.Effect == typeEffectDebuff && b.Detail == proto.SkillDetailCompulsion {
+		if b.Effect == typeEffectDebuff && proto.ForcedMovementDetail(b.Detail) {
 			removed = append(removed, b.ID)
 			gone = append(gone, b)
 			continue
