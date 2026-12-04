@@ -71,7 +71,7 @@ func (a *App) updateAttackSounds() {
 type pendingNumber struct {
 	actionClock
 	target uint32
-	damage uint16
+	damage uint32
 	apply  func()
 }
 

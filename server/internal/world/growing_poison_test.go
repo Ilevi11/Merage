@@ -15,7 +15,7 @@ func TestDoublingPoisonSequenceAndCap(t *testing.T) {
 	if _, ok := nextDoublingPoisonPulse(def, &last, &pulse, start.Add(time.Second)); ok {
 		t.Fatal("a partial interval should not produce a pulse")
 	}
-	want := []int32{160, 320, 640, 1280, 2560, 5120, 10240, 20480, 30000, 30000}
+	want := []int32{160, 320, 640, 1280, 2560, 5120, 10240, 20480, 40960, 81920} // GX: no 30000 ceiling
 	for i, hp := range want {
 		at := start.Add(time.Duration(i+1) * doublingPoisonInterval)
 		dmg, ok := nextDoublingPoisonPulse(def, &last, &pulse, at)

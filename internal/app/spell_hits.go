@@ -11,7 +11,7 @@ import (
 type spellHit struct {
 	source, target uint32
 	entity         *game.Entity
-	damage         uint16
+	damage         uint32
 	apply          func()
 }
 
