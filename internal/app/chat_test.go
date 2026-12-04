@@ -380,8 +380,13 @@ func TestChatResizeCursor(t *testing.T) {
 	}
 	a.lastMouseX, a.lastMouseY = 100, 426
 	a.menuOpen = true
+	if got := a.CursorIndex(w, h); got != platform.CursorResizeV {
+		t.Fatalf("uncovered chat edge: CursorIndex = %d, want resize", got)
+	}
+	mw, mh := a.gameMenu.Size()
+	a.gameMenu.Position.Move(80, 400, w, h, mw, mh)
 	if got := a.CursorIndex(w, h); got != 0 {
-		t.Fatalf("menuOpen: CursorIndex = %d, want 0", got)
+		t.Fatalf("covered by options: CursorIndex = %d, want 0", got)
 	}
 	a.menuOpen = false
 	a.inventory.open = true

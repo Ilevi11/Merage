@@ -13,6 +13,7 @@ type Cursors struct {
 	handles [8]*glfw.Cursor
 	window  *Window
 	current int
+	screen  ScreenMode
 }
 
 func NewCursors(w *Window) *Cursors {
@@ -34,11 +35,16 @@ func (c *Cursors) Set(index int) {
 	if index < 0 || index >= len(c.handles) || c.handles[index] == nil {
 		index = 0
 	}
-	if index == c.current {
+	if c.window.GetAttrib(glfw.Focused) == glfw.False {
+		c.current = -1
+		return
+	}
+	if index == c.current && c.screen == c.window.screen {
 		return
 	}
 	c.window.SetCursor(c.handles[index])
 	c.current = index
+	c.screen = c.window.screen
 }
 func (c *Cursors) Close() {
 	c.window.SetCursor(nil)

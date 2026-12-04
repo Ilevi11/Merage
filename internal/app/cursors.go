@@ -51,7 +51,7 @@ func (a *App) CursorIndex(w, h int) int {
 	if a.skills.drag.active || a.inventory.dragging || a.wv.localActionDrag.active {
 		return 4
 	}
-	if a.menuOpen || a.wv.mapView.full {
+	if a.menuBlocksPointer(a.lastMouseX, a.lastMouseY, w, h) || a.wv.mapView.full {
 		return 0
 	}
 	if a.chatUI != nil && a.chatUI.Resizing() {

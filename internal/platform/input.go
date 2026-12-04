@@ -303,19 +303,22 @@ type InputQueue struct {
 // Mouse coordinates are in framebuffer pixels.
 func (q *InputQueue) Frame() Input {
 	x, y := q.win.GetCursorPos()
-	ww, _ := q.win.GetSize()
-	fw, _ := q.win.GetFramebufferSize()
-	scale := 1.0
-	if ww > 0 {
-		scale = float64(fw) / float64(ww)
+	ww, wh := q.win.GetSize()
+	fw, fh := q.win.GetFramebufferSize()
+	sx, sy := 1.0, 1.0
+	if ww > 0 && fw > 0 {
+		sx = float64(fw) / float64(ww)
+	}
+	if wh > 0 && fh > 0 {
+		sy = float64(fh) / float64(wh)
 	}
 	in := q.cur
 	in.ReadClipboard, in.WriteClipboard = glfw.GetClipboardString, glfw.SetClipboardString
-	in.MouseX, in.MouseY = int(x*scale), int(y*scale)
+	in.MouseX, in.MouseY = int(x*sx), int(y*sy)
 	if q.mouselook {
 		in.MouseLook = true
-		in.MouseDX, in.MouseDY = (x-q.lookX)*scale, (y-q.lookY)*scale
-		in.MouseX, in.MouseY = int(q.anchorX*scale), int(q.anchorY*scale)
+		in.MouseDX, in.MouseDY = (x-q.lookX)*sx, (y-q.lookY)*sy
+		in.MouseX, in.MouseY = int(q.anchorX*sx), int(q.anchorY*sy)
 		q.lookX, q.lookY = x, y
 	}
 	if q.win.GetAttrib(glfw.Focused) == 0 {

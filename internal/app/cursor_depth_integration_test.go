@@ -12,6 +12,7 @@ import (
 	"github.com/Spelunkern/Shaiya-GX/internal/platform"
 	"github.com/Spelunkern/Shaiya-GX/internal/render"
 	"github.com/Spelunkern/Shaiya-GX/internal/render/gl"
+	"github.com/Spelunkern/Shaiya-GX/internal/ui"
 )
 
 func TestCursorHoverDoesNotUseSynchronousClickDepthGL(t *testing.T) {
@@ -87,10 +88,15 @@ func TestCursorHoverDoesNotUseSynchronousClickDepthGL(t *testing.T) {
 		t.Errorf("stationary hover lost the attack cursor between transfers: %d", got)
 	}
 	a.menuOpen = true
+	a.menuPending = true
+	a.gameMenu, err = ui.NewGameMenu(inputTextures{})
+	if err != nil {
+		t.Fatal(err)
+	}
 	if got := a.CursorIndex(width, height); got != 0 {
 		t.Errorf("menu left the attack cursor visible: %d", got)
 	}
-	a.menuOpen = false
+	a.menuOpen, a.menuPending = false, false
 	capture(0)
 	a.CursorIndex(width, height)
 	if got := a.pickMob(click, width, height); got != 0 {

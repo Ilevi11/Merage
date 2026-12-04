@@ -170,7 +170,7 @@ func (a *App) drawSharedTooltipAt(w, h int, position *[2]int) {
 	if a.appearanceEdit != nil || a.shop.quantity != nil || a.exchange.quantity != nil || a.exchange.moneyOpen || a.duel.quantity != nil || a.duel.moneyOpen || a.blacksmith.quantity {
 		return
 	}
-	if a.menuOpen || len(a.tooltip) == 0 || a.state == nil || a.state.Self.Dead || a.skills.drag.active || a.inventory.dragging || (a.wv != nil && a.wv.localActionDrag.active) || a.windowDrag.position != nil || a.actionBar.LayoutActive() {
+	if a.menuBlocksPointer(a.lastMouseX, a.lastMouseY, w, h) || len(a.tooltip) == 0 || a.state == nil || a.state.Self.Dead || a.skills.drag.active || a.inventory.dragging || (a.wv != nil && a.wv.localActionDrag.active) || a.windowDrag.position != nil || a.actionBar.LayoutActive() {
 		return
 	}
 

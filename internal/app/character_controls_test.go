@@ -7,6 +7,7 @@ import (
 	"github.com/Spelunkern/Shaiya-GX/internal/platform"
 	"github.com/Spelunkern/Shaiya-GX/internal/proto"
 	"github.com/Spelunkern/Shaiya-GX/internal/render"
+	"github.com/Spelunkern/Shaiya-GX/internal/ui"
 )
 
 func TestMouseAndKeyboardMovement(t *testing.T) {
@@ -116,5 +117,30 @@ func TestCombatFacingDoesNotRedirectMovementHeading(t *testing.T) {
 	v.restoreMovementHeading()
 	if v.facing != (render.V3{0, 0, 1}) || v.combatHeading.Len() != 0 {
 		t.Fatal("combat replaced movement heading", v.facing, v.combatHeading)
+	}
+}
+
+func TestOptionsLetsInventoryKeepRightPress(t *testing.T) {
+	a := inputApp()
+	a.screen = screenWorld
+	a.openGameMenu()
+	a.inventory.open = true
+	a.inventoryUI.Position.Move(750, 0, 1024, 768, ui.InventoryWidth, ui.InventoryHeight)
+	press := platform.Input{MouseX: 780, MouseY: 40, RightPressed: true, RightDown: true}
+	if a.menuBlocksPointer(press.MouseX, press.MouseY, 1024, 768) {
+		t.Fatal("options blocked hover over the uncovered inventory")
+	}
+	a.worldControls(&press, 1024, 768)
+	if !a.wv.uiRight || !a.wv.uiRightWindow || a.wv.menuRight {
+		t.Fatal("inventory did not receive the right press")
+	}
+	held := platform.Input{MouseX: 800, MouseY: 42, RightDown: true}
+	if controls := a.worldControls(&held, 1024, 768); !controls.RightDown {
+		t.Fatal("options intercepted the inventory camera drag")
+	}
+
+	a.menuConfirm.Visible = true
+	if !a.menuBlocksPointer(press.MouseX, press.MouseY, 1024, 768) {
+		t.Fatal("modal confirmation left background hover enabled")
 	}
 }

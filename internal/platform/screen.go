@@ -60,7 +60,7 @@ func (w *Window) ApplyDisplay(mode DisplayMode, screen ScreenMode) (err error) {
 	}
 	w.windowedX, w.windowedY = x, y
 	w.screen, w.screenMode = screen, mode
-	if screen == ScreenBorderless && glfw.GetPlatform() == glfw.PlatformWin32 {
+	if screen == ScreenBorderless && glfw.GetPlatform() != glfw.PlatformWayland {
 		mx, my := monitor.GetPos()
 		w.SetAttrib(glfw.Decorated, glfw.False)
 		w.SetMonitor(nil, mx, my, desktop.Width, desktop.Height, glfw.DontCare)
@@ -70,8 +70,7 @@ func (w *Window) ApplyDisplay(mode DisplayMode, screen ScreenMode) (err error) {
 	if screen == ScreenFullscreen && !w.FixedFullscreen() {
 		target = fullscreenMode(monitor.GetVideoModes(), mode, desktop)
 	}
-	// Elsewhere borderless is the desktop video mode without focus-loss
-	// minimizing.
+	// Wayland asks the compositor for desktop fullscreen without a mode switch.
 	autoIconify := glfw.False
 	if screen == ScreenFullscreen {
 		autoIconify = glfw.True

@@ -56,6 +56,7 @@ type worldView struct {
 	portraitLoaded              bool
 	dead                        bool
 	uiLeft                      int
+	menuRight                   bool
 	uiRight                     bool
 	uiRightWindow               bool // the owned right press landed on a window, so holding it orbits the camera
 	npcs                        map[uint32]*npcActor
