@@ -150,8 +150,8 @@ func (w *Wings) Follow(c *Character, moving bool, dt float32) {
 }
 
 // wingBackOffset moves the wing root from the spine bone to the skin of the
-// back (the chest is about 0.2 units deep).
-const wingBackOffset = .09
+// back, clear of the arms (the chest is about 0.2 units deep).
+const wingBackOffset = .2
 
 // backPose is the world matrix for back-worn meshes: the chest bone's frame,
 // expressed in body axes, carried by the body. The idle stance turns the torso
