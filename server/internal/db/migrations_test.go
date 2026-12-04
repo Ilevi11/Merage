@@ -12,6 +12,10 @@ import (
 
 func TestMigrationsAreAtomicAndDetectChanges(t *testing.T) {
 	p := sqliteFixture(t)
+	var before int
+	if err := p.QueryRow(`SELECT COUNT(*) FROM GX_SchemaMigrations`).Scan(&before); err != nil {
+		t.Fatal(err)
+	}
 	broken := append(append([]migration(nil), migrations...), migration{Version: len(migrations) + 1, Name: "broken", SQL: `CREATE TABLE GX_Partial(Value INTEGER); INSERT INTO GX_Missing VALUES(1)`})
 	if err := migrate(context.Background(), p, broken); err == nil {
 		t.Fatal("broken migration succeeded")
@@ -20,7 +24,7 @@ func TestMigrationsAreAtomicAndDetectChanges(t *testing.T) {
 	if err := p.QueryRow(`SELECT COUNT(*) FROM sqlite_master WHERE name='GX_Partial'`).Scan(&count); err != nil || count != 0 {
 		t.Fatal("partial migration survived", count, err)
 	}
-	if err := p.QueryRow(`SELECT COUNT(*) FROM GX_SchemaMigrations`).Scan(&count); err != nil || count != len(migrations) {
+	if err := p.QueryRow(`SELECT COUNT(*) FROM GX_SchemaMigrations`).Scan(&count); err != nil || count != before {
 		t.Fatal("migration ledger changed", count, err)
 	}
 	changed := append([]migration(nil), migrations...)

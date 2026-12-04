@@ -7,6 +7,23 @@ import (
 
 func TestSeedTestAccountRoles(t *testing.T) {
 	p := sqliteFixture(t)
+	// Simulate a runtime copied from the old seed before migration 48.
+	if _, err := p.Exec(`UPDATE PS_UserData_Users_Master SET Admin=1 WHERE UserID GLOB 'normal[1-5]'`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := p.Exec(`DELETE FROM GX_SchemaMigrations WHERE Version=48`); err != nil {
+		t.Fatal(err)
+	}
+	if err := migrate(t.Context(), p, migrations); err != nil {
+		t.Fatal(err)
+	}
+	var migrationVersion, corrected int
+	if err := p.QueryRow(`SELECT MAX(Version) FROM GX_SchemaMigrations`).Scan(&migrationVersion); err != nil {
+		t.Fatal(err)
+	}
+	if err := p.QueryRow(`SELECT COUNT(*) FROM PS_UserData_Users_Master WHERE UserID GLOB 'normal[1-5]' AND Admin=1`).Scan(&corrected); err != nil || corrected != 0 {
+		t.Fatalf("migration %d left %d regular accounts as admins (%v)", migrationVersion, corrected, err)
+	}
 	for i := 1; i <= 5; i++ {
 		var admin bool
 		var level int

@@ -260,6 +260,10 @@ var migrations = []migration{
 		WHERE Special=47 AND (ItemID, ReqVg) IN
 			(VALUES (100131,62),(100132,63),(100133,64),(100138,65),(100169,66));
 	`},
+	{48, "restore_regular_test_account_roles", `
+		UPDATE PS_UserData_Users_Master SET Admin=0
+		WHERE UserID IN ('normal1','normal2','normal3','normal4','normal5') AND AdminLevel=0;
+	`},
 }
 
 // Base user_version=1 remains compatible with the distributed development seed.
