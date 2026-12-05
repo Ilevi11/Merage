@@ -226,7 +226,8 @@ func (a *App) worldControls(in *platform.Input, w, h int) platform.Input {
 		}
 	}
 
-	rightWindow := false
+	rightWindow, wheelZoom := false, false
+	a.skills.barPointer = false
 	for index, update := range []func(*platform.Input, int, int) bool{a.updateDropDialog, a.updateMall, a.updatePersonalMarket, a.updateGuild, a.updateEvolutionBar, a.updateQuickPotions, a.updateRevolver, a.updateBarEditing, a.updateQuestLog, a.updateStatus, a.updateSubActions, a.updateSkills, a.updateInspect, a.updateInventory, a.updateDuel, a.updateExchange, a.updateShop, a.updateQuestTracker, a.updateBottom, a.updateHUDPointer, a.updateChatPointer, a.updateBuffs, a.updateMinimap, a.updatePartyPointer} {
 		if captured {
 			break
@@ -244,6 +245,8 @@ func (a *App) worldControls(in *platform.Input, w, h int) platform.Input {
 				v.uiLeft = index + 1
 			}
 			rightWindow = index < len(rightDragWindows) && rightDragWindows[index]
+			// The skill bar shares the skill book's update but has no scrollbar.
+			wheelZoom = index < len(wheelZoomPanels) && wheelZoomPanels[index] || a.skills.barPointer
 			break
 		}
 	}
@@ -274,7 +277,9 @@ func (a *App) worldControls(in *platform.Input, w, h int) platform.Input {
 		controls.MouseDown = false
 		controls.RightPressed = false
 		controls.RightDown = false
-		controls.Wheel = 0
+		if !wheelZoom {
+			controls.Wheel = 0
+		}
 		controls.MiddlePressed = false
 	}
 
@@ -339,5 +344,39 @@ var rightDragWindows = []bool{
 	true,  // updateChatPointer
 	false, // updateBuffs: right click cancels the buff
 	true,  // updateMinimap
+	true,  // updatePartyPointer
+}
+
+// wheelZoomPanels marks, by position in worldControls' panel update list, the
+// windows and HUD elements over which the mouse wheel still zooms the camera.
+// EP5.4 0x4397d0 zooms unless 0x71cfc0 is set, and only the 0x52c430
+// scrollbar sets it (0x52bf16) when the wheel moves inside its list. Windows
+// with that scrollbar (skills, guild, quest journal, mall, quest tracker,
+// chat history) keep the wheel. The NPC shop pages and the minimap zooms with
+// it in GX, so they keep it too; the drop dialog and bar editing stay modal.
+var wheelZoomPanels = []bool{
+	false, // updateDropDialog
+	false, // updateMall: scrolls
+	true,  // updatePersonalMarket
+	false, // updateGuild: scrolls
+	true,  // updateEvolutionBar
+	true,  // updateQuickPotions
+	true,  // updateRevolver
+	false, // updateBarEditing
+	false, // updateQuestLog: scrolls
+	true,  // updateStatus
+	true,  // updateSubActions
+	false, // updateSkills: the book scrolls (its skill bar zooms, see barPointer)
+	true,  // updateInspect
+	true,  // updateInventory
+	true,  // updateDuel
+	true,  // updateExchange
+	false, // updateShop: pages
+	false, // updateQuestTracker: scrolls
+	true,  // updateBottom
+	true,  // updateHUDPointer
+	false, // updateChatPointer: scrolls the history
+	true,  // updateBuffs
+	false, // updateMinimap: zooms the map
 	true,  // updatePartyPointer
 }
