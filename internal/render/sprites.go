@@ -48,6 +48,7 @@ type Sprites struct {
 	vulkanHoverPrevious        *vulkan.Frame
 	vulkanHoverRequested       bool
 	vulkanHoverX, vulkanHoverY int
+	vulkanHoverLast            hoverMemory
 	vulkanOptions              vulkan.SpriteOptions
 	vulkanMask                 *Texture
 }

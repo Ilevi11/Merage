@@ -56,12 +56,25 @@ func (s *Sprites) nameHoverVisibleAt(x, y, width, height int, depth float32, att
 			return false
 		}
 		if value, ok := s.vulkanFrame.HoverDepthAt(x, y, width, height); ok {
+			s.vulkanHoverLast.remember(x, y, value, s.depthFrame)
 			return value+.000001 >= depth
 		}
+		// The cursor is chosen right after the last present, while both
+		// frames in flight are usually still on the GPU, so a non-blocking
+		// read of the previous one failed almost every frame and the attack
+		// and pickup cursors never stayed. With two frames in flight that
+		// previous frame is the slot the next draw waits for first.
 		if previous := s.vulkanHoverPrevious; previous != nil {
-			if value, ok := previous.HoverDepthAt(x, y, width, height); ok {
+			if value, ok := previous.SettledHoverDepthAt(x, y, width, height); ok {
+				s.vulkanHoverLast.remember(x, y, value, s.depthFrame)
 				return value+.000001 >= depth
 			}
+		}
+		// A pointer that moved past the sampled neighborhood has no sample
+		// yet; the last nearby one keeps the cursor from blinking to the
+		// arrow for a frame. Clicks still validate against exact depth.
+		if value, ok := s.vulkanHoverLast.recall(x, y, s.depthFrame); ok {
+			return value+.000001 >= depth
 		}
 		return false
 	}
@@ -153,4 +166,33 @@ func (s *Sprites) ResetHoverDepth() {
 	}
 	s.hoverDepth = hoverDepthReadback{}
 	s.vulkanHoverPrevious, s.vulkanHoverRequested = nil, false
+	s.vulkanHoverLast = hoverMemory{}
+}
+
+// hoverMemory keeps the last hover depth sample for a few frames so a moving
+// pointer keeps its hover result until the next sample arrives.
+type hoverMemory struct {
+	valid bool
+	x, y  int
+	value float32
+	frame uint64
+}
+
+const (
+	hoverMemoryPixels = 32 // framebuffer pixels the pointer may travel
+	hoverMemoryFrames = 6  // depth captures a sample stays usable
+)
+
+func (m *hoverMemory) remember(x, y int, value float32, frame uint64) {
+	*m = hoverMemory{valid: true, x: x, y: y, value: value, frame: frame}
+}
+
+func (m *hoverMemory) recall(x, y int, frame uint64) (float32, bool) {
+	if !m.valid || frame < m.frame || frame-m.frame > hoverMemoryFrames {
+		return 0, false
+	}
+	if dx, dy := x-m.x, y-m.y; dx*dx+dy*dy > hoverMemoryPixels*hoverMemoryPixels {
+		return 0, false
+	}
+	return m.value, true
 }
