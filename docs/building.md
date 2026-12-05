@@ -32,9 +32,11 @@ The script builds `build/client/Shaiya GX.exe`, the client utilities in
 
 ## Graphics and runtime requirements
 
-The client requires Vulkan 1.3 with dynamic rendering and synchronization2 on
-Linux and Windows. The [DX11 compatibility branch](https://github.com/Spelunkern/Shaiya-GX/tree/dx11-compatibility) provides Direct3D 11
-for Windows.
+The game client requires Vulkan 1.3 with dynamic rendering and synchronization2
+on Linux. The Windows client tries Vulkan first in Auto mode and falls back to
+Direct3D 11 feature level 11_0 if Vulkan fails during startup. Force Direct3D 11
+by setting `RENDERER=DX11` under `[GX]` in `CONFIG.INI` or for one launch with
+`& '.\build\client\Shaiya GX.exe' -renderer dx11`.
 
 The client embeds its shaders. Regenerate the SPIR-V shaders after shader
 changes with `go generate ./internal/render/shaders` and `glslc` on PATH.
@@ -43,14 +45,14 @@ To try the Windows executable under Wine with an existing loose data directory,
 run:
 
 ```sh
-wine './build/client/Shaiya GX.exe' -data 'Z:/path/to/data'
+wine './build/client/Shaiya GX.exe' -renderer dx11 -data 'Z:/path/to/data'
 ```
 
 Run `'./build/client/Shaiya GX' -vk-check` on Linux or
 `& '.\build\client\Shaiya GX.exe' -vk-check` in PowerShell to verify device
 startup and sprite rendering without game artwork. Add `-vk-validation`
-when the Khronos validation layer is installed. Older `API`, `GRAPHICS_API` and
-`RENDERER` entries are ignored when loading `CONFIG.INI` and omitted
+when the Khronos validation layer is installed. Older `API` and
+`GRAPHICS_API` entries are ignored when loading `CONFIG.INI` and omitted
 when saving it.
 
 GX Server's terminal console, login and world services are built with CGO=0.

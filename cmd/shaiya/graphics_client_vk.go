@@ -15,7 +15,7 @@ type vulkanClientGraphics struct {
 	slot   int
 }
 
-func openVulkanClient(window platform.Config, cfg *app.Config, validation bool) (*platform.Window, *vulkanClientGraphics, error) {
+func openVulkanClient(window platform.Config, cfg *app.Config, validation bool) (*platform.Window, clientGraphics, error) {
 	win, err := platform.OpenVulkanWindow(window)
 	if err != nil {
 		return nil, nil, err
