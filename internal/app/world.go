@@ -604,7 +604,7 @@ func (a *App) stepWorld(in *platform.Input, dt float64, lastStep bool) {
 		return
 	}
 	jumpPressed := in.HasKey(platform.KeySpace)
-	canJump := !climbFrame && !blocked && !swimming && !v.jumping && !v.evading && a.clock >= v.attackMoveUntil && speed > 0 && !a.state.Self.Dead && a.state.Self.Vehicle.State != proto.VehiclePassenger && v.world.PlayerSupported(v.pos)
+	canJump := !a.adminFlying() && !climbFrame && !blocked && !swimming && !v.jumping && !v.evading && a.clock >= v.attackMoveUntil && speed > 0 && !a.state.Self.Dead && a.state.Self.Vehicle.State != proto.VehiclePassenger && v.world.PlayerSupported(v.pos)
 	if v.jumpPending {
 		// One frame after the key: the impulse, and the jump request, begin.
 		if !canJump {
@@ -673,12 +673,20 @@ func (a *App) stepWorld(in *platform.Input, dt float64, lastStep bool) {
 			speed *= gm.TurboMultiplier
 		}
 		v.stepDT = min(moveDT, float64(remaining)/float64(max(speed, .0001)))
-		moving = v.step(dir.Scale(min(speed*float32(moveDT), remaining)))
+		if a.adminFlying() {
+			moving = v.flyStep(dir.Scale(min(speed*float32(moveDT), remaining)))
+		} else {
+			moving = v.step(dir.Scale(min(speed*float32(moveDT), remaining)))
+		}
 	}
 	if dashing {
 		// Server-authored dash already placed the actor.
 	} else if climbFrame {
 		// Ladder movement already integrated using the shared guide.
+	} else if a.adminFlying() {
+		if v.flyVertical(in, speed, float32(dt)) {
+			v.waterDirty = true
+		}
 	} else if v.jumping {
 		if v.advanceJump(float32(dt)) {
 			v.waterDirty = true

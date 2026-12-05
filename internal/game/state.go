@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"math"
 	"slices"
+	"strings"
 
 	"github.com/Spelunkern/Shaiya-GX/internal/proto"
 )
@@ -144,6 +145,8 @@ type State struct {
 	questNPCStaging        []proto.QuestNPC
 	questNPCStagingActive  bool
 	GMTurbo                bool
+	AdminReplies           []string // GX admin panel: structured "GXA|" GM replies, oldest first
+	AdminLog               []string // GX admin panel: recent plain GM replies
 	GMConcealed, GMImmune  bool // /char on and /attack on, published by GXGMModes
 	Social                 SocialState
 	LastDetectInfo         proto.DetectInfo
@@ -1335,8 +1338,18 @@ func (s *State) Apply(p []byte) (result Event, applyErr error) {
 			if !g.GM {
 				s.GMConcealed, s.GMImmune = false, false
 			}
-			if g.Message != "" {
+			if strings.HasPrefix(g.Message, "GXA|") {
+				// GX admin panel data: kept for the panel, never shown in chat.
+				s.AdminReplies = append(s.AdminReplies, g.Message)
+				if len(s.AdminReplies) > 32 {
+					s.AdminReplies = s.AdminReplies[len(s.AdminReplies)-32:]
+				}
+			} else if g.Message != "" {
 				s.addChat(ChatLine{Op: proto.ChatError, Text: g.Message, Style: 4})
+				s.AdminLog = append(s.AdminLog, g.Message)
+				if len(s.AdminLog) > 64 {
+					s.AdminLog = s.AdminLog[len(s.AdminLog)-64:]
+				}
 			}
 		}
 	case proto.CharacterEnteredMap, proto.UserLeave, proto.MobLeave, proto.MapNpcLeave, proto.ChangeAppearance, proto.CharacterEquipment, proto.CharacterShape, proto.CharacterMove, proto.MobEnter, proto.GXMobEnter, proto.MobMove, proto.GXMobMove, proto.MapNpcEnter, proto.MapNpcMove, proto.MapNpcAttackPlayer, proto.MapNpcAttackMob:

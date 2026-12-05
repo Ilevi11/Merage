@@ -19,3 +19,23 @@ only when the character leaves and enters again. The client resolves a walkable
 floor in the destination collision geometry, then the server uses that height as the
 starting point for movement and fall damage. An unsupported destination
 returns the character to the source.
+
+## GX admin panel (F12)
+
+GM characters open the in-game admin panel with F12 (other players keep F12
+as a screenshot key). Every panel action is one of the GM commands below, so
+the server keeps checking the GM role; structured answers are `GXA|` GM
+replies that the client hides from chat.
+
+| Command | Effect |
+| --- | --- |
+| `/give name type id [qty]` | Item to an online character |
+| `/money name amount` | Set an online character's money |
+| `/points name amount` | Set an account's cash points (online or offline) |
+| `/kick name [reason]` | Disconnect a character |
+| `/ban name reason` / `/unban name` / `/bans` | Account bans with reason (`GX_Bans`) |
+| `/players` / `/pinfo name` | Online list; stats, money, points and items |
+| `/mmakeat mobid qty x z` | Spawn monsters around a point of the current map |
+| `/tp x z [mapid]` | Teleport to world coordinates |
+
+Fly mode is client presentation for turbo GMs: no gravity, Space rises, Ctrl sinks.

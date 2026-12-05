@@ -7,6 +7,7 @@ import (
 
 	"github.com/Spelunkern/Shaiya-GX/internal/movespeed"
 
+	"github.com/Spelunkern/Shaiya-GX/internal/platform"
 	"github.com/Spelunkern/Shaiya-GX/internal/proto"
 	"github.com/Spelunkern/Shaiya-GX/internal/render"
 	"github.com/Spelunkern/Shaiya-GX/internal/scene"
@@ -412,4 +413,42 @@ func (v *worldView) settleOnGround(dt float32) bool {
 		v.place(pos)
 	}
 	return changed
+}
+
+// flyStep moves a flying GM horizontally without ground snapping; it stays
+// above the terrain and inside the map.
+func (v *worldView) flyStep(delta render.V3) bool {
+	pos := v.pos.Add(render.V3{delta[0], 0, delta[2]})
+	if v.world != nil && v.world.HasTerrain() {
+		size := float32(v.world.WLD.MapSize)
+		pos[0], pos[2] = min(max(pos[0], 0), size), min(max(pos[2], 0), size)
+		pos[1] = max(pos[1], v.world.Height(pos[0], pos[2]))
+	}
+	moved := pos != v.pos
+	v.place(pos)
+	v.movementRemainder = [2]float64{}
+	return moved
+}
+
+// flyVertical rises with Space and sinks with Ctrl while flying.
+func (v *worldView) flyVertical(in *platform.Input, speed, dt float32) bool {
+	rate := max(speed, 5) * dt
+	pos := v.pos
+	switch {
+	case in.Space:
+		pos[1] += rate
+	case in.Ctrl:
+		pos[1] -= rate
+	default:
+		return false
+	}
+	if v.world != nil && v.world.HasTerrain() {
+		pos[1] = max(pos[1], v.world.Height(pos[0], pos[2]))
+	}
+	pos[1] = min(pos[1], 2000)
+	if pos == v.pos {
+		return false
+	}
+	v.place(pos)
+	return true
 }

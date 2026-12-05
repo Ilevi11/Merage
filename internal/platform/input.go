@@ -56,6 +56,7 @@ const (
 	KeyShowIDs
 	KeyAssist
 	KeyScreenshot
+	KeyF12 // GX: GM admin panel; a screenshot for everyone else
 	KeyPersonalLight
 )
 
@@ -125,7 +126,7 @@ var keyMap = map[glfw.Key]Key{
 	glfw.KeyGraveAccent: KeyTarget,
 	glfw.KeyF1:          KeyParty1, glfw.KeyF2: KeyParty2, glfw.KeyF3: KeyParty3, glfw.KeyF4: KeyParty4,
 	glfw.KeyF5: KeyParty5, glfw.KeyF6: KeyParty6, glfw.KeyF7: KeyParty7, glfw.KeyF8: KeyParty8,
-	glfw.KeyF: KeyAssist, glfw.KeyF12: KeyScreenshot, glfw.KeyPrintScreen: KeyScreenshot,
+	glfw.KeyF: KeyAssist, glfw.KeyF12: KeyF12, glfw.KeyPrintScreen: KeyScreenshot,
 	glfw.KeyEnter: KeyEnter, glfw.KeyKPEnter: KeyEnter, glfw.KeyTab: KeyTab,
 	glfw.KeyBackspace: KeyBackspace, glfw.KeyEscape: KeyEscape, glfw.KeyUp: KeyUp,
 	glfw.KeyHome: KeyHome, glfw.KeyEnd: KeyEnd, glfw.KeyPageUp: KeyPageUp, glfw.KeyPageDown: KeyPageDown,

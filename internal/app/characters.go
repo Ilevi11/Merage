@@ -350,6 +350,7 @@ func (a *App) updateCharacters(in *platform.Input, w, h int, dt float64) {
 			}
 			return
 		}
+		in = a.adminInput(in, w, h)
 		allowsChat := a.shop.quantity == nil && !a.drop.active && !a.personalMarket.modal()
 		if allowsChat && a.updateChatItemDrag(in, w, h) {
 			a.updateWorld(&platform.Input{MouseX: in.MouseX, MouseY: in.MouseY}, dt)
@@ -512,6 +513,7 @@ func (a *App) drawCharacters(w, h int) {
 	if a.gameMenu != nil && a.state != nil {
 		a.gxPanel.Draw(a.sprites, a.font, a.white, a.gameMenu.Settings, w, h)
 	}
+	a.drawAdminPanel(w, h)
 	if a.menuOpen && a.gameMenu != nil {
 		a.gameMenu.Draw(a.sprites, a.font, w, h, a.white)
 		a.menuConfirm.Draw(a.sprites, a.font, w, h)

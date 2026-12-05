@@ -94,7 +94,8 @@ type ConnectedPlayer struct {
 	mailMu           sync.Mutex
 	teleport         *pendingTeleport
 	summonOffer      *partySummonOffer
-	forced           *forcedTeleport // a GM's /asummon waiting for this user's session
+	forced           *forcedTeleport  // a GM's /asummon waiting for this user's session
+	adminQueue       []func(*Session) // GX GM panel actions to run in this user's session
 	tradeRefresh     *tradeRefresh
 	damage           []pendingDamage
 	lifeSkill        *pendingLifeSkill

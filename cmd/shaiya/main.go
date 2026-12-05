@@ -242,7 +242,7 @@ func run(dataDir string, cfg app.Config, w, h int, api platform.RendererPreferen
 		}
 		cursors.Set(a.CursorIndex(fw, fh))
 		saveOffline := finalCapture && shot != ""
-		saveInGame := !windowConfig.Hidden && in.HasKey(platform.KeyScreenshot) && a.InWorld() && screenshots.writing == nil
+		saveInGame := !windowConfig.Hidden && (in.HasKey(platform.KeyScreenshot) || in.HasKey(platform.KeyF12) && !a.IsGM()) && a.InWorld() && screenshots.writing == nil
 		pixels, err := graphics.draw(a, fw, fh, saveOffline || saveInGame)
 		if err != nil {
 			if !started {

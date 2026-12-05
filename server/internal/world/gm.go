@@ -23,6 +23,13 @@ func (s *Session) gmReply(message string) {
 	if s.char == nil {
 		return
 	}
+	if s.replySink != nil {
+		s.replySink(message)
+		return
+	}
+	if len(message) > 60000 {
+		message = strings.ToValidUTF8(message[:60000], "")
+	}
 	w := packet.New(gxGMState)
 	w.U32(s.char.ID)
 	role, turbo := uint8(0), uint8(0)
@@ -241,6 +248,8 @@ func (s *Session) handleGMCommand(text string) bool {
 			break
 		}
 		err = s.gmMove(uint16(n))
+	default:
+		_, err = s.handleAdminCommand(command, args, text)
 	}
 	if err != nil {
 		s.gmReply("GM: " + err.Error())
@@ -406,7 +415,11 @@ func (s *Session) gmSpawn(id uint16, count int, npcType uint8) error {
 	}
 	sh := shard(s.char.MapID)
 	sh.mu.Lock()
-	positions, err := gmSpawnPositions(s.char.MapID, s.char.PosX, s.char.PosZ, count, &sh.entities)
+	cx, cz := s.char.PosX, s.char.PosZ
+	if s.spawnCenter != nil {
+		cx, cz = s.spawnCenter[0], s.spawnCenter[1]
+	}
+	positions, err := gmSpawnPositions(s.char.MapID, cx, cz, count, &sh.entities)
 	if err != nil {
 		sh.mu.Unlock()
 		return err

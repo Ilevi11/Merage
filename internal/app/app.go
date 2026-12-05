@@ -114,6 +114,7 @@ type App struct {
 	gameMenu                            *ui.GameMenu
 	menuOpen                            bool
 	gxPanel                             ui.GXPanel // GX graphics centre (']' / 'د')
+	admin                               adminPanel // GX GM admin panel (F12)
 	raidOnce                            bool
 	raidReturn                          uint8
 	menuConfirm                         *ui.Message

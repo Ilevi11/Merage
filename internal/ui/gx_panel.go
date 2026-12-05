@@ -275,3 +275,21 @@ func (p *GXPanel) Draw(sp render.QuadDrawer, f *Font, solid *render.Texture, s C
 	gxButton(sp, f, solid, rx, fy, bw, bh, "الافتراضي", p.hover == gxControlBase, p.pressed == gxControlBase)
 	gxButton(sp, f, solid, bx, fy, bw, bh, "إغلاق", p.hover == gxControlBase+1, p.pressed == gxControlBase+1)
 }
+
+// Exported gold-glass pieces, shared by other GX in-game windows.
+var (
+	GXGlass, GXGlass2, GXLine, GXDim = gxGlass, gxGlass2, gxLine, gxDim
+	GXGlow, GXText, GXShadow         = gxGlow, gxText, gxShadow
+)
+
+func GXRect(sp render.QuadDrawer, solid *render.Texture, x, y, w, h int, c [4]float32) {
+	gxRect(sp, solid, x, y, w, h, c)
+}
+
+func GXFrame(sp render.QuadDrawer, solid *render.Texture, x, y, w, h int, c [4]float32) {
+	gxFrame(sp, solid, x, y, w, h, c)
+}
+
+func GXButton(sp render.QuadDrawer, f *Font, solid *render.Texture, x, y, w, h int, label string, hot, down bool) {
+	gxButton(sp, f, solid, x, y, w, h, label, hot, down)
+}

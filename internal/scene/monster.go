@@ -318,3 +318,11 @@ func (m *CreatureActor) SetSpeedIndices(move, attack uint8) {
 		m.SetCreatureRate(attackspeed.MobActionFPS(attack))
 	}
 }
+
+// MonsterCount is the number of Monster.SData records.
+func (s *Assets) MonsterCount() int {
+	if _, err := s.MonsterDefinition(0); err != nil {
+		return 0
+	}
+	return len(s.monsters)
+}

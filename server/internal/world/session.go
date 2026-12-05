@@ -30,10 +30,13 @@ const (
 // Session is one client connection. Its loop owns its fields under stateMu.
 // A paired trade may also update them while holding both sessions' state locks.
 type Session struct {
-	gmForced          bool      // a GM's /asummon is moving this user: no party or guild instance redirection
-	assisted          [3]uint32 // HP, SP, MP of the last hit after Health Assistant
-	targetElementSent [2]uint32 // mob id and defensive element last sent
-	targetHealthSent  [3]uint32 // user, HP and maximum last told for the selected user
+	replySink         func(string) // GX GM panel: forwards this session's GM replies to the issuing GM
+	kickReason        string       // GX GM panel: set to close this connection
+	spawnCenter       *[2]float32  // GX GM panel: /mmakeat centre for the current spawn
+	gmForced          bool         // a GM's /asummon is moving this user: no party or guild instance redirection
+	assisted          [3]uint32    // HP, SP, MP of the last hit after Health Assistant
+	targetElementSent [2]uint32    // mob id and defensive element last sent
+	targetHealthSent  [3]uint32    // user, HP and maximum last told for the selected user
 	moveRune          *movementRuneCast
 	teleportRune      *teleportRuneCast
 	traps             []placedTrap
@@ -225,6 +228,9 @@ func Serve(conn net.Conn, logger *logx.Logger, log *logx.Tag) error {
 func (s *Session) processInput(n int, buf []byte, frames *netx.Frames) error {
 	s.stateMu.Lock()
 	defer s.stateMu.Unlock()
+	if s.kickReason != "" {
+		return fmt.Errorf("%s", s.kickReason)
+	}
 	if s.accountID != 0 && time.Now().After(s.authorizationAt) {
 		a, err := db.AccountByUID(int32(s.accountID))
 		if err != nil || !db.CanPlay(int32(a.Status)) || a.Admin != s.isAdmin || a.CredentialVersion != s.credentialVersion {
@@ -502,6 +508,7 @@ func (s *Session) tick(idle bool) {
 	s.tickPartySummon(time.Now())
 	s.tickMovementRune(time.Now())
 	s.tickForcedTeleport()
+	s.tickAdminQueue()
 	s.completePendingGuild()
 	s.tickRebirth(time.Now())
 	if s.char == nil {

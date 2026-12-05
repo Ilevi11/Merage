@@ -243,3 +243,6 @@ func (v *worldView) updateRenderedCamera(dt float32) {
 }
 
 func (a *App) InWorld() bool { return a.screen == screenWorld && a.wv != nil }
+
+// IsGM reports whether the character in the world is a GM.
+func (a *App) IsGM() bool { return a.state != nil && a.state.Self.IsGM }
