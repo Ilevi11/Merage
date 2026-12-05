@@ -351,6 +351,7 @@ func (a *App) updateCharacters(in *platform.Input, w, h int, dt float64) {
 			return
 		}
 		in = a.adminInput(in, w, h)
+		in = a.windowScaleInput(in, w, h)
 		allowsChat := a.shop.quantity == nil && !a.drop.active && !a.personalMarket.modal()
 		if allowsChat && a.updateChatItemDrag(in, w, h) {
 			a.updateWorld(&platform.Input{MouseX: in.MouseX, MouseY: in.MouseY}, dt)
@@ -418,6 +419,7 @@ func (a *App) drawCharacters(w, h int) {
 		if a.worldUIHidden() {
 			break
 		}
+		a.winScale.frames = a.windowFrames(w, h)
 		a.drawPlayerNames(w, h)
 		a.drawCombat(w, h)
 		a.drawChatBubbles(w, h)
@@ -431,30 +433,30 @@ func (a *App) drawCharacters(w, h int) {
 		a.drawQuickPotions(w, h)
 		a.drawEvolutionBar(w, h)
 		a.drawRevolver(w, h)
-		a.drawQuestTracker(w, h)
+		a.inWindow("quest_tracker", func() { a.drawQuestTracker(w, h) })
 		a.drawShop(w, h)
-		a.drawExchange(w, h)
-		a.drawDuel(w, h)
+		a.inWindow("exchange", func() { a.drawExchange(w, h) })
+		a.inWindow("duel", func() { a.drawDuel(w, h) })
 		a.drawGuildDuel(w, h)
 		a.drawGuildRanking(w, h)
-		a.drawInventory(w, h)
-		a.drawInspect(w, h)
-		a.drawSkills(w, h)
+		a.inWindow("inventory", func() { a.drawInventory(w, h) })
+		a.inWindow("inspect", func() { a.drawInspect(w, h) })
+		a.inWindow("skills", func() { a.drawSkills(w, h) })
 		if a.subActionsOpen && a.subActionsUI != nil {
 			walking, autoRun := false, false
 			if a.wv != nil {
 				walking, autoRun = a.wv.walking, a.wv.autoRun
 			}
-			a.subActionsUI.Draw(a.sprites, w, h, walking, autoRun)
+			a.inWindow("sub_actions", func() { a.subActionsUI.Draw(a.sprites, w, h, walking, autoRun) })
 		}
-		a.drawStatus(w, h)
-		a.drawQuestLog(w, h)
-		a.drawGuild(w, h)
-		a.drawPersonalMarket(w, h)
-		a.drawMall(w, h)
+		a.inWindow("status", func() { a.drawStatus(w, h) })
+		a.inWindow("quest", func() { a.drawQuestLog(w, h) })
+		a.inWindow("guild", func() { a.drawGuild(w, h) })
+		a.inWindow("personal_market", func() { a.drawPersonalMarket(w, h) })
+		a.inWindow("mall", func() { a.drawMall(w, h) })
 		a.drawPlayerContext(w, h)
 		a.chatUI.DrawOverlay(a.sprites, a.chatFont(), a.white, h)
-		a.drawTeleportStone(w, h)
+		a.inWindow("recorded_points", func() { a.drawTeleportStone(w, h) })
 		if a.summonMessage != nil {
 			a.summonMessage.Draw(a.sprites, a.font, w, h)
 		}
@@ -469,11 +471,13 @@ func (a *App) drawCharacters(w, h int) {
 		if a.questConfirm != nil {
 			a.questConfirm.Draw(a.sprites, a.font, w, h)
 		}
-		a.drawShopDrag()
+		a.inPointerWindow(a.drawShopDrag)
 		a.drawMinimap(w, h, true)
 		if a.appearanceEdit != nil {
-			a.appearanceUI.Draw(a.sprites, a.font, w, h)
-			a.drawAppearancePreview(w, h)
+			a.inWindow("appearance", func() {
+				a.appearanceUI.Draw(a.sprites, a.font, w, h)
+				a.drawAppearancePreview(w, h)
+			})
 			if a.appearanceConfirm != nil {
 				a.appearanceConfirm.Draw(a.sprites, a.font, w, h)
 			}
@@ -499,13 +503,15 @@ func (a *App) drawCharacters(w, h int) {
 		a.drawPersonalMarketModal(w, h)
 		a.drawRecreationDetails(w, h)
 		a.drawScreenNotices(w, h)
-		a.drawSharedTooltip(w, h)
-		a.drawWarehouseDrag()
-		a.drawInventoryDrag()
-		a.drawQuickPotionDrag()
-		a.drawShortcutDrag()
-		a.drawRevolverDrag()
-		a.drawLocalActionDrag()
+		a.inPointerWindow(func() {
+			a.drawSharedTooltip(w, h)
+			a.drawWarehouseDrag()
+			a.drawInventoryDrag()
+			a.drawQuickPotionDrag()
+			a.drawShortcutDrag()
+			a.drawRevolverDrag()
+			a.drawLocalActionDrag()
+		})
 		if a.state.Self.Dead {
 			a.drawDeath(w, h)
 		}

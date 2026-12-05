@@ -22,6 +22,7 @@ type Sprites struct {
 	dx11Draw       func([]spriteVertex, *Texture, *Texture, []*Texture, vulkan.SpriteOptions) error
 	dx11Error      error
 
+	xf                         spriteXform // GX per-window interface size
 	clipRect                   [4]float32
 	clipped                    bool
 	prog                       uint32
@@ -162,6 +163,10 @@ func (s *Sprites) DrawFlat(fallback *Texture, x, y, w, h float32, rgba [4]float3
 }
 
 func (s *Sprites) draw(t *Texture, x, y, w, h, u0, v0, u1, v1 float32, rgba [4]float32, flat float32) {
+	if s.xf.on {
+		x, y = s.xf.point(x, y)
+		w, h = w*s.xf.k, h*s.xf.k
+	}
 	if s.clipped {
 		left, top := max(x, s.clipRect[0]), max(y, s.clipRect[1])
 		right, bottom := min(x+w, s.clipRect[2]), min(y+h, s.clipRect[3])

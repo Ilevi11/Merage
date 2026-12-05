@@ -55,7 +55,8 @@ func (a *App) drawTurnedActor(actor *scene.Character, ap scene.Appearance, x, y,
 func (a *App) drawFramedActor(actor *scene.Character, ap scene.Appearance, x, y, width, height, w, h int, yaw, centerY, distance float32) {
 	a.sprites.Flush()
 	s := a.actorPreviewScene()
-	s.InViewport(x, y, width, height, h, func() {
+	mx, my, mw, mh := a.sprites.MapRect(x, y, width, height) // GX per-window size
+	s.InViewport(mx, my, mw, mh, h, func() {
 		s.SetCameraView(render.V3{0, centerY, distance}, render.V3{0, centerY, 0}, render.V3{0, 1, 0})
 		s.Proj = render.PerspectiveFovLH(equipmentPreviewFOV, float32(width)/float32(height), .1, 100)
 		s.FogStart, s.FogEnd = 10000, 20000

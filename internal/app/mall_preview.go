@@ -113,7 +113,8 @@ func (a *App) drawMallVehicle(v *scene.Vehicle, lo, hi render.V3, x, y, width, h
 	distance := float32(math.Max(float64(size[1])/2/tanV, length*.45/tanH)+length/2) * .85 // part boxes exceed the posed mesh
 	a.sprites.Flush()
 	s := a.actorPreviewScene()
-	s.InViewport(x, y, width, height, h, func() {
+	mx, my, mw, mh := a.sprites.MapRect(x, y, width, height) // GX per-window size
+	s.InViewport(mx, my, mw, mh, h, func() {
 		s.SetCameraView(render.V3{0, center[1], distance}, render.V3{0, center[1], 0}, render.V3{0, 1, 0})
 		s.Proj = render.PerspectiveFovLH(fov, float32(width)/float32(height), .01, 100)
 		s.FogStart, s.FogEnd = 10000, 20000

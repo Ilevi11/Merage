@@ -7,7 +7,16 @@ import "math"
 type WindowPosition struct {
 	CenterX, CenterY float64
 	Moved            bool
-	Vertical         bool `json:",omitempty"`
+	Vertical         bool    `json:",omitempty"`
+	Scale            float64 `json:",omitempty"` // GX: per-window interface size; 0 is 1
+}
+
+// K is the window's interface size factor.
+func (p WindowPosition) K() float64 {
+	if p.Scale <= 0 || math.IsNaN(p.Scale) || math.IsInf(p.Scale, 0) {
+		return 1
+	}
+	return min(2, max(1, p.Scale))
 }
 
 func (p WindowPosition) Valid() bool {

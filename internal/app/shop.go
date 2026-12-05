@@ -183,7 +183,7 @@ func (a *App) drawShop(w, h int) {
 	e := a.state.Entities[v.npcID]
 	if e == nil {
 		if v.npcID == 0 && a.remoteWarehouseOpen() {
-			a.drawWarehouse(w, h, nil)
+			a.inWindow("warehouse", func() { a.drawWarehouse(w, h, nil) })
 		}
 		return
 	}
@@ -192,48 +192,48 @@ func (a *App) drawShop(w, h int) {
 		return
 	}
 	if v.talk && a.npcTalkUI != nil {
-		a.drawNPCTalk(w, h, e)
+		a.inWindow("npc_talk", func() { a.drawNPCTalk(w, h, e) })
 		return
 	}
 	if v.questMode && a.npcQuestUI != nil {
-		a.drawNPCQuest(w, h, e)
+		a.inWindow("npc_quest", func() { a.drawNPCQuest(w, h, e) })
 		return
 	}
 	if kind, ok := a.houseKind(e); ok {
-		a.drawHouse(w, h, e, kind)
+		a.inWindow("guild_house", func() { a.drawHouse(w, h, e, kind) })
 		return
 	}
 	if a.emblemNPC(e) {
-		a.drawEmblem(w, h)
+		a.inWindow("emblem", func() { a.drawEmblem(w, h) })
 		return
 	}
 	if e.NpcType == 4 && a.pvpRewardUI != nil {
-		a.drawPvPRewards(w, h)
+		a.inWindow("pvp_rewards", func() { a.drawPvPRewards(w, h) })
 		return
 	}
 	if e.NpcType == 11 && a.guildDirectoryUI != nil {
-		a.drawGuildDirectory(w, h)
+		a.inWindow("guild_directory", func() { a.drawGuildDirectory(w, h) })
 		return
 	}
 	def := a.npcDefs[sdata.NPCKey{Type: e.NpcType, ID: e.TypeID}]
 	if e.NpcType == 2 && a.gateUI != nil {
-		a.drawGatekeeper(w, h, e, def)
+		a.inWindow("gatekeeper", func() { a.drawGatekeeper(w, h, e, def) })
 		return
 	}
 	if e.NpcType == 3 && a.blacksmithUI != nil {
-		a.drawBlacksmith(w, h, def.Name, questText(def.Welcome))
+		a.inWindow("blacksmith", func() { a.drawBlacksmith(w, h, def.Name, questText(def.Welcome)) })
 		return
 	}
 	if e.NpcType == 6 && a.bankUI != nil {
-		a.drawWarehouse(w, h, a.npcPortrait(def))
+		a.inWindow("warehouse", func() { a.drawWarehouse(w, h, a.npcPortrait(def)) })
 		return
 	}
 	if e.NpcType != 1 && e.NpcType != 6 && a.npcQuestUI != nil {
-		a.drawNPCQuest(w, h, e)
+		a.inWindow("npc_quest", func() { a.drawNPCQuest(w, h, e) })
 		return
 	}
 	if e.NpcType == 1 {
-		a.drawMarket(w, h, def)
+		a.inWindow("merchant", func() { a.drawMarket(w, h, def) })
 		return
 	}
 	a.sprites.Draw(a.white, 32, 82, 400, 460, 0, 0, 1, 1, [4]float32{0.05, 0.05, 0.05, 0.95})

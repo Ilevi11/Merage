@@ -172,6 +172,7 @@ type App struct {
 	partyMessage                        *ui.Message
 	vehicleMessage                      *ui.Message
 	windowDrag                          windowDrag
+	winScale                            winScaleState // GX per-window interface size
 	sound                               *audio.Engine
 	soundErrors                         map[string]bool
 	mapAudio                            mapAudioState

@@ -19,6 +19,7 @@ type windowDrag struct {
 	click                           func() // pressed without moving; defaults to selecting self for the portrait
 	position                        *ui.WindowPosition
 	offsetX, offsetY, width, height int
+	k                               float64 // GX size of the window when the press began
 }
 
 func (a *App) updateWindowDrag(in *platform.Input, w, h int) bool {
@@ -29,7 +30,8 @@ func (a *App) updateWindowDrag(in *platform.Input, w, h int) bool {
 			d.moved = true
 		}
 		if d.moved {
-			d.position.Move(in.MouseX-d.offsetX, in.MouseY-d.offsetY, w, h, d.width, d.height)
+			mx, my := a.dragPointer(in)
+			d.position.Move(mx-d.offsetX, my-d.offsetY, w, h, d.width, d.height)
 		}
 		if in.Clicked || !in.MouseDown {
 			if clickable && !d.moved && in.Clicked {

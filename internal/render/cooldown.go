@@ -19,8 +19,9 @@ func (s *Sprites) DrawCooldown(t *Texture, x, y, size, remaining float32, rgba [
 			a[1] += (b[1] - a[1]) * f
 		}
 		for _, v := range [3][2]float32{{.5, .5}, a, b} {
+			px, py := s.xf.point(x+v[0]*size, y+v[1]*size)
 			s.verts = append(s.verts, spriteVertex{
-				Position: [2]float32{x + v[0]*size, y + v[1]*size},
+				Position: [2]float32{px, py},
 				UV:       [2]float32{.5, .5}, Color: rgba, Label: [2]float32{s.nameDepth, 0},
 			})
 		}
