@@ -151,6 +151,14 @@ func (a *App) updateGameMenu(in *platform.Input, w, h int) {
 		return
 	}
 	if !a.gameMenu.BindingCapture() && hasChar(in, 'o') {
+		// Like Esc, the options key leaves a settings page for the main
+		// options menu, discarding unsaved changes, and only closes the
+		// window from there.
+		if a.gameMenu.Page != ui.MenuMain {
+			a.gameMenu.DiscardPage()
+			a.applyClientSettings()
+			return
+		}
 		a.closeGameMenu(in)
 		return
 	}
