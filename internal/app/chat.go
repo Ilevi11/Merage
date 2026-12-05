@@ -33,7 +33,7 @@ func (a *App) updateChat(in *platform.Input) bool {
 		}{
 			{platform.KeyChatWhisper, 5}, {platform.KeyChatParty, proto.ChannelParty},
 			{platform.KeyChatGuild, proto.ChannelGuild}, {platform.KeyChatTrade, proto.ChannelTrade},
-			{platform.KeyChatArea, proto.ChannelShout},
+			{platform.KeyChatArea, proto.ChannelArea},
 		} {
 			if in.HasKey(shortcut.key) {
 				if !a.chatOpen {
@@ -407,7 +407,10 @@ func (a *App) chatFont() *ui.Font {
 // Phoenix aliases take precedence over delivery-only diagnostic commands.
 func phoenixChannelCommand(value string) (uint8, string, bool) {
 	command, body, _ := strings.Cut(value, " ")
-	channels := map[string]uint8{"/s": 0, "/say": 0, "/p": 3, "/party": 3, "/g": 2, "/guild": 2, "/1": 4, "/area": 4, "/shout": 4, "/2": 1, "/trade": 1}
+	channels := map[string]uint8{"/s": proto.ChannelNormal, "/say": proto.ChannelNormal,
+		"/p": proto.ChannelParty, "/party": proto.ChannelParty, "/g": proto.ChannelGuild, "/guild": proto.ChannelGuild,
+		"/1": proto.ChannelArea, "/area": proto.ChannelArea, "/shout": proto.ChannelShout,
+		"/2": proto.ChannelTrade, "/trade": proto.ChannelTrade}
 	if strings.EqualFold(command, "/party") && isPartyInviteName(body) {
 		return 0, "", false // /party <name> invites; /party with text is still party chat
 	}

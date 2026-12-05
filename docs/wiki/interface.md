@@ -146,7 +146,7 @@ Golden frames, Alpha/filter/help panels and the separate native whisper-recipien
 | Whisper | `F3A0A0` |
 | Guild | `EEA4ED` |
 | Trade | `F3DEA0` |
-| Area | `FF3000` |
+| Area | `7875E6` |
 
 System notices retain runtime wording and the native base palette. Combat amounts are highlighted in yellow; HP damage omits its HP suffix by explicit user request. Healing and MP/SP labels remain localized. Skill-use/area announcements, additional damage and user periodic effects now have their missing chat paths connected. Native mob-periodic and reflection callbacks do not emit chat and retain their floating-number presentation. The picker remains above movable action bars and owns its pointer gestures.
 
@@ -508,8 +508,9 @@ map, patrol or interaction rules are changed.
 
 Chat palette bytes now follow `Game.exe` 0x41cfe0, rather than Phoenix colour
 approximations: Normal `D5D4D3`, Party `A8F3A0`, Whisper `F3A0A0`, Guild `EEA4ED`,
-Trade `F3DEA0`, Area `FF3000`. SysMsg colours retain their corresponding original
-style rows. Raid is removed from this chat selector and no longer overrides Party
+Trade `F3DEA0`, Area `7875E6` (map-chat style 31). Shout keeps `FF3000` as a
+separate channel. SysMsg colours retain their corresponding original style rows.
+Raid is removed from this chat selector and no longer overrides Party
 colour. Older saved channel selections are ignored at startup.
 The histories use the native `9A1D1F24` background, eight-pixel separation and
 `rows+2`/`rows+4` visual-line capacities on the 16px grid. Footer button labels and

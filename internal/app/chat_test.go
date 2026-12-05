@@ -207,7 +207,7 @@ func TestPhoenixChatClickFocusAndChannelAliases(t *testing.T) {
 		value   string
 		channel uint8
 		body    string
-	}{{"/p hello", 3, "hello"}, {"/g hello", 2, "hello"}, {"/1 hello", 4, "hello"}, {"/trade hello", 1, "hello"}, {"/say hello", 0, "hello"}} {
+	}{{"/p hello", proto.ChannelParty, "hello"}, {"/g hello", proto.ChannelGuild, "hello"}, {"/1 hello", proto.ChannelArea, "hello"}, {"/area hello", proto.ChannelArea, "hello"}, {"/shout hello", proto.ChannelShout, "hello"}, {"/trade hello", proto.ChannelTrade, "hello"}, {"/say hello", proto.ChannelNormal, "hello"}} {
 		channel, body, ok := phoenixChannelCommand(tc.value)
 		if !ok || channel != tc.channel || body != tc.body {
 			t.Fatal(tc, channel, body, ok)

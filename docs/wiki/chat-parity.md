@@ -58,8 +58,10 @@ pixel-identical glyphs.
 ## Palette and formatting
 
 `0x41cfe0` confirms the existing channel RGB values: Normal D5D4D3, Party
-A8F3A0, Whisper F3A0A0, Guild EEA4ED, Trade F3DEA0 and Area FF3000. These did not
-need replacement. Routing is separate: `0x41f120` sends gameplay styles to the
+A8F3A0, Whisper F3A0A0, Guild EEA4ED, Trade F3DEA0 and Shout FF3000. Area chat
+(`0x1111`, handler `0x566d60`) uses style 31 (`7875E6`) with SysMsg 482
+`[area]<p> : <b>`. GX's Area selector sends `0x1111`; `/shout` remains a separate
+`0x1107` channel. Routing is separate: `0x41f120` sends gameplay styles to the
 upper history and conversation styles to the lower one.
 
 `0x41d4a0` expands native message placeholders. For `<hp>`, it calls `0x578230`,

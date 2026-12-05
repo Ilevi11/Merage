@@ -161,9 +161,15 @@ func (a *App) updateWindowDrag(in *platform.Input, w, h int) bool {
 		if a.statusUI.Expanded {
 			width += 132
 		}
-		if startFrame(&a.statusUI.Position, x, y, width, ui.StatusHeight, func() bool {
-			return a.statusUI.FreeAt(in.MouseX, in.MouseY, w, h, a.statusState())
-		}) {
+		free := func() bool { return a.statusUI.FreeAt(in.MouseX, in.MouseY, w, h, a.statusState()) }
+		if a.statusUI.Expanded {
+			if pointInside(in, x, y, width, ui.StatusHeight) && free() {
+				mainX := x + 132
+				a.windowDrag = windowDrag{position: &a.statusUI.Position, offsetX: in.MouseX - mainX, offsetY: in.MouseY - y, width: ui.StatusWidth, height: ui.StatusHeight}
+				a.wv.uiLeft = -2
+				return true
+			}
+		} else if startFrame(&a.statusUI.Position, x, y, width, ui.StatusHeight, free) {
 			return true
 		}
 		if pointInside(in, x, y, width, ui.StatusHeight) {

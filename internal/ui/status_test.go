@@ -96,6 +96,18 @@ func TestStatusTabOnlyOpensAndApplyFoldsSheet(t *testing.T) {
 	}
 }
 
+func TestStatusExpansionKeepsMainPanelAnchored(t *testing.T) {
+	const w, h = 1024, 768
+	v := &Status{}
+	v.Position.Move(300, 100, w, h, StatusWidth, StatusHeight)
+	x, y := v.Origin(w, h)
+	v.Expanded = true
+	ex, ey := v.Origin(w, h)
+	if ex+statusAllocationWidth != x || ey != y {
+		t.Fatalf("expanded sheet moved the main panel: collapsed=(%d,%d), expanded=(%d,%d)", x, y, ex+statusAllocationWidth, ey)
+	}
+}
+
 func TestStatusHoldRepeatsPlusAtTenPointsPerSecond(t *testing.T) {
 	v, err := NewStatus(marketTextures{})
 	if err != nil {

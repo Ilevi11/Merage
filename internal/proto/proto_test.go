@@ -12,6 +12,15 @@ func TestRestoreCharacterWriter(t *testing.T) {
 	}
 }
 
+func TestAreaAndShoutUseTheirOwnChatOpcodes(t *testing.T) {
+	if got := Op(ChatPacket(ChannelArea, false, "hello")); got != ChatMap {
+		t.Fatalf("Area emitted opcode %04x, want map chat %04x", got, ChatMap)
+	}
+	if got := Op(ChatPacket(ChannelShout, false, "hello")); got != ChatShout {
+		t.Fatalf("Shout emitted opcode %04x, want shout %04x", got, ChatShout)
+	}
+}
+
 // Sizes pinned to the original writers (Game.exe 0x597f60..0x59a000).
 func TestWriterSizes(t *testing.T) {
 	block := make([]byte, 128)

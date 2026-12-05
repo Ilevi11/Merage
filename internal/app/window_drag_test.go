@@ -329,6 +329,12 @@ func TestStatusDragsFromBodyOnlyOutsideControlsAndExpandedGraph(t *testing.T) {
 	if !a.updateWindowDrag(&platform.Input{MouseX: x + 50, MouseY: y + 400, Pressed: true, MouseDown: true}, 1024, 768) {
 		t.Fatal("expanded sheet body did not drag")
 	}
+	mainX := x + 132
+	a.updateWindowDrag(&platform.Input{MouseX: x + 20, MouseY: y + 410, MouseDown: true}, 1024, 768)
+	nextX, nextY := a.statusUI.Origin(1024, 768)
+	if nextX+132 != mainX-30 || nextY != y+10 {
+		t.Fatalf("dragging expanded status did not move the main panel and sheet together: got main=(%d,%d), want=(%d,%d)", nextX+132, nextY, mainX-30, y+10)
+	}
 }
 
 func TestServiceWindowsDragFromBodyButKeepListsAndButtons(t *testing.T) {
