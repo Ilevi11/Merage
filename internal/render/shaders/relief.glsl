@@ -18,6 +18,6 @@ float gxRelief(sampler2D t, vec2 uv, float strength, float depth) {
 	vec2 dx = dFdx(uv), dy = dFdy(uv);
 	vec2 s = vec2(dot(g, dx), dot(g, dy));                 // height per screen pixel
 	// light from the upper left (screen y grows downwards)
-	float lit = 0.6 * s.x + 0.8 * s.y;
-	return clamp(1.0 + strength * fade * lit * 6.0, 0.55, 1.45);
+	float slope = 0.6 * s.x + 0.8 * s.y;
+	return clamp(1.0 + strength * fade * slope * 6.0, 0.55, 1.45);
 }
