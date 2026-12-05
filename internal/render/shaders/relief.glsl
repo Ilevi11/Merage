@@ -5,7 +5,7 @@ float gxLuma(vec3 c) { return dot(c, vec3(0.299, 0.587, 0.114)); }
 
 float gxRelief(sampler2D t, vec2 uv, float strength, float depth) {
 	if (strength <= 0.0) return 1.0;
-	float fade = 1.0 - smoothstep(45.0, 120.0, depth);
+	float fade = 1.0 - smoothstep(60.0, 160.0, depth);
 	if (fade <= 0.0) return 1.0;
 	vec2 size = vec2(textureSize(t, 0));
 	float lod = max(textureQueryLod(t, uv).y, 0.0);
@@ -19,5 +19,5 @@ float gxRelief(sampler2D t, vec2 uv, float strength, float depth) {
 	vec2 s = vec2(dot(g, dx), dot(g, dy));                 // height per screen pixel
 	// light from the upper left (screen y grows downwards)
 	float slope = 0.6 * s.x + 0.8 * s.y;
-	return clamp(1.0 + strength * fade * slope * 6.0, 0.55, 1.45);
+	return clamp(1.0 + strength * fade * slope * 22.0, 0.4, 1.7);
 }
