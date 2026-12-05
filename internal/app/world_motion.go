@@ -413,3 +413,33 @@ func (v *worldView) settleOnGround(dt float32) bool {
 	}
 	return changed
 }
+
+// easeDrawnFacing turns the drawn model toward the wanted heading the way the
+// local player's controller does (0x43c2e6..0x43c4b6): each frame the drawn
+// direction moves step along the straight line to the wanted one, and snaps
+// once it is within that step (plus 0.005). The step is half the movement
+// speed per second (base 5, adjusted by the speed level, 7 or 8 mounted), so
+// backing up with S while the camera turns swings the character round
+// smoothly instead of snapping it to face away from the camera.
+func (v *worldView) easeDrawnFacing(want render.V3, step float32) render.V3 {
+	want[1] = 0
+	if want.Len() == 0 {
+		want = render.V3{0, 0, 1}
+	}
+	want = want.Norm()
+	if v.drawnFacing.Len() == 0 {
+		v.drawnFacing = want
+		return want
+	}
+	delta := want.Sub(v.drawnFacing)
+	if dist := delta.Len(); dist-.005 > step {
+		v.drawnFacing = v.drawnFacing.Add(delta.Scale(step / dist))
+	} else {
+		v.drawnFacing = want
+	}
+	v.drawnFacing[1] = 0
+	if v.drawnFacing.Len() < 1e-6 {
+		return want
+	}
+	return v.drawnFacing.Norm()
+}
