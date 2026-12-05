@@ -509,6 +509,9 @@ func (a *App) drawCharacters(w, h int) {
 			a.drawDeath(w, h)
 		}
 	}
+	if a.gameMenu != nil && a.state != nil {
+		a.gxPanel.Draw(a.sprites, a.font, a.white, a.gameMenu.Settings, w, h)
+	}
 	if a.menuOpen && a.gameMenu != nil {
 		a.gameMenu.Draw(a.sprites, a.font, w, h, a.white)
 		a.menuConfirm.Draw(a.sprites, a.font, w, h)

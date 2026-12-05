@@ -71,6 +71,25 @@ func (a *App) worldControls(in *platform.Input, w, h int) platform.Input {
 		}
 		in = &controls
 	}
+	if a.gameMenu != nil {
+		if hasChar(in, ']') || hasChar(in, 'د') {
+			a.gxPanel.Toggle()
+		}
+		changed, captured := a.gxPanel.Update(in, &a.gameMenu.Settings, w, h)
+		if changed {
+			a.saveClientSettings()
+			a.applyClientSettings()
+		}
+		if captured {
+			pointer := *in
+			pointer.Pressed, pointer.Clicked, pointer.MouseDown = false, false, false
+			pointer.RightPressed, pointer.RightDown, pointer.MiddlePressed = false, false, false
+			pointer.Wheel = 0
+			pointer.Keys = nil
+			in = &pointer
+			controls = pointer
+		}
+	}
 	if a.personalMarket.modal() && a.updatePersonalMarketModal(in, w, h) {
 		return platform.Input{MouseX: in.MouseX, MouseY: in.MouseY, SuppressAutoRun: true}
 	}

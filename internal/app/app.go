@@ -113,6 +113,7 @@ type App struct {
 	buffLayout                          ui.BuffLayout
 	gameMenu                            *ui.GameMenu
 	menuOpen                            bool
+	gxPanel                             ui.GXPanel // GX graphics centre (']' / 'د')
 	raidOnce                            bool
 	raidReturn                          uint8
 	menuConfirm                         *ui.Message
