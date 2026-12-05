@@ -242,6 +242,19 @@ func (a *App) attackTarget() bool {
 	return true
 }
 
+// criticalShakes follows the EP5.4 stored-blow handler 0x418030 (its result
+// switches 0x41834e, 0x4185db, 0x418868, 0x418d82) and the monster attack
+// handlers 0x431ee2 and 0x433970: a critical (result 1) dealt or received by
+// this character shakes the camera for 0.2 seconds (0x54fe20). Blows land at
+// the swing's contact markers, once per marker, or when an arrow or spell
+// missile arrives (0x40e760), so the shake starts with each damage number
+// rather than when the packet arrives. Basic attacks of every weapon store a
+// blow (0x560a27, 0x563bc8); skills, physical or magic, only when
+// skillBlowShakes says so.
+func (a *App) criticalShakes(r proto.AttackResult) bool {
+	return r.Result == 1 && a.state.SelfID != 0 && (r.Source == a.state.SelfID || r.Target == a.state.SelfID)
+}
+
 // keepChasing leaves the approach tracking a target after its attack request:
 // in the original the attack state persists, following the target and swinging
 // again whenever it leaves and re-enters reach.
