@@ -76,3 +76,11 @@ func (v *worldView) restoreMovementHeading() {
 		v.combatHeading = render.V3{}
 	}
 }
+
+// backflipHandsBack reports whether held movement takes the character over
+// during the double-S backflip (action 13). In the original client W, Q or E
+// pressed during the flip start the run at once while the flip clip keeps
+// playing; S itself only belongs to the flip.
+func backflipHandsBack(action int, c movementControls) bool {
+	return action == 13 && (c.forward || c.side != 0)
+}
