@@ -23,3 +23,15 @@ func TestRunTrailRequiresConfirmedHasteAndOnFootRunning(t *testing.T) {
 		t.Fatal("unconfirmed speed produced trail")
 	}
 }
+
+func TestRunTrailStopsWhileJumping(t *testing.T) {
+	for motion, want := range map[uint8]bool{
+		0: false, 1: true, 2: false, 3: true, 4: true,
+		4 | proto.MotionFlag80: false, // jump
+		1 | proto.MotionFlag80: false,
+	} {
+		if got := runTrailMotion(motion); got != want {
+			t.Fatalf("motion %#x: trail %v, want %v", motion, got, want)
+		}
+	}
+}
