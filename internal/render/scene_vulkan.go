@@ -208,7 +208,7 @@ func (s *Scene3D) vulkanUniforms(world, mv, mvp M4, style vulkanSceneStyle, clip
 	uniforms := vulkan.SceneUniforms{
 		Model: world, ModelViewProjection: mvp, ModelView: mv,
 		LightAmbient:       [4]float32{s.LightDir[0], s.LightDir[1], s.LightDir[2], s.Ambient},
-		Fog:                [4]float32{s.FogColor[0], s.FogColor[1], s.FogColor[2], s.Relief},
+		Fog:                [4]float32{s.FogColor[0], s.FogColor[1], s.FogColor[2], 0},
 		FogTileAlpha:       [4]float32{s.FogStart, s.FogEnd, style.tile, style.alphaRef},
 		Tint:               style.tint,
 		UVTimeFade:         [4]float32{style.uv[0], style.uv[1], style.waterTime, style.corpseFade},

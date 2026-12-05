@@ -163,7 +163,6 @@ var configFields = func() []iniField {
 		intField("VIDEO", "GX_SHARPEN", func(s *ui.ClientSettings) *int { return &s.Sharpen }),
 		intField("VIDEO", "GX_COLOR", func(s *ui.ClientSettings) *int { return &s.ColorGrade }),
 		intField("VIDEO", "GX_AO", func(s *ui.ClientSettings) *int { return &s.AO }),
-		intField("VIDEO", "GX_RELIEF", func(s *ui.ClientSettings) *int { return &s.Relief }),
 		intField("VIDEO", "GX_BLOOM", func(s *ui.ClientSettings) *int { return &s.Bloom }),
 		intField("VIDEO", "SIZE_Y", func(s *ui.ClientSettings) *int { return &s.DisplayMode.Height }),
 		{"VIDEO", "DISPLAY_KIND",

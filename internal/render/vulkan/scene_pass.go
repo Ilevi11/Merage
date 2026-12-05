@@ -196,7 +196,7 @@ func (p *scenePass) init() (err error) {
 		// angles and distance.
 		p.samplers[i], err = vk.CreateSampler(d.logical, &vk.SamplerCreateInfo{
 			MagFilter: vk.FILTER_LINEAR, MinFilter: vk.FILTER_LINEAR, MaxLod: vk.LOD_CLAMP_NONE,
-			MipmapMode:   mip,
+			MipmapMode: mip, MipLodBias: -0.4, // GX: crisper textures at mid distance
 			AddressModeU: mode, AddressModeV: mode, AddressModeW: mode,
 			AnisotropyEnable: d.anisotropy > 1, MaxAnisotropy: max(1, d.anisotropy),
 		}, nil)
