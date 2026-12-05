@@ -12,24 +12,26 @@ import (
 	"github.com/Spelunkern/Shaiya-GX/internal/data/sdata"
 	"github.com/Spelunkern/Shaiya-GX/internal/platform"
 	"github.com/Spelunkern/Shaiya-GX/internal/proto"
-	"github.com/Spelunkern/Shaiya-GX/internal/render"
 	"github.com/Spelunkern/Shaiya-GX/internal/scene"
 	"github.com/Spelunkern/Shaiya-GX/internal/ui"
 )
 
-// GX GM admin panel (F12, GM characters only). Every action is an ordinary
-// server GM command, so the server keeps checking the GM right; structured
-// answers arrive as "GXA|" GM replies that the chat never shows.
+// GX GM admin dashboard (F12, GM characters only): one movable, resizable
+// window with players on one side, the item/monster catalog in the centre and
+// the 3D preview with its actions on the other side. Every action is an
+// ordinary server GM command, so the server keeps checking the GM right;
+// structured answers arrive as "GXA|" GM replies that the chat never shows.
 
 const (
-	adminW      = 880
-	adminH      = 600
-	adminTitleH = 34
-	adminTabY   = 42
-	adminTabH   = 28
-	adminTop    = 80 // content top, relative to the panel
-	adminLogH   = 62
-	adminRowH   = 22
+	adminTitleH  = 34
+	adminBarH    = 34 // quick toggles under the title
+	adminFootH   = 74 // broadcast, teleport and the result line
+	adminRowH    = 24
+	adminGap     = 12
+	adminMinW    = 980
+	adminMinH    = 600
+	adminGripSz  = 16
+	adminPollSec = 4
 )
 
 type adminField struct {
@@ -61,44 +63,52 @@ type adminMob struct {
 	hp    uint32
 }
 
+// adminScroll eases a list towards its wheel target.
+type adminScroll struct {
+	target, pos float32
+	dragging    bool
+}
+
 type adminPanel struct {
-	open           bool
-	x, y           int
-	placed         bool
-	dragging       bool
-	dragDX, dragDY int
-	tab            int
-	frame          platform.Input
-	fresh          bool
-	pressed        string
-	focus          *adminField
+	open               bool
+	anim               float32
+	x, y, w, h         int
+	placed             bool
+	dragging, resizing bool
+	dragDX, dragDY     int
+	frame              platform.Input
+	fresh              bool
+	pressed            string
+	focus              *adminField
+	lastClickList      string
+	lastClickRow       int
+	lastClickAt        float64
+	nextPoll           float64
+	showBans           bool
+	catalogMobs        bool
+	selName            string
+	itemCat, mobCat    int
+	itemSel, mobSel    int
+	banSel             int
 
-	itemSearch, itemQty, itemTarget adminField
-	itemsAll, itemsView             []*sdata.Item
-	itemQuery                       string
-	itemScroll, itemSel             int
+	playerFilter, itemSearch, mobSearch, lvMin, lvMax adminField
+	itemQty, itemTarget, mobQty, mobX, mobZ           adminField
+	reason, amount, myMoney, myPoints, myLevel        adminField
+	notice, tpX, tpZ, tpMap                           adminField
+	fly                                               bool
 
-	mobSearch, mobQty, mobX, mobZ adminField
-	mobsAll, mobsView             []adminMob
-	mobQuery                      string
-	mobScroll, mobSel             int
+	itemsAll, itemsView []*sdata.Item
+	mobsAll, mobsView   []adminMob
+	viewKey             string
 
-	players                 []adminPlayer
-	playerScroll, playerSel int
-	reason, amount          adminField
-	info                    adminPInfo
-	infoScroll              int
+	players []adminPlayer
+	bans    []adminBan
+	info    adminPInfo
+	scrolls map[string]*adminScroll
 
-	myMoney, myPoints, myLevel, notice, tpX, tpZ, tpMap adminField
-	fly                                                 bool
-
-	bans              []adminBan
-	banScroll, banSel int
-
-	yaw      float32
-	rotating bool
-	rotateX  int
-
+	yaw            float32
+	rotating       bool
+	rotateX        int
 	previewKey     string
 	previewActor   *scene.Character
 	previewAp      scene.Appearance
@@ -107,15 +117,17 @@ type adminPanel struct {
 	previewIcon    *sdata.Item
 }
 
-var adminTabs = []string{"العناصر", "الوحوش", "اللاعبين", "أنا والعالم", "المحظورين"}
-
 var adminClassNames = []string{"محارب", "مدافع", "قاتل", "رامي", "ساحر", "كاهن"}
 
-func newAdminFields(p *adminPanel) {
+func (p *adminPanel) init() {
+	p.w, p.h = 1180, 700
 	p.itemQty = adminField{text: "1", numeric: true, limit: 6}
 	p.itemSearch = adminField{limit: 30}
-	p.itemTarget = adminField{limit: 20}
 	p.mobSearch = adminField{limit: 30}
+	p.playerFilter = adminField{limit: 20}
+	p.lvMin = adminField{numeric: true, limit: 3}
+	p.lvMax = adminField{numeric: true, limit: 3}
+	p.itemTarget = adminField{limit: 20}
 	p.mobQty = adminField{text: "1", numeric: true, limit: 3}
 	p.mobX = adminField{numeric: true, limit: 8}
 	p.mobZ = adminField{numeric: true, limit: 8}
@@ -128,7 +140,8 @@ func newAdminFields(p *adminPanel) {
 	p.tpX = adminField{numeric: true, limit: 8}
 	p.tpZ = adminField{numeric: true, limit: 8}
 	p.tpMap = adminField{numeric: true, limit: 5}
-	p.itemSel, p.mobSel, p.playerSel, p.banSel = -1, -1, -1, -1
+	p.itemSel, p.mobSel, p.banSel = -1, -1, -1
+	p.scrolls = map[string]*adminScroll{}
 }
 
 // adminFlying reports the GM fly mode: no gravity, Space rises, Ctrl sinks.
@@ -149,8 +162,8 @@ func (a *App) adminCommand(format string, args ...any) {
 	}
 }
 
-// adminInput runs before chat and the world: F12 toggles the panel, a focused
-// text field owns the keyboard and the open panel owns its own pointer.
+// adminInput runs before chat and the world: F12 toggles the dashboard, a
+// focused text field owns the keyboard and the window owns its own pointer.
 func (a *App) adminInput(in *platform.Input, w, h int) *platform.Input {
 	p := &a.admin
 	if a.state == nil || !a.state.Self.IsGM {
@@ -159,12 +172,12 @@ func (a *App) adminInput(in *platform.Input, w, h int) *platform.Input {
 	}
 	if in.HasKey(platform.KeyF12) {
 		p.open = !p.open
-		p.focus, p.dragging, p.rotating, p.pressed = nil, false, false, ""
+		p.focus, p.dragging, p.resizing, p.rotating, p.pressed = nil, false, false, false, ""
 		if p.open {
-			if p.itemQty.limit == 0 {
-				newAdminFields(p)
+			if p.scrolls == nil {
+				p.init()
 			}
-			a.adminRefreshTab()
+			p.anim, p.nextPoll = 0, 0
 		}
 	}
 	if !p.open {
@@ -183,16 +196,17 @@ func (a *App) adminInput(in *platform.Input, w, h int) *platform.Input {
 		p.frame.Keys = nil
 	}
 	over := p.contains(in.MouseX, in.MouseY)
+	busy := p.dragging || p.resizing || p.rotating || p.pressed != "" || p.anyScrollDrag()
 	if p.focus != nil {
 		keep := out
 		out = platform.Input{MouseX: in.MouseX, MouseY: in.MouseY, SuppressAutoRun: true}
-		if !over {
+		if !over && !busy {
 			out.Pressed, out.Clicked, out.MouseDown = keep.Pressed, keep.Clicked, keep.MouseDown
 			out.RightPressed, out.RightDown = keep.RightPressed, keep.RightDown
 		}
 		return &out
 	}
-	if over || p.dragging || p.rotating || p.pressed != "" {
+	if over || busy {
 		out.Pressed, out.Clicked, out.MouseDown = false, false, false
 		out.RightPressed, out.RightDown, out.MiddlePressed = false, false, false
 		out.Wheel = 0
@@ -200,24 +214,41 @@ func (a *App) adminInput(in *platform.Input, w, h int) *platform.Input {
 	return &out
 }
 
-func (p *adminPanel) place(w, h int) {
-	if !p.placed {
-		p.x, p.y, p.placed = (w-adminW)/2, max(10, (h-adminH)/2-20), true
+func (p *adminPanel) anyScrollDrag() bool {
+	for _, s := range p.scrolls {
+		if s.dragging {
+			return true
+		}
 	}
-	p.x = max(0, min(p.x, w-adminW))
-	p.y = max(0, min(p.y, h-adminH))
+	return false
+}
+
+func (p *adminPanel) place(w, h int) {
+	p.w = max(min(p.w, w-8), min(adminMinW, w-8))
+	p.h = max(min(p.h, h-8), min(adminMinH, h-8))
+	if !p.placed {
+		p.x, p.y, p.placed = (w-p.w)/2, max(4, (h-p.h)/2), true
+	}
+	p.x = max(0, min(p.x, w-p.w))
+	p.y = max(0, min(p.y, h-p.h))
 }
 
 func (p *adminPanel) contains(x, y int) bool {
-	return p.open && x >= p.x && x < p.x+adminW && y >= p.y && y < p.y+adminH
+	return p.open && x >= p.x && x < p.x+p.w && y >= p.y && y < p.y+p.h
 }
 
-func (a *App) adminRefreshTab() {
-	switch a.admin.tab {
-	case 2:
-		a.adminCommand("/players")
-	case 4:
+// adminPoll keeps the player list and the selected player live.
+func (a *App) adminPoll() {
+	p := &a.admin
+	if a.clock < p.nextPoll {
+		return
+	}
+	p.nextPoll = a.clock + adminPollSec
+	a.adminCommand("/players")
+	if p.showBans {
 		a.adminCommand("/bans")
+	} else if p.selName != "" {
+		a.adminCommand("/pinfo %s", p.selName)
 	}
 }
 
@@ -241,9 +272,6 @@ func (a *App) adminConsumeReplies() {
 				p.players = append(p.players, adminPlayer{name: f[0], level: n[0], class: n[1], mapID: n[2], x: n[3], z: n[4], faction: n[5], gm: n[6] == 1})
 			}
 			slices.SortFunc(p.players, func(x, y adminPlayer) int { return strings.Compare(strings.ToLower(x.name), strings.ToLower(y.name)) })
-			if p.playerSel >= len(p.players) {
-				p.playerSel = -1
-			}
 		case "pinfo":
 			f := strings.Split(parts[2], "~")
 			if len(f) < 2 {
@@ -259,7 +287,6 @@ func (a *App) adminConsumeReplies() {
 				}
 			}
 			slices.SortFunc(p.info.items, func(x, y adminBagItem) int { return (x.bag*256 + x.slot) - (y.bag*256 + y.slot) })
-			p.infoScroll = 0
 		case "bans":
 			p.bans = p.bans[:0]
 			for _, rec := range strings.Split(parts[2], ";") {
@@ -284,16 +311,34 @@ func atoiAll(s []string) []int {
 	return out
 }
 
-// adminGUI is the per-frame immediate-mode context of the panel.
+func atoi(s string) int {
+	n, _ := strconv.Atoi(strings.TrimSpace(s))
+	return n
+}
+
+// ---------------------------------------------------------------- widgets
+
 type adminGUI struct {
 	a  *App
 	p  *adminPanel
 	in *platform.Input
 }
 
+func (g *adminGUI) free() bool {
+	p := g.p
+	return !p.dragging && !p.resizing && !p.rotating && !p.anyScrollDrag()
+}
+
 func (g *adminGUI) hit(x, y, w, h int) bool {
 	in := g.in
-	return !g.p.dragging && !g.p.rotating && in.MouseX >= x && in.MouseX < x+w && in.MouseY >= y && in.MouseY < y+h
+	return g.free() && in.MouseX >= x && in.MouseX < x+w && in.MouseY >= y && in.MouseY < y+h
+}
+
+func (g *adminGUI) fit(s string, w int) string {
+	for g.a.font.Width(s) > w && len([]rune(s)) > 2 {
+		s = string([]rune(s)[:len([]rune(s))-1])
+	}
+	return s
 }
 
 func (g *adminGUI) button(id string, x, y, w, h int, label string) bool {
@@ -301,8 +346,21 @@ func (g *adminGUI) button(id string, x, y, w, h int, label string) bool {
 	if hot && g.in.Pressed {
 		g.p.pressed = id
 	}
-	ui.GXButton(g.a.sprites, g.a.font, g.a.white, x, y, w, h, label, hot, hot && g.p.pressed == id && g.in.MouseDown)
+	ui.GXButton(g.a.sprites, g.a.font, g.a.white, x, y, w, h, g.fit(label, w-8), hot, hot && g.p.pressed == id && g.in.MouseDown)
 	return hot && g.in.Clicked && g.p.pressed == id
+}
+
+// chip is a selectable pill; on marks the active one.
+func (g *adminGUI) chip(id string, x, y, w, h int, label string, on bool) bool {
+	if !on {
+		return g.button(id, x, y, w, h, label)
+	}
+	sp, solid := g.a.sprites, g.a.white
+	ui.GXRect(sp, solid, x, y, w, h, [4]float32{90. / 255, 64. / 255, 34. / 255, 1})
+	ui.GXFrame(sp, solid, x, y, w, h, ui.GXGlow)
+	ui.GXRect(sp, solid, x+1, y+h-2, w-2, 2, ui.GXGlow)
+	g.center(g.fit(label, w-8), x, y+(h-14)/2, w, ui.GXText)
+	return false
 }
 
 func (g *adminGUI) toggle(id string, x, y, w, h int, label string, on bool) bool {
@@ -312,9 +370,9 @@ func (g *adminGUI) toggle(id string, x, y, w, h int, label string, on bool) bool
 	if on {
 		box = ui.GXGlow
 	}
-	ui.GXRect(sp, solid, x+8, y+(h-12)/2, 12, 12, box)
-	ui.GXFrame(sp, solid, x+8, y+(h-12)/2, 12, 12, ui.GXLine)
-	g.a.font.Draw(sp, label, x+w-10-g.a.font.Width(label), y+(h-14)/2, ui.GXText, 0)
+	ui.GXRect(sp, solid, x+7, y+(h-10)/2, 10, 10, box)
+	ui.GXFrame(sp, solid, x+7, y+(h-10)/2, 10, 10, ui.GXLine)
+	g.textR(label, x+w-8, y+(h-14)/2, ui.GXText)
 	return clicked
 }
 
@@ -325,6 +383,10 @@ func (g *adminGUI) text(s string, x, y int, c [4]float32) {
 // textR draws right-aligned text ending at x.
 func (g *adminGUI) textR(s string, x, y int, c [4]float32) {
 	g.a.font.Draw(g.a.sprites, s, x-g.a.font.Width(s), y, c, 0)
+}
+
+func (g *adminGUI) center(s string, x, y, w int, c [4]float32) {
+	g.a.font.Draw(g.a.sprites, s, x+(w-g.a.font.Width(s))/2, y, c, 0)
 }
 
 // field is a one-line text box; it reports Enter while focused.
@@ -341,15 +403,14 @@ func (g *adminGUI) field(f *adminField, x, y, w, h int, hint string) bool {
 	}
 	focused := p.focus == f
 	submitted := false
-	if focused && g.p.fresh {
+	accept := func(r rune) bool {
+		return unicode.IsPrint(r) && len([]rune(f.text)) < f.limit && (!f.numeric || unicode.IsDigit(r) || r == '-' || r == '.')
+	}
+	if focused && p.fresh {
 		for _, r := range in.Chars {
-			if f.numeric && !(unicode.IsDigit(r) || r == '-' || r == '.') {
-				continue
+			if accept(r) {
+				f.text += string(r)
 			}
-			if !unicode.IsPrint(r) || len([]rune(f.text)) >= f.limit {
-				continue
-			}
-			f.text += string(r)
 		}
 		for _, k := range in.Keys {
 			switch k {
@@ -357,12 +418,14 @@ func (g *adminGUI) field(f *adminField, x, y, w, h int, hint string) bool {
 				if r := []rune(f.text); len(r) > 0 {
 					f.text = string(r[:len(r)-1])
 				}
+			case platform.KeyDelete:
+				f.text = ""
 			case platform.KeyEnter:
 				submitted = true
 			case platform.KeyPaste:
 				if in.ReadClipboard != nil {
 					for _, r := range in.ReadClipboard() {
-						if len([]rune(f.text)) < f.limit && unicode.IsPrint(r) && (!f.numeric || unicode.IsDigit(r) || r == '-' || r == '.') {
+						if accept(r) {
 							f.text += string(r)
 						}
 					}
@@ -379,6 +442,7 @@ func (g *adminGUI) field(f *adminField, x, y, w, h int, hint string) bool {
 	}
 	ui.GXFrame(sp, solid, x, y, w, h, border)
 	ty := y + (h-14)/2
+	blink := int(g.a.clock*2.2)%2 == 0
 	switch {
 	case f.text != "":
 		s := f.text
@@ -386,101 +450,167 @@ func (g *adminGUI) field(f *adminField, x, y, w, h int, hint string) bool {
 			s = string([]rune(s)[1:])
 		}
 		g.text(s, x+6, ty, ui.GXText)
-		if focused && int(g.a.clock*2)%2 == 0 {
+		if focused && blink {
 			ui.GXRect(sp, solid, x+7+g.a.font.Width(s), y+4, 1, h-8, ui.GXGlow)
 		}
 	case focused:
-		if int(g.a.clock*2)%2 == 0 {
+		if blink {
 			ui.GXRect(sp, solid, x+7, y+4, 1, h-8, ui.GXGlow)
 		}
 	default:
-		g.textR(hint, x+w-6, ty, [4]float32{ui.GXDim[0], ui.GXDim[1], ui.GXDim[2], .9})
+		g.textR(g.fit(hint, w-12), x+w-6, ty, [4]float32{ui.GXDim[0], ui.GXDim[1], ui.GXDim[2], .9})
 	}
 	return submitted
 }
 
-// labeled draws a caption right of a field.
-func (g *adminGUI) labeled(f *adminField, label string, x, y, w, labelW int) bool {
-	g.textR(label, x+w, y+5, ui.GXText)
-	return g.field(f, x, y, w-labelW, 24, "")
+// header draws a right-aligned section caption over a gold rule.
+func (g *adminGUI) header(title string, x, y, w int) {
+	g.textR(title, x+w, y, ui.GXGlow)
+	ui.GXRect(g.a.sprites, g.a.white, x, y+18, w, 1, [4]float32{ui.GXDim[0], ui.GXDim[1], ui.GXDim[2], .7})
 }
 
-// list draws a scrolling list and reports the row clicked.
-func (g *adminGUI) list(id string, x, y, w, h, n int, scroll *int, sel int, row func(i, x, y, w int)) int {
-	sp, solid := g.a.sprites, g.a.white
-	rows := h / adminRowH
+// list draws a smoothly scrolling list; it reports the row clicked and
+// whether that click was a double click.
+func (g *adminGUI) list(id string, x, y, w, h, n, sel int, row func(i, x, y, w int)) (int, bool) {
+	a, p := g.a, g.p
+	sp, solid := a.sprites, a.white
+	sc := p.scrolls[id]
+	if sc == nil {
+		sc = &adminScroll{}
+		p.scrolls[id] = sc
+	}
 	ui.GXRect(sp, solid, x, y, w, h, [4]float32{.03, .028, .025, .85})
 	ui.GXFrame(sp, solid, x, y, w, h, ui.GXDim)
-	if g.hit(x, y, w, h) && g.p.fresh && g.in.Wheel != 0 {
-		*scroll -= int(g.in.Wheel / 40)
+	content := float32(n * adminRowH)
+	view := float32(h - 4)
+	maxScroll := max(0, content-view)
+	if g.hit(x, y, w, h) && p.fresh && g.in.Wheel != 0 {
+		sc.target -= float32(g.in.Wheel) / 120 * adminRowH * 3
 	}
-	*scroll = max(0, min(*scroll, n-rows))
-	clicked := -1
-	for r := 0; r < rows; r++ {
-		i := *scroll + r
-		if i >= n {
+	const barW = 8
+	thumbH := 0
+	if maxScroll > 0 {
+		thumbH = max(24, int(view*view/content))
+		if g.in.Pressed && g.free() && g.in.MouseX >= x+w-barW-3 && g.in.MouseX < x+w && g.in.MouseY >= y && g.in.MouseY < y+h {
+			sc.dragging = true
+		}
+		if sc.dragging {
+			if g.in.MouseDown {
+				t := (float32(g.in.MouseY-y-2) - float32(thumbH)/2) / max(1, view-float32(thumbH))
+				sc.target = t * maxScroll
+				sc.pos = max(0, min(sc.target, maxScroll))
+			} else {
+				sc.dragging = false
+			}
+		}
+	}
+	sc.target = max(0, min(sc.target, maxScroll))
+	sc.pos += (sc.target - sc.pos) * min(1, float32(a.frameDT)*16)
+	if math.Abs(float64(sc.target-sc.pos)) < .5 {
+		sc.pos = sc.target
+	}
+	sc.pos = max(0, min(sc.pos, maxScroll))
+	clicked, double := -1, false
+	restore := sp.ClipRect(float32(x+1), float32(y+1), float32(w-2), float32(h-2))
+	rw := w - barW - 8
+	for i := int(sc.pos) / adminRowH; i < n; i++ {
+		ry := y + 2 + i*adminRowH - int(sc.pos)
+		if ry > y+h {
 			break
 		}
-		ry := y + r*adminRowH
-		hot := g.hit(x+1, ry, w-10, adminRowH)
+		top, bottom := max(ry, y), min(ry+adminRowH, y+h)
+		hot := bottom > top && g.hit(x+2, top, rw, bottom-top)
 		switch {
 		case i == sel:
-			ui.GXRect(sp, solid, x+1, ry, w-10, adminRowH, [4]float32{ui.GXGlow[0], ui.GXGlow[1], ui.GXGlow[2], .28})
+			ui.GXRect(sp, solid, x+2, ry, rw, adminRowH, [4]float32{ui.GXGlow[0], ui.GXGlow[1], ui.GXGlow[2], .30})
+			ui.GXRect(sp, solid, x+2+rw-3, ry, 3, adminRowH, ui.GXGlow)
 		case hot:
-			ui.GXRect(sp, solid, x+1, ry, w-10, adminRowH, [4]float32{1, .85, .55, .08})
-		case r%2 == 0:
-			ui.GXRect(sp, solid, x+1, ry, w-10, adminRowH, [4]float32{1, .85, .55, .025})
+			ui.GXRect(sp, solid, x+2, ry, rw, adminRowH, [4]float32{1, .85, .55, .10})
+		case i%2 == 0:
+			ui.GXRect(sp, solid, x+2, ry, rw, adminRowH, [4]float32{1, .85, .55, .025})
 		}
 		if hot && g.in.Pressed {
-			g.p.pressed = id
+			p.pressed = id
 		}
-		if hot && g.in.Clicked && g.p.pressed == id {
+		if hot && g.in.Clicked && p.pressed == id {
 			clicked = i
+			double = p.lastClickList == id && p.lastClickRow == i && a.clock-p.lastClickAt < .35
+			p.lastClickList, p.lastClickRow, p.lastClickAt = id, i, a.clock
 		}
-		row(i, x+1, ry, w-10)
+		row(i, x+2, ry, rw)
 	}
-	// scroll bar
-	if n > rows && rows > 0 {
-		bh := max(20, h*rows/n)
-		by := y + (h-bh)**scroll/max(1, n-rows)
-		ui.GXRect(sp, solid, x+w-7, y+2, 4, h-4, [4]float32{0, 0, 0, .5})
-		ui.GXRect(sp, solid, x+w-7, by, 4, bh, ui.GXDim)
+	restore()
+	if maxScroll > 0 {
+		thumbY := y + 2 + int(sc.pos/maxScroll*(view-float32(thumbH)))
+		ui.GXRect(sp, solid, x+w-barW-3, y+2, barW, h-4, [4]float32{0, 0, 0, .45})
+		c := ui.GXDim
+		if sc.dragging {
+			c = ui.GXGlow
+		}
+		ui.GXRect(sp, solid, x+w-barW-2, thumbY, barW-2, thumbH, c)
 	}
-	return clicked
+	if n == 0 {
+		g.center("لا يوجد شي", x, y+h/2-7, w, ui.GXDim)
+	}
+	return clicked, double
 }
+
+// scrollTo keeps row i inside a list's view.
+func (p *adminPanel) scrollTo(id string, i, h int) {
+	sc := p.scrolls[id]
+	if sc == nil || i < 0 {
+		return
+	}
+	top, bottom := float32(i*adminRowH), float32((i+1)*adminRowH)
+	if top < sc.target {
+		sc.target = top
+	} else if bottom > sc.target+float32(h-4) {
+		sc.target = bottom - float32(h-4)
+	}
+}
+
+func (p *adminPanel) resetScroll(id string) {
+	if sc := p.scrolls[id]; sc != nil {
+		sc.target, sc.pos = 0, 0
+	}
+}
+
+// ---------------------------------------------------------------- window
 
 func (a *App) drawAdminPanel(w, h int) {
 	p := &a.admin
-	if !p.open || a.state == nil || !a.state.Self.IsGM || a.white == nil || a.font == nil {
+	if !p.open || a.state == nil || !a.state.Self.IsGM || a.white == nil || a.font == nil || p.scrolls == nil {
 		return
 	}
 	in := p.frame
 	if !p.fresh {
-		in = platform.Input{MouseX: p.frame.MouseX, MouseY: p.frame.MouseY, MouseDown: p.frame.MouseDown, ReadClipboard: p.frame.ReadClipboard}
+		in = platform.Input{MouseX: p.frame.MouseX, MouseY: p.frame.MouseY, MouseDown: p.frame.MouseDown}
 	}
+	a.adminPoll()
 	a.adminConsumeReplies()
 	p.place(w, h)
+	p.anim = min(1, p.anim+float32(a.frameDT)*7)
+	ease := 1 - (1-p.anim)*(1-p.anim)
 	g := &adminGUI{a: a, p: p, in: &in}
 	sp, solid := a.sprites, a.white
-	x, y := p.x, p.y
+	x, y := p.x, p.y+int((1-ease)*18)
+	W, H := p.w, p.h
 
-	// frame
-	ui.GXRect(sp, solid, x+5, y+6, adminW, adminH, ui.GXShadow)
-	ui.GXRect(sp, solid, x, y, adminW, adminH, ui.GXGlass)
-	ui.GXFrame(sp, solid, x, y, adminW, adminH, ui.GXLine)
-	ui.GXFrame(sp, solid, x+3, y+3, adminW-6, adminH-6, [4]float32{ui.GXDim[0], ui.GXDim[1], ui.GXDim[2], .7})
-	ui.GXRect(sp, solid, x+4, y+4, adminW-8, adminTitleH-6, ui.GXGlass2)
-	ui.GXRect(sp, solid, x+16, y+adminTitleH, adminW-32, 1, ui.GXLine)
-	ui.GXRect(sp, solid, x+adminW/2-40, y+adminTitleH-1, 80, 3, ui.GXGlow)
-	title := "لوحة الإدارة  GX Admin"
-	g.text(title, x+(adminW-a.font.Width(title))/2, y+(adminTitleH-14)/2, ui.GXText)
-	g.text(a.adminSelfName(), x+16, y+(adminTitleH-14)/2, ui.GXDim)
-	if g.button("close", x+adminW-26, y+8, 18, 18, "x") {
+	ui.GXRect(sp, solid, x+6, y+7, W, H, [4]float32{0, 0, 0, .45 * ease})
+	ui.GXRect(sp, solid, x, y, W, H, ui.GXGlass)
+	ui.GXFrame(sp, solid, x, y, W, H, ui.GXLine)
+	ui.GXFrame(sp, solid, x+3, y+3, W-6, H-6, [4]float32{ui.GXDim[0], ui.GXDim[1], ui.GXDim[2], .7})
+	ui.GXRect(sp, solid, x+4, y+4, W-8, adminTitleH-6, ui.GXGlass2)
+	ui.GXRect(sp, solid, x+4, y+4, W-8, 1, [4]float32{1, .86, .6, .22})
+	ui.GXRect(sp, solid, x+16, y+adminTitleH, W-32, 1, ui.GXLine)
+	ui.GXRect(sp, solid, x+W/2-50, y+adminTitleH-1, 100, 3, ui.GXGlow)
+	g.center("لوحة الإدارة  GX Admin", x, y+(adminTitleH-14)/2, W, ui.GXText)
+	g.text("F12  •  اسحب العنوان للتحريك والزاوية للتكبير", x+16, y+(adminTitleH-14)/2, ui.GXDim)
+	if g.button("close", x+W-30, y+7, 22, 22, "x") {
 		p.open, p.focus = false, nil
 	}
-	// drag by the title bar
-	if in.Pressed && g.hit(x, y, adminW-40, adminTitleH) {
-		p.dragging, p.dragDX, p.dragDY = true, in.MouseX-x, in.MouseY-y
+	if in.Pressed && g.hit(x, y, W-40, adminTitleH) {
+		p.dragging, p.dragDX, p.dragDY = true, in.MouseX-p.x, in.MouseY-p.y
 	}
 	if p.dragging {
 		if in.MouseDown {
@@ -490,48 +620,35 @@ func (a *App) drawAdminPanel(w, h int) {
 			p.dragging = false
 		}
 	}
-
-	// tabs, right to left
-	tw := (adminW - 32) / len(adminTabs)
-	for i, label := range adminTabs {
-		tx := x + adminW - 16 - (i+1)*tw
-		if i == p.tab {
-			ui.GXRect(sp, solid, tx+2, y+adminTabY, tw-4, adminTabH, [4]float32{90. / 255, 64. / 255, 34. / 255, 1})
-			ui.GXFrame(sp, solid, tx+2, y+adminTabY, tw-4, adminTabH, ui.GXGlow)
-			ui.GXRect(sp, solid, tx+2, y+adminTabY+adminTabH-2, tw-4, 2, ui.GXGlow)
-			g.text(label, tx+(tw-a.font.Width(label))/2, y+adminTabY+7, ui.GXText)
-		} else if g.button("tab"+strconv.Itoa(i), tx+2, y+adminTabY, tw-4, adminTabH, label) {
-			p.tab, p.focus = i, nil
-			a.adminRefreshTab()
+	gx, gy := x+W-adminGripSz-3, y+H-adminGripSz-3
+	if in.Pressed && g.hit(gx, gy, adminGripSz+3, adminGripSz+3) {
+		p.resizing, p.dragDX, p.dragDY = true, in.MouseX-W, in.MouseY-H
+	}
+	if p.resizing {
+		if in.MouseDown {
+			p.w, p.h = max(adminMinW, in.MouseX-p.dragDX), max(adminMinH, in.MouseY-p.dragDY)
+			p.place(w, h)
+		} else {
+			p.resizing = false
 		}
 	}
 
-	top := y + adminTop
-	bottom := y + adminH - adminLogH - 6
-	switch p.tab {
-	case 0:
-		a.adminItemsTab(g, x, top, bottom, w, h)
-	case 1:
-		a.adminMobsTab(g, x, top, bottom, w, h)
-	case 2:
-		a.adminPlayersTab(g, x, top, bottom)
-	case 3:
-		a.adminSelfTab(g, x, top)
-	case 4:
-		a.adminBansTab(g, x, top, bottom)
-	}
+	a.adminQuickBar(g, x, y+adminTitleH+6, W)
 
-	// result log
-	ly := y + adminH - adminLogH
-	ui.GXRect(sp, solid, x+16, ly-4, adminW-32, 1, ui.GXDim)
-	logs := a.state.AdminLog
-	for i := 0; i < 3 && i < len(logs); i++ {
-		line := logs[len(logs)-1-i]
-		c := ui.GXText
-		if i > 0 {
-			c = [4]float32{c[0], c[1], c[2], .55}
-		}
-		a.font.Draw(sp, line, x+18, ly+2+(2-i)*18, c, adminW-36)
+	top := y + adminTitleH + adminBarH + 14
+	bottom := y + H - adminFootH
+	sideW := max(280, W*26/100)
+	previewW := max(290, W*27/100)
+	centerW := W - sideW - previewW - 4*adminGap
+	// Arabic reading order: players on the right, the preview on the left.
+	a.adminPlayersColumn(g, x+W-adminGap-sideW, top, sideW, bottom-top)
+	a.adminCatalogColumn(g, x+adminGap+previewW+adminGap, top, centerW, bottom-top)
+	a.adminPreviewColumn(g, x+adminGap, top, previewW, bottom-top, w, h)
+	a.adminFooter(g, x, bottom+6, W)
+
+	for i := 0; i < 3; i++ {
+		ui.GXRect(sp, solid, gx+adminGripSz-4-i*5, gy+adminGripSz-1, 3, 2, ui.GXLine)
+		ui.GXRect(sp, solid, gx+adminGripSz-1, gy+adminGripSz-4-i*5, 2, 3, ui.GXLine)
 	}
 
 	if !in.MouseDown {
@@ -540,604 +657,53 @@ func (a *App) drawAdminPanel(w, h int) {
 	p.fresh = false
 }
 
-// ---------------------------------------------------------------- items
-
-func (a *App) adminItems() []*sdata.Item {
-	p := &a.admin
-	if p.itemsAll == nil {
-		a.itemsItem(1, 1) // loads Item.SData
-		for _, it := range a.items {
-			if it != nil && it.Name != "" {
-				p.itemsAll = append(p.itemsAll, it)
+// adminQuickBar holds the GM modes and instant actions, one click away.
+func (a *App) adminQuickBar(g *adminGUI, x, y, W int) {
+	p, st := &a.admin, a.state
+	type quick struct {
+		id, label  string
+		on, toggle bool
+		run        func()
+	}
+	items := []quick{
+		{"q-turbo", "سرعة عالية", st.GMTurbo, true, func() { a.adminCommand("/turbo") }},
+		{"q-fly", "طيران", p.fly, true, func() {
+			p.fly = !p.fly
+			if p.fly && !st.GMTurbo {
+				a.adminCommand("/turbo") // the server allows free height only in turbo
 			}
+		}},
+		{"q-hide", "إخفاء", st.GMConcealed, true, func() { a.adminCommand("/char %s", onOff(!st.GMConcealed)) }},
+		{"q-immune", "حصانة", st.GMImmune, true, func() { a.adminCommand("/attack %s", onOff(!st.GMImmune)) }},
+		{"q-cure", "علاج كامل", false, false, func() { a.adminCommand("/cure") }},
+		{"q-bless", "مباركة", false, false, func() { a.adminCommand("/bless") }},
+		{"q-clear", "صافي", false, false, func() { a.adminCommand("/weather clear") }},
+		{"q-rain", "مطر", false, false, func() { a.adminCommand("/weather rain") }},
+		{"q-snow", "ثلج", false, false, func() { a.adminCommand("/weather snow") }},
+	}
+	bx := x + W - 16
+	for _, q := range items {
+		bw := a.font.Width(q.label) + 24
+		if q.toggle {
+			bw += 16
 		}
-		slices.SortFunc(p.itemsAll, func(x, y *sdata.Item) int {
-			return (int(x.Type)*256 + int(x.TypeID)) - (int(y.Type)*256 + int(y.TypeID))
-		})
-		p.itemQuery = "\x00"
-	}
-	if q := strings.ToLower(strings.TrimSpace(p.itemSearch.text)); q != p.itemQuery {
-		p.itemQuery, p.itemScroll, p.itemSel = q, 0, -1
-		p.itemsView = p.itemsView[:0]
-		fields := strings.Fields(q)
-		for _, it := range p.itemsAll {
-			if q == "" || strings.Contains(strings.ToLower(it.Name), q) ||
-				len(fields) == 2 && fields[0] == strconv.Itoa(int(it.Type)) && fields[1] == strconv.Itoa(int(it.TypeID)) ||
-				len(fields) == 1 && fields[0] == strconv.Itoa(int(it.Type)*1000+int(it.TypeID)) {
-				p.itemsView = append(p.itemsView, it)
-			}
-		}
-	}
-	return p.itemsView
-}
-
-func (a *App) adminItemsTab(g *adminGUI, x, top, bottom, w, h int) {
-	p := &a.admin
-	items := a.adminItems()
-	listX, listW := x+340, adminW-356
-	g.field(&p.itemSearch, listX, top, listW-110, 26, "ابحث بالاسم أو النوع والرقم (مثال: 30 5)")
-	g.textR(fmt.Sprintf("%d عنصر", len(items)), listX+listW, top+6, ui.GXDim)
-	clicked := g.list("items", listX, top+34, listW, bottom-top-34, len(items), &p.itemScroll, p.itemSel, func(i, rx, ry, rw int) {
-		it := items[i]
-		a.drawItemIcon(it, rx+rw-22, ry+1, 20, [4]float32{1, 1, 1, 1})
-		g.textR(it.Name, rx+rw-28, ry+4, ui.GXText)
-		g.text(fmt.Sprintf("%d %d", it.Type, it.TypeID), rx+6, ry+4, ui.GXDim)
-		if it.MinLevel > 0 {
-			g.text(fmt.Sprintf("Lv %d", it.MinLevel), rx+70, ry+4, ui.GXDim)
-		}
-	})
-	if clicked >= 0 {
-		p.itemSel = clicked
-	}
-	var sel *sdata.Item
-	if p.itemSel >= 0 && p.itemSel < len(items) {
-		sel = items[p.itemSel]
-	}
-	// preview
-	px, pw, ph := x+16, 312, 300
-	a.adminPreviewFrame(g, px, top, pw, ph)
-	if sel != nil {
-		a.adminItemPreview(sel, px, top, pw, ph, w, h)
-		name := sel.Name
-		g.text(name, px+(pw-a.font.Width(name))/2, top+6, ui.GXText)
-		info := fmt.Sprintf("Type %d  ID %d  Lv %d", sel.Type, sel.TypeID, sel.MinLevel)
-		g.text(info, px+(pw-a.font.Width(info))/2, top+ph-22, ui.GXDim)
-	} else {
-		msg := "اختر عنصراً من القائمة"
-		g.text(msg, px+(pw-a.font.Width(msg))/2, top+ph/2-7, ui.GXDim)
-	}
-	cy := top + ph + 12
-	g.labeled(&p.itemQty, "الكمية", px, cy, pw, 80)
-	cy += 32
-	g.labeled(&p.itemTarget, "اسم اللاعب", px, cy, pw, 90)
-	cy += 36
-	qty := max(1, atoi(p.itemQty.text))
-	if g.button("give-me", px, cy, 150, 30, "إسبون لي") && sel != nil {
-		a.adminCommand("/getitem %d %d %d", sel.Type, sel.TypeID, qty)
-	}
-	if g.button("give-to", px+162, cy, 150, 30, "أرسل للاعب") && sel != nil {
-		if t := strings.TrimSpace(p.itemTarget.text); t != "" {
-			a.adminCommand("/give %s %d %d %d", t, sel.Type, sel.TypeID, qty)
+		bx -= bw
+		var clicked bool
+		if q.toggle {
+			clicked = g.toggle(q.id, bx, y, bw, 26, q.label, q.on)
 		} else {
-			p.focus = &p.itemTarget
+			clicked = g.button(q.id, bx, y, bw, 26, q.label)
 		}
-	}
-}
-
-func atoi(s string) int {
-	n, _ := strconv.Atoi(strings.TrimSpace(s))
-	return n
-}
-
-// adminWearing dresses base in an equipment item; mount is the vehicle
-// shape of a mount item, or -1.
-func (a *App) adminWearing(base scene.Appearance, it *sdata.Item) (ap scene.Appearance, mount int, ok bool) {
-	ap = base
-	if it.Type == mountItemType {
-		return base, int(it.Range), true
-	}
-	slots := inventoryEquipSlots(it.Type)
-	if len(slots) == 0 {
-		return base, -1, false
-	}
-	model := it.Model
-	switch slots[0] {
-	case 0:
-		ap.Helmet, ap.ShowHelmet = int(model), true
-	case 1:
-		ap.Upper = model
-	case 2:
-		ap.Lower = model
-	case 3:
-		ap.Hand = model
-	case 4:
-		ap.Foot = model
-	case 5:
-		ap.WeaponType, ap.WeaponModel, ap.WeaponEnchant = it.Type, model, 0
-	case 6:
-		ap.ShieldType, ap.ShieldModel, ap.OffhandEnchant = it.Type, model, 0
-	case 7:
-		ap.CloakType, ap.CloakModel = it.Type, model
-	default:
-		return base, -1, false
-	}
-	return ap, -1, true
-}
-
-func (a *App) adminPreviewFrame(g *adminGUI, x, y, w, h int) {
-	sp, solid := a.sprites, a.white
-	ui.GXRect(sp, solid, x, y, w, h, [4]float32{.02, .018, .016, .9})
-	ui.GXFrame(sp, solid, x, y, w, h, ui.GXLine)
-	ui.GXFrame(sp, solid, x+2, y+2, w-4, h-4, [4]float32{ui.GXDim[0], ui.GXDim[1], ui.GXDim[2], .5})
-	p, in := g.p, g.in
-	if in.Pressed && g.hit(x, y, w, h) {
-		p.rotating, p.rotateX = true, in.MouseX
-	}
-	if p.rotating {
-		if in.MouseDown {
-			p.yaw += float32(in.MouseX-p.rotateX) * .012
-			p.rotateX = in.MouseX
-		} else {
-			p.rotating = false
+		if clicked {
+			q.run()
 		}
-	} else {
-		p.yaw += float32(a.frameDT) * .5
+		bx -= 6
 	}
-	g.text("اسحب للتدوير", x+8, y+h-22, [4]float32{ui.GXDim[0], ui.GXDim[1], ui.GXDim[2], .7})
-}
-
-func (a *App) adminItemPreview(it *sdata.Item, x, y, pw, ph, w, h int) {
-	p := &a.admin
-	slot, ok := a.selfSlot()
-	if !ok || a.assets == nil {
-		return
+	pos := fmt.Sprintf("خريطة %d   X %d   Z %d", a.adminMapID(), int(st.Self.X), int(st.Self.Z))
+	if p.fly {
+		pos += "   (Space صعود / Ctrl نزول)"
 	}
-	key := fmt.Sprintf("i%d.%d.%d", it.Type, it.TypeID, slot.Race)
-	if p.previewKey != key {
-		p.previewKey = key
-		p.previewActor, p.previewVehicle, p.previewMob, p.previewIcon = nil, nil, nil, nil
-		base := a.appearance(&slot)
-		ap, mount, equip := a.adminWearing(base, it)
-		var err error
-		switch {
-		case !equip:
-			p.previewIcon = it
-		case mount >= 0:
-			if p.previewVehicle, err = a.buildWorldVehicle(slot.Race, uint8(mount)); err != nil {
-				log.Printf("GM panel mount preview: %v", err)
-				p.previewIcon = it
-			}
-		default:
-			p.previewAp = ap
-			if p.previewActor, err = a.buildWorldCharacter(ap, "000_normal"); err != nil {
-				log.Printf("GM panel item preview: %v", err)
-				p.previewIcon = it
-			}
-		}
-	}
-	switch {
-	case p.previewVehicle != nil:
-		if lo, hi, ok := p.previewVehicle.PreviewBounds(); ok {
-			v := p.previewVehicle
-			a.adminDrawModel(lo, hi, x+4, y+26, pw-8, ph-52, w, h, func(world render.M4, s *render.Scene3D) {
-				v.World = world
-				v.Update(float32(a.frameDT))
-				v.Draw(a.skinner, s)
-			})
-		}
-	case p.previewActor != nil:
-		a.drawTurnedActor(p.previewActor, p.previewAp, x+4, y+26, pw-8, ph-52, w, h, p.yaw, 1.25)
-	case p.previewIcon != nil:
-		a.drawItemIcon(p.previewIcon, x+pw/2-48, y+ph/2-48, 96, [4]float32{1, 1, 1, 1})
-	}
-}
-
-// adminDrawModel frames a bind-pose box and draws a model turned by the panel yaw.
-func (a *App) adminDrawModel(lo, hi render.V3, x, y, width, height, w, h int, draw func(render.M4, *render.Scene3D)) {
-	const fov = 34 * math.Pi / 180
-	center := lo.Add(hi).Scale(.5)
-	size := hi.Sub(lo)
-	tanV := math.Tan(fov / 2)
-	tanH := tanV * float64(width) / float64(height)
-	length := float64(max(size[0], size[2]))
-	distance := float32(math.Max(float64(size[1])/2/tanV, length*.5/tanH)+length/2) * .9
-	if distance <= .01 || math.IsNaN(float64(distance)) {
-		return
-	}
-	a.sprites.Flush()
-	s := a.actorPreviewScene()
-	s.InViewport(x, y, width, height, h, func() {
-		s.SetCameraView(render.V3{0, center[1], distance}, render.V3{0, center[1], 0}, render.V3{0, 1, 0})
-		s.Proj = render.PerspectiveFovLH(fov, float32(width)/float32(height), .01, distance*4+100)
-		s.FogStart, s.FogEnd = 100000, 200000
-		s.LightDir = render.V3{-1, -1, -1}
-		s.CharacterAmbient = 1
-		s.Begin()
-		yaw := float32(-35*math.Pi/180) + a.admin.yaw
-		facing := render.V3{float32(math.Sin(float64(yaw))), 0, -float32(math.Cos(float64(yaw)))}
-		world := render.Basis(render.V3{}, facing, render.V3{0, 1, 0})
-		world[12] = -center[0]*world[0] - center[2]*world[8]
-		world[14] = -center[0]*world[2] - center[2]*world[10]
-		draw(world, &s)
-		s.End()
-	})
-	a.sprites.Begin(w, h)
-}
-
-// ---------------------------------------------------------------- monsters
-
-func (a *App) adminMobs() []adminMob {
-	p := &a.admin
-	if p.mobsAll == nil && a.assets != nil {
-		n := a.assets.MonsterCount()
-		for id := 1; id < n && id <= 65535; id++ {
-			d, err := a.assets.MonsterDefinition(uint16(id))
-			if err != nil || strings.TrimSpace(d.Name) == "" {
-				continue
-			}
-			p.mobsAll = append(p.mobsAll, adminMob{uint16(id), d.Name, d.Level, d.HP})
-		}
-		p.mobQuery = "\x00"
-	}
-	if q := strings.ToLower(strings.TrimSpace(p.mobSearch.text)); q != p.mobQuery {
-		p.mobQuery, p.mobScroll, p.mobSel = q, 0, -1
-		p.mobsView = p.mobsView[:0]
-		for _, m := range p.mobsAll {
-			if q == "" || strings.Contains(strings.ToLower(m.name), q) || q == strconv.Itoa(int(m.id)) {
-				p.mobsView = append(p.mobsView, m)
-			}
-		}
-	}
-	return p.mobsView
-}
-
-func (a *App) adminMobsTab(g *adminGUI, x, top, bottom, w, h int) {
-	p := &a.admin
-	mobs := a.adminMobs()
-	listX, listW := x+340, adminW-356
-	g.field(&p.mobSearch, listX, top, listW-110, 26, "ابحث بالاسم أو الرقم")
-	g.textR(fmt.Sprintf("%d وحش", len(mobs)), listX+listW, top+6, ui.GXDim)
-	clicked := g.list("mobs", listX, top+34, listW, bottom-top-34, len(mobs), &p.mobScroll, p.mobSel, func(i, rx, ry, rw int) {
-		m := mobs[i]
-		c := ui.GXText
-		if m.id >= 5047 && m.id <= 5065 {
-			c = ui.GXGlow // the GX custom Claudian monsters
-		}
-		g.textR(m.name, rx+rw-6, ry+4, c)
-		g.text(strconv.Itoa(int(m.id)), rx+6, ry+4, ui.GXDim)
-		g.text(fmt.Sprintf("Lv %d", m.level), rx+56, ry+4, ui.GXDim)
-		g.text(fmt.Sprintf("HP %s", compactNumber(m.hp)), rx+116, ry+4, ui.GXDim)
-	})
-	if clicked >= 0 {
-		p.mobSel = clicked
-	}
-	var sel *adminMob
-	if p.mobSel >= 0 && p.mobSel < len(mobs) {
-		sel = &mobs[p.mobSel]
-	}
-	px, pw, ph := x+16, 312, 300
-	a.adminPreviewFrame(g, px, top, pw, ph)
-	if sel != nil {
-		key := fmt.Sprintf("m%d", sel.id)
-		if p.previewKey != key {
-			p.previewKey = key
-			p.previewActor, p.previewVehicle, p.previewIcon = nil, nil, nil
-			var err error
-			if p.previewMob, err = a.buildWorldMonster(sel.id); err != nil {
-				log.Printf("GM panel monster preview %d: %v", sel.id, err)
-				p.previewMob = nil
-			}
-		}
-		if m := p.previewMob; m != nil {
-			if lo, hi, ok := m.PreviewBounds(); ok {
-				a.adminDrawModel(lo, hi, px+4, top+26, pw-8, ph-52, w, h, func(world render.M4, s *render.Scene3D) {
-					m.World = world
-					m.Update(float32(a.frameDT))
-					m.Draw(a.skinner, s)
-				})
-			}
-		} else {
-			msg := "لا يوجد مجسم"
-			g.text(msg, px+(pw-a.font.Width(msg))/2, top+ph/2-7, ui.GXDim)
-		}
-		g.text(sel.name, px+(pw-a.font.Width(sel.name))/2, top+6, ui.GXText)
-		info := fmt.Sprintf("ID %d  Lv %d  HP %s", sel.id, sel.level, compactNumber(sel.hp))
-		g.text(info, px+(pw-a.font.Width(info))/2, top+ph-22, ui.GXDim)
-	} else {
-		msg := "اختر وحشاً من القائمة"
-		g.text(msg, px+(pw-a.font.Width(msg))/2, top+ph/2-7, ui.GXDim)
-	}
-	cy := top + ph + 12
-	g.labeled(&p.mobQty, "العدد (1-100)", px, cy, pw, 110)
-	cy += 32
-	g.textR("الإحداثيات X / Z", px+pw, cy+5, ui.GXText)
-	g.field(&p.mobX, px, cy, 80, 24, "X")
-	g.field(&p.mobZ, px+88, cy, 80, 24, "Z")
-	cy += 34
-	qty := min(100, max(1, atoi(p.mobQty.text)))
-	if g.button("mob-here", px, cy, 100, 30, "عندي") && sel != nil {
-		a.adminCommand("/mmake %d %d", sel.id, qty)
-	}
-	if g.button("mob-at", px+106, cy, 100, 30, "في الإحداثيات") && sel != nil {
-		if p.mobX.text != "" && p.mobZ.text != "" {
-			a.adminCommand("/mmakeat %d %d %s %s", sel.id, qty, p.mobX.text, p.mobZ.text)
-		}
-	}
-	if g.button("mob-pos", px+212, cy, 100, 30, "موقعي") {
-		p.mobX.text = strconv.Itoa(int(a.state.Self.X))
-		p.mobZ.text = strconv.Itoa(int(a.state.Self.Z))
-	}
-}
-
-func compactNumber(v uint32) string {
-	switch {
-	case v >= 1_000_000:
-		return fmt.Sprintf("%.1fM", float64(v)/1e6)
-	case v >= 10_000:
-		return fmt.Sprintf("%dK", v/1000)
-	}
-	return strconv.Itoa(int(v))
-}
-
-// ---------------------------------------------------------------- players
-
-func (a *App) adminPlayersTab(g *adminGUI, x, top, bottom int) {
-	p := &a.admin
-	listW := 380
-	listX := x + adminW - 16 - listW
-	g.textR(fmt.Sprintf("اللاعبين المتصلين: %d", len(p.players)), listX+listW, top+6, ui.GXText)
-	if g.button("pl-refresh", listX, top, 110, 26, "تحديث") {
-		a.adminCommand("/players")
-	}
-	clicked := g.list("players", listX, top+34, listW, bottom-top-34, len(p.players), &p.playerScroll, p.playerSel, func(i, rx, ry, rw int) {
-		pl := p.players[i]
-		c := ui.GXText
-		if pl.gm {
-			c = ui.GXGlow
-		}
-		g.textR(pl.name, rx+rw-6, ry+4, c)
-		cls := "?"
-		if pl.class >= 0 && pl.class < len(adminClassNames) {
-			cls = adminClassNames[pl.class]
-		}
-		g.text(fmt.Sprintf("Lv %d", pl.level), rx+6, ry+4, ui.GXDim)
-		g.text(cls, rx+62, ry+4, ui.GXDim)
-		g.text(fmt.Sprintf("M%d", pl.mapID), rx+120, ry+4, ui.GXDim)
-	})
-	if clicked >= 0 {
-		p.playerSel = clicked
-		a.adminCommand("/pinfo %s", p.players[clicked].name)
-	}
-	name := ""
-	if p.playerSel >= 0 && p.playerSel < len(p.players) {
-		name = p.players[p.playerSel].name
-	}
-	lx, lw := x+16, adminW-32-listW-16
-	cy := top
-	head := "اختر لاعباً"
-	if name != "" {
-		head = name
-	}
-	g.textR(head, lx+lw, cy+6, ui.GXGlow)
-	cy += 30
-	bw := (lw - 12) / 4
-	act := func(i int, id, label string) bool {
-		return g.button(id, lx+lw-(i+1)*bw-i*4, cy, bw, 28, label) && name != ""
-	}
-	if act(0, "pl-info", "تحديث المعلومات") {
-		a.adminCommand("/pinfo %s", name)
-	}
-	if act(1, "pl-go", "اذهب إليه") {
-		a.adminCommand("/amove %s", name)
-	}
-	if act(2, "pl-bring", "استدعاء عندي") {
-		a.adminCommand("/asummon %s", name)
-	}
-	if act(3, "pl-send", "أرسل له عنصر") {
-		p.itemTarget.text, p.tab = name, 0
-	}
-	cy += 36
-	g.textR("السبب", lx+lw, cy+5, ui.GXText)
-	g.field(&p.reason, lx+170, cy, lw-230, 24, "سبب الطرد أو الحظر")
-	if g.button("pl-kick", lx, cy-1, 80, 26, "طرد") && name != "" {
-		a.adminCommand("/kick %s %s", name, p.reason.text)
-	}
-	if g.button("pl-ban", lx+86, cy-1, 80, 26, "حظر") && name != "" {
-		reason := strings.TrimSpace(p.reason.text)
-		if reason == "" {
-			p.focus = &p.reason
-		} else {
-			a.adminCommand("/ban %s %s", name, reason)
-		}
-	}
-	cy += 32
-	g.textR("المبلغ", lx+lw, cy+5, ui.GXText)
-	g.field(&p.amount, lx+250, cy, lw-310, 24, "0")
-	if g.button("pl-money", lx, cy-1, 120, 26, "تعديل الفلوس") && name != "" && p.amount.text != "" {
-		a.adminCommand("/money %s %d", name, max(0, atoi(p.amount.text)))
-	}
-	if g.button("pl-points", lx+126, cy-1, 120, 26, "تعديل النقاط") && name != "" && p.amount.text != "" {
-		a.adminCommand("/points %s %d", name, max(0, atoi(p.amount.text)))
-	}
-	cy += 36
-	ui.GXRect(a.sprites, a.white, lx, cy-4, lw, 1, ui.GXDim)
-	info := p.info
-	if name == "" || !strings.EqualFold(info.name, name) || len(info.vals) < 20 {
-		if name != "" {
-			g.textR("...جاري جلب المعلومات", lx+lw, cy+6, ui.GXDim)
-		}
-		return
-	}
-	v := info.vals
-	cls := "?"
-	if v[1] >= 0 && v[1] < len(adminClassNames) {
-		cls = adminClassNames[v[1]]
-	}
-	lines := [][2]string{
-		{"المستوى / المهنة", fmt.Sprintf("%d  %s", v[0], cls)},
-		{"الخريطة / الموقع", fmt.Sprintf("%d   X %d  Z %d", v[3], v[4], v[5])},
-		{"الفلوس", groupDigits(v[6])},
-		{"المجوهرات المدفوعة (النقاط)", groupDigits(v[7])},
-		{"STR DEX REC", fmt.Sprintf("%d  %d  %d", v[8], v[9], v[10])},
-		{"INT WIS LUC", fmt.Sprintf("%d  %d  %d", v[11], v[12], v[13])},
-		{"HP / MP / SP", fmt.Sprintf("%d/%d  %d  %d", v[14], v[15], v[16], v[17])},
-		{"القتلات / الموتات", fmt.Sprintf("%d / %d", v[18], v[19])},
-	}
-	half := lw / 2
-	for i, l := range lines {
-		col, row := i%2, i/2
-		cx := lx + lw - col*half
-		ry := cy + row*20
-		g.textR(l[0], cx-4, ry, ui.GXDim)
-		g.text(l[1], cx-half+6, ry, ui.GXText)
-	}
-	cy += 4*20 + 8
-	g.textR(fmt.Sprintf("الشنطة والمعدات (%d)", len(info.items)), lx+lw, cy, ui.GXText)
-	cy += 20
-	items := info.items
-	g.list("pinfo", lx, cy, lw, bottom-cy, len(items), &p.infoScroll, -1, func(i, rx, ry, rw int) {
-		it := items[i]
-		where := fmt.Sprintf("حقيبة %d", it.bag)
-		if it.bag == 0 {
-			where = "مُجهّز"
-		}
-		g.text(fmt.Sprintf("%s / %d", where, it.slot), rx+6, ry+4, ui.GXDim)
-		d := a.itemsItem(uint8(it.typ), uint8(it.id))
-		name := fmt.Sprintf("%d %d", it.typ, it.id)
-		if d != nil {
-			a.drawItemIcon(d, rx+rw-22, ry+1, 20, [4]float32{1, 1, 1, 1})
-			name = d.Name
-		}
-		if it.count > 1 {
-			name = fmt.Sprintf("%s  x%d", name, it.count)
-		}
-		g.textR(name, rx+rw-28, ry+4, ui.GXText)
-	})
-}
-
-func groupDigits(n int) string {
-	s := strconv.Itoa(n)
-	var b strings.Builder
-	for i, r := range s {
-		if i > 0 && (len(s)-i)%3 == 0 {
-			b.WriteByte(',')
-		}
-		b.WriteRune(r)
-	}
-	return b.String()
-}
-
-// ---------------------------------------------------------------- self/world
-
-func (a *App) adminSelfTab(g *adminGUI, x, top int) {
-	p := &a.admin
-	st := a.state
-	colW := (adminW - 48) / 2
-	rx := x + adminW - 16 - colW // right column
-	lx := x + 16                 // left column
-	section := func(cx, cy int, title string) {
-		g.textR(title, cx+colW, cy, ui.GXGlow)
-		ui.GXRect(a.sprites, a.white, cx, cy+18, colW, 1, ui.GXDim)
-	}
-
-	// right column: modes
-	cy := top
-	section(rx, cy, "أوضاع الأدمن")
-	cy += 28
-	if g.toggle("t-turbo", rx, cy, colW, 28, "سرعة عالية (Turbo)", st.GMTurbo) {
-		a.adminCommand("/turbo")
-	}
-	cy += 34
-	if g.toggle("t-fly", rx, cy, colW, 28, "طيران  (Space صعود / Ctrl نزول)", p.fly) {
-		p.fly = !p.fly
-		if p.fly && !st.GMTurbo {
-			a.adminCommand("/turbo") // the server allows free height only in turbo
-		}
-	}
-	cy += 34
-	if g.toggle("t-hide", rx, cy, colW, 28, "إخفاء الشخصية", st.GMConcealed) {
-		a.adminCommand("/char %s", onOff(!st.GMConcealed))
-	}
-	cy += 34
-	if g.toggle("t-immune", rx, cy, colW, 28, "حصانة من الهجوم", st.GMImmune) {
-		a.adminCommand("/attack %s", onOff(!st.GMImmune))
-	}
-	cy += 40
-	bw := (colW - 8) / 3
-	if g.button("s-cure", rx+colW-bw, cy, bw, 28, "علاج كامل") {
-		a.adminCommand("/cure")
-	}
-	if g.button("s-bless", rx+colW-2*bw-4, cy, bw, 28, "مباركة") {
-		a.adminCommand("/bless")
-	}
-	if g.button("s-pos", rx, cy, bw, 28, "موقعي") {
-		a.adminCommand("/tp %d %d", int(st.Self.X), int(st.Self.Z))
-	}
-	cy += 44
-	section(rx, cy, "إعلان لكل اللاعبين")
-	cy += 28
-	sendNotice := g.field(&p.notice, rx, cy, colW, 26, "اكتب الرسالة الجماعية")
-	cy += 32
-	if (g.button("s-notice", rx, cy, colW, 28, "إرسال الإعلان") || sendNotice) && strings.TrimSpace(p.notice.text) != "" {
-		a.adminCommand("/notice %s", p.notice.text)
-		p.notice.text = ""
-	}
-
-	// left column: values and travel
-	cy = top
-	section(lx, cy, "فلوسي ونقاطي ومستواي")
-	cy += 28
-	row := func(f *adminField, label, id, btn string) bool {
-		g.textR(label, lx+colW, cy+5, ui.GXText)
-		g.field(f, lx+110, cy, colW-220, 24, "")
-		clicked := g.button(id, lx, cy-1, 104, 26, btn) && f.text != ""
-		cy += 32
-		return clicked
-	}
-	g.text(fmt.Sprintf("الحالي: %s", groupDigits(int(st.Details.Money))), lx, cy-24+28, ui.GXDim)
-	cy += 18
-	if row(&p.myMoney, "الفلوس", "s-money", "تعيين") {
-		a.adminCommand("/set money %d", max(0, atoi(p.myMoney.text)))
-	}
-	if row(&p.myPoints, "النقاط", "s-points", "تعيين") {
-		a.adminCommand("/points %s %d", a.adminSelfName(), max(0, atoi(p.myPoints.text)))
-	}
-	if row(&p.myLevel, "المستوى", "s-level", "تعيين") {
-		a.adminCommand("/set level %d", max(1, atoi(p.myLevel.text)))
-	}
-	cy += 12
-	section(lx, cy, "الانتقال")
-	cy += 28
-	g.textR("X / Z / الخريطة", lx+colW, cy+5, ui.GXText)
-	g.field(&p.tpX, lx, cy, 90, 24, "X")
-	g.field(&p.tpZ, lx+96, cy, 90, 24, "Z")
-	g.field(&p.tpMap, lx+192, cy, 70, 24, "Map")
-	cy += 34
-	if g.button("s-tp", lx, cy, 150, 28, "انتقل للإحداثيات") && p.tpX.text != "" && p.tpZ.text != "" {
-		if p.tpMap.text != "" {
-			a.adminCommand("/tp %s %s %s", p.tpX.text, p.tpZ.text, p.tpMap.text)
-		} else {
-			a.adminCommand("/tp %s %s", p.tpX.text, p.tpZ.text)
-		}
-	}
-	if g.button("s-cmove", lx+156, cy, 150, 28, "انتقل للخريطة") && p.tpMap.text != "" {
-		a.adminCommand("/cmove %s", p.tpMap.text)
-	}
-	cy += 36
-	g.text(fmt.Sprintf("موقعي الآن: خريطة %d   X %d  Z %d", a.adminMapID(), int(st.Self.X), int(st.Self.Z)), lx, cy, ui.GXDim)
-	cy += 30
-	section(lx, cy, "الطقس")
-	cy += 28
-	ww := (colW - 8) / 3
-	if g.button("w-clear", lx+colW-ww, cy, ww, 28, "صافي") {
-		a.adminCommand("/weather clear")
-	}
-	if g.button("w-rain", lx+colW-2*ww-4, cy, ww, 28, "مطر") {
-		a.adminCommand("/weather rain")
-	}
-	if g.button("w-snow", lx, cy, ww, 28, "ثلج") {
-		a.adminCommand("/weather snow")
-	}
+	g.text(g.fit(pos, bx-x-24), x+16, y+6, ui.GXDim)
 }
 
 func (a *App) adminMapID() int {
@@ -1154,33 +720,26 @@ func onOff(v bool) string {
 	return "off"
 }
 
-// ---------------------------------------------------------------- bans
+func compactNumber(v uint32) string {
+	switch {
+	case v >= 1_000_000:
+		return fmt.Sprintf("%.1fM", float64(v)/1e6)
+	case v >= 10_000:
+		return fmt.Sprintf("%dK", v/1000)
+	}
+	return strconv.Itoa(int(v))
+}
 
-func (a *App) adminBansTab(g *adminGUI, x, top, bottom int) {
-	p := &a.admin
-	lx, lw := x+16, adminW-32
-	g.textR(fmt.Sprintf("الحسابات المحظورة: %d", len(p.bans)), lx+lw, top+6, ui.GXText)
-	if g.button("b-refresh", lx, top, 110, 26, "تحديث") {
-		a.adminCommand("/bans")
+func groupDigits(n int) string {
+	s := strconv.Itoa(n)
+	var b strings.Builder
+	for i, r := range s {
+		if i > 0 && r != '-' && s[i-1] != '-' && (len(s)-i)%3 == 0 {
+			b.WriteByte(',')
+		}
+		b.WriteRune(r)
 	}
-	sel := ""
-	if p.banSel >= 0 && p.banSel < len(p.bans) {
-		sel = p.bans[p.banSel].name
-	}
-	if g.button("b-unban", lx+116, top, 150, 26, "فك الحظر") && sel != "" {
-		a.adminCommand("/unban %s", sel)
-		a.adminCommand("/bans")
-	}
-	clicked := g.list("bans", lx, top+34, lw, bottom-top-34, len(p.bans), &p.banScroll, p.banSel, func(i, rx, ry, rw int) {
-		b := p.bans[i]
-		g.textR(b.name, rx+rw-6, ry+4, ui.GXText)
-		g.textR(b.reason, rx+rw-190, ry+4, ui.GXDim)
-		g.text(b.at, rx+6, ry+4, ui.GXDim)
-		g.text(b.by, rx+180, ry+4, ui.GXDim)
-	})
-	if clicked >= 0 {
-		p.banSel = clicked
-	}
+	return b.String()
 }
 
 func (a *App) adminSelfName() string {
