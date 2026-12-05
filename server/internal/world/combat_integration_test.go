@@ -486,10 +486,9 @@ func TestMobAI(t *testing.T) {
 	m.PosX = 100 + mobHomeDone - 1
 	m.nextChaseAt = time.Time{}
 	s.mu.Unlock()
-	before := mob().CurrentHP
 	TickMobCombat(nil, 64)
-	if got := mob().CurrentHP; got != before {
-		t.Fatalf("return home changed mob HP: %d (before %d)", got, before)
+	if got, want := mob().CurrentHP, mob().MaxHP; got != want {
+		t.Fatalf("return home HP = %d, want %d", got, want)
 	}
 	if mob().returningHome {
 		t.Fatal("return did not complete within 10 units of home")

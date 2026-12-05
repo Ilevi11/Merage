@@ -824,10 +824,10 @@ func TestMobResetsOnEmptyMapAndCannotBeInterrupted(t *testing.T) {
 	for i := 1; i <= 20 && m.returningHome; i++ {
 		tickMobCombat(h.now.Add(time.Duration(i)*time.Second), nil, 64)
 	}
-	if m.returningHome || len(m.Effects)+len(m.aggro)+len(m.lootDamage) != 0 {
+	if m.returningHome || m.CurrentHP != m.MaxHP || len(m.Effects)+len(m.aggro)+len(m.lootDamage) != 0 {
 		t.Fatal("the encounter failed to reset on the empty map")
 	}
-	if _, ok := DamageMobFrom(h.mapID, m.ID, 1, 100); !ok || m.CurrentHP != hp-1 {
+	if _, ok := DamageMobFrom(h.mapID, m.ID, 1, 100); !ok || m.CurrentHP != m.MaxHP-1 {
 		t.Fatal("mob remained protected after finishing its return")
 	}
 }

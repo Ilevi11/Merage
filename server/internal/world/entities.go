@@ -431,7 +431,10 @@ func DamageMobFrom(mapID uint16, id uint32, damage, attacker uint32) (MobDamageR
 		if m.ID != id {
 			continue
 		}
-		if !m.attackable() {
+		if m.returningHome {
+			return MobDamageResult{Mob: m.snapshotAt(time.Now())}, false
+		}
+		if m.CurrentHP == 0 {
 			return MobDamageResult{}, false
 		}
 		h := &mobAIHost{mob: m, shard: s, mapID: mapID, now: time.Now(), tick: &MobCombatTick{}}
@@ -1093,6 +1096,10 @@ func (m *MapMob) finishReturnHome(mapID uint16, tick *MobCombatTick) {
 	m.Effects, m.aggro, m.lootDamage, m.eventDamage = nil, nil, nil, nil
 	m.svRoute = svRoute{}
 	m.slotReadyAt = [3]time.Time{}
+	if m.CurrentHP != m.MaxHP {
+		m.CurrentHP = m.MaxHP
+		tick.Restores = append(tick.Restores, mapPacket{mapID, m.PosX, m.PosZ, buildMobCurrentHP(m.ID, m.CurrentHP)})
+	}
 	if hadEffects {
 		tick.Restores = append(tick.Restores, mapPacket{mapID, m.PosX, m.PosZ, buildMobSpeed(m)})
 	}

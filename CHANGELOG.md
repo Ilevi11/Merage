@@ -4,6 +4,7 @@ This log records delivered changes and data-package updates. Client data is host
 
 ## Unreleased
 
+- Basic attacks and skills resolve as misses against returning monsters. Monsters restore full HP immediately when they finish returning.
 - Retarget monsters to the highest eligible aggro when their target leaves. Protect returning monsters until the encounter resets, including on empty maps.
 
 - Keep characters in the world for ten seconds after their connection closes, including outside combat.

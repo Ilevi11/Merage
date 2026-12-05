@@ -28,8 +28,10 @@ When its target leaves the map, dies, becomes hidden or crosses the combat
 leash, a monster switches to the eligible attacker with the highest aggro.
 Candidates must be on the same map and within 45 units of both the monster and
 its spawn. With no eligible attacker, the monster returns home and clears
-the encounter, even on an empty map. Damage, debuffs and taunts cannot
-interrupt the return. Pending attacks cannot follow players through a portal.
+the encounter, even on an empty map. Basic attacks and skills resolve as
+misses during the return. Debuffs and taunts cannot interrupt it. The monster
+restores full HP immediately when it finishes returning. Pending attacks
+cannot follow players through a portal.
 Area damage on the same map can still hit and reveal a concealed participant.
 Buff detail 89 separately prevents monster targeting without concealing the
 character from players.

@@ -82,7 +82,7 @@ func (s *Session) autoAttackSwing(target uint32) bool {
 	}
 	stats := StatsFor(ch, s.equipment())
 	mob, ok := MobByID(ch.MapID, target)
-	if !ok || !mob.attackable() {
+	if !ok || mob.CurrentHP == 0 {
 		s.log.Printf("GX Server World cancelled auto attack on unavailable mob character_id=%d mob_global_id=%d", ch.ID, target)
 		return false
 	}
@@ -127,13 +127,20 @@ func (s *Session) autoAttackSwing(target uint32) bool {
 	}
 	mc, _ := MobCombatByID(ch.MapID, target)
 	// 0x0503 result is 0 normal, 1 critical, 3 miss.
-	if !playerHits(&stats, &mc, kind) {
+	var result MobDamageResult
+	var crit bool
+	miss := mob.returningHome || !playerHits(&stats, &mc, kind)
+	if !miss {
+		var damage int32
+		damage, crit = playerDamage(&stats, &mc, kind)
+		result, ok = DamageMobFrom(ch.MapID, target, uint32(damage), ch.ID)
+		miss = result.Mob.returningHome
+	}
+	if miss {
 		sendNear(ch.MapID, mob.PosX, mob.PosZ, CombatRadius,
 			buildCharacterMobAttack(ch.ID, mob.ID, attackResultMiss, 0), "0x0503 character mob auto attack (miss)")
 		return true
 	}
-	damage, crit := playerDamage(&stats, &mc, kind)
-	result, ok := DamageMobFrom(ch.MapID, target, uint32(damage), ch.ID)
 	if !ok {
 		return false
 	}

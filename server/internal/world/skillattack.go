@@ -62,7 +62,7 @@ func (s *Session) skillAttack(k db.CharacterSkill, def *db.SkillDef, target uint
 	var center *MapMob
 	if def.TargetType != targetTypeEnemiesNearCaster {
 		mob, ok := MobByID(ch.MapID, target)
-		if !ok || !mob.attackable() {
+		if !ok || mob.CurrentHP == 0 {
 			return
 		}
 		if mobFriendly(db.MustDefs().Mobs[mob.MobID], s.faction) {
@@ -177,7 +177,7 @@ func (s *Session) skillMobsWithin(x, y, z, r float32) []uint32 {
 func (s *Session) skillHit(target uint32, def *db.SkillDef, k db.CharacterSkill, first bool) bool {
 	ch := s.char
 	mob, ok := MobByID(ch.MapID, target)
-	if !ok || !mob.attackable() {
+	if !ok || mob.CurrentHP == 0 {
 		return false
 	}
 	md := db.MustDefs().Mobs[mob.MobID]
@@ -196,9 +196,20 @@ func (s *Session) skillHit(target uint32, def *db.SkillDef, k db.CharacterSkill,
 		op = packet.SkillUse
 	}
 	lapisDebuff := s.itemAttacking && def.TypeEffect == typeEffectDebuff
-	SetMobAggro(ch.MapID, target, ch.ID)
+	if !mob.returningHome {
+		SetMobAggro(ch.MapID, target, ch.ID)
+	}
 	s.lastCombatAt = time.Now()
-	if !playerSkillHits(&stats, &mc, md, def) {
+	var r MobDamageResult
+	var damage [3]int32
+	var crit bool
+	miss := mob.returningHome || !playerSkillHits(&stats, &mc, md, def)
+	if !miss {
+		damage, crit = playerSkillDamage(&stats, &mc, def, damagePools{mob.CurrentHP}, damagePools{mob.MaxHP})
+		r, ok = DamageMobFrom(ch.MapID, target, uint32(max(damage[0], 0)), ch.ID)
+		miss = r.Mob.returningHome
+	}
+	if miss {
 		recordMobAIMiss(ch.MapID, mob.ID, ch.ID)
 		if lapisDebuff {
 			return true
@@ -211,10 +222,6 @@ func (s *Session) skillHit(target uint32, def *db.SkillDef, k db.CharacterSkill,
 		sendNear(ch.MapID, mob.PosX, mob.PosZ, CombatRadius, frame, "skill use (miss)")
 		return true
 	}
-	current := damagePools{mob.CurrentHP}
-	maximum := damagePools{mob.MaxHP}
-	damage, crit := playerSkillDamage(&stats, &mc, def, current, maximum)
-	r, ok := DamageMobFrom(ch.MapID, target, uint32(max(damage[0], 0)), ch.ID)
 	if !ok {
 		return false
 	}
