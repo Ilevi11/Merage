@@ -116,7 +116,7 @@ func run() error {
 				log.Printf("world session panic: %v", r)
 			}
 		}()
-		if err := world.Serve(conn, logger, log); err != nil {
+		if err := world.Serve(ctx, conn, logger, log); err != nil {
 			log.Printf("world client error: %v", err)
 		}
 	}, netx.NewRateLimiter(4096, policy.Establishments, time.Minute)); err != nil {

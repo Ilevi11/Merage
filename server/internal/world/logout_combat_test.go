@@ -32,3 +32,29 @@ func TestQueuedAttackInterruptsLogoutAtDeadline(t *testing.T) {
 		t.Fatalf("logout interruption did not echo stand-up: %+v, %v", motion, err)
 	}
 }
+
+func TestDisconnectedCharacterStopsActionsAndTakesDamage(t *testing.T) {
+	fixture, _ := forgeRuleSession(t)
+	s, _ := gmWireSession(t, *fixture.char, false)
+	s.player = RegisterPlayer(*s.char, nil, false, FactionLight, s.out, s.logger, s)
+	t.Cleanup(s.player.Unregister)
+	s.autoAttack = true
+	s.cast = &pendingCast{}
+	s.pendingSkill = &pendingSkillUse{}
+	s.lastRegenAt = time.Now()
+	s.requestLogout()
+	if !s.beginDisconnectHold() {
+		t.Fatal("registered character entered no disconnect hold")
+	}
+	if !s.logoutAt.IsZero() || s.cast != nil || s.pendingSkill != nil || s.autoAttack {
+		t.Fatal("disconnect left player actions pending")
+	}
+	if !s.player.QueueUserHit(pendingUserHit{AttackerID: 930121, Reflected: true, Damage: [3]uint32{12}}) {
+		t.Fatal("could not queue a hit on the disconnected character")
+	}
+	hp := s.char.CurrentHP
+	s.tickDisconnected()
+	if s.char.CurrentHP != hp-12 || FindPlayerByID(s.char.ID) != s.player {
+		t.Fatalf("disconnected character did not stay targetable: HP %d, want %d", s.char.CurrentHP, hp-12)
+	}
+}

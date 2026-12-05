@@ -457,6 +457,13 @@ optional loading artwork falls back to a plain progress bar. The local data uses
 Phoenix's existing random_loading01/loadbar_bg/loadbar/loadbar_light PNG assets.
 
 
+## Disconnect grace period
+
+Closing the client or losing the connection keeps a character already on the
+map in the world for ten seconds. The character can still take damage during
+that period. The account becomes available for login after World saves the
+character.
+
 ## Current shadow scope
 
 Only the local character casts a dynamic shadow, onto terrain or dungeon floor

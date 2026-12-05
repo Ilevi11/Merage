@@ -18,12 +18,16 @@ import (
 // connWriter serializes every write to one client socket: the owning
 // session and broadcasts from other sessions share it.
 type connWriter struct {
-	mu     sync.Mutex
-	conn   net.Conn
-	queued *netx.Writer
+	mu           sync.Mutex
+	conn         net.Conn
+	queued       *netx.Writer
+	disconnected atomic.Bool
 }
 
 func (w *connWriter) write(b []byte) error {
+	if w.disconnected.Load() {
+		return nil
+	}
 	if w.queued != nil {
 		return w.queued.Write(b)
 	}
@@ -36,6 +40,9 @@ func (w *connWriter) write(b []byte) error {
 
 // writeEncoded takes an immutable wire frame, which may be shared by viewers.
 func (w *connWriter) writeEncoded(b []byte) error {
+	if w.disconnected.Load() {
+		return nil
+	}
 	if w.queued != nil {
 		return w.queued.WriteImmutable(b)
 	}

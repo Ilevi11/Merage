@@ -216,3 +216,12 @@ Potions with special 17 restore a percentage of the maximum HP, SP or MP
 given in ConstHP/SP/MP. [percent_potions.py](https://github.com/Spelunkern/Shaiya-GX/blob/7e81d95e2590e5b64a01a4db3696fbac9d2e3aac/tools/percent_potions.py) turns the native healing,
 stamina, mana and super potions, whose descriptions state a percentage but
 whose data held fixed amounts, into such potions, like the Etain Potion.
+
+
+## Connection loss
+
+When World detects a lost connection from a character already on the map,
+it stops the character's pending actions and keeps the character in the
+world for ten seconds. The character can still take damage. World then
+saves the character and releases the account for login. The menu logout
+uses its existing countdown. World shutdown saves sessions immediately.
