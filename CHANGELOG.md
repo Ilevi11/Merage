@@ -4,6 +4,7 @@ This log records delivered changes and data-package updates. Client data is host
 
 ## Unreleased
 
+- Restore OpenGL 3.3 Core as a startup fallback and renderer option on Linux and Windows.
 - Restore Direct3D 11 in the Windows client as a Vulkan startup fallback and as a renderer option in `CONFIG.INI`.
 - Basic attacks and skills resolve as misses against returning monsters. Monsters restore full HP immediately when they finish returning.
 - Retarget monsters to the highest eligible aggro when their target leaves. Protect returning monsters until the encounter resets, including on empty maps.

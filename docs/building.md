@@ -32,11 +32,11 @@ The script builds `build/client/Shaiya GX.exe`, the client utilities in
 
 ## Graphics and runtime requirements
 
-The game client requires Vulkan 1.3 with dynamic rendering and synchronization2
-on Linux. The Windows client tries Vulkan first in Auto mode and falls back to
-Direct3D 11 feature level 11_0 if Vulkan fails during startup. Force Direct3D 11
-by setting `RENDERER=DX11` under `[GX]` in `CONFIG.INI` or for one launch with
-`& '.\build\client\Shaiya GX.exe' -renderer dx11`.
+Auto mode tries Vulkan 1.3 with dynamic rendering and synchronization2 first.
+On Windows, Direct3D 11 feature level 11_0 is the next fallback. OpenGL 3.3
+Core is the final fallback on both platforms. Set `RENDERER=OPENGL` under
+`[GX]` in `CONFIG.INI` or use `-renderer opengl` for one launch.
+Windows also supports `RENDERER=DX11` and `-renderer dx11`.
 
 The client embeds its shaders. Regenerate the SPIR-V shaders after shader
 changes with `go generate ./internal/render/shaders` and `glslc` on PATH.

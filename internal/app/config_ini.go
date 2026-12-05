@@ -54,9 +54,6 @@ func ExecutableClientFolder() (string, error) {
 // StartupRenderer reads only the renderer choice so unrelated settings cannot
 // prevent the configured graphics backend from booting.
 func StartupRenderer() (platform.RendererPreference, error) {
-	if !platform.RendererConfigurable {
-		return platform.RendererVulkan, nil
-	}
 	path, err := configINIPath()
 	if err != nil {
 		return platform.RendererAuto, err
@@ -71,7 +68,7 @@ func StartupRenderer() (platform.RendererPreference, error) {
 	for _, section := range ini.Parse(raw) {
 		if strings.EqualFold(section.Name, "GX") {
 			if value, ok := section.Get("RENDERER"); ok {
-				if renderer, valid := parseRendererINI(value); valid {
+				if renderer, valid := platform.ParseRenderer(value); valid {
 					return renderer, nil
 				}
 				return platform.RendererAuto, fmt.Errorf("%s: invalid GX/RENDERER %q", configININame, value)
@@ -79,13 +76,6 @@ func StartupRenderer() (platform.RendererPreference, error) {
 		}
 	}
 	return platform.RendererAuto, nil
-}
-
-func parseRendererINI(value string) (platform.RendererPreference, bool) {
-	if strings.EqualFold(strings.TrimSpace(value), "OPENGL") {
-		return platform.RendererAuto, true
-	}
-	return platform.ParseRenderer(value)
 }
 
 var levelNames = [3]string{"LOW", "MIDDLE", "HIGH"}
@@ -252,11 +242,9 @@ var configFields = func() []iniField {
 				return err
 			}},
 	}
-	if platform.RendererConfigurable {
-		f = append(f, iniField{"GX", "RENDERER",
-			func(s *ui.ClientSettings) string { return s.Renderer.String() },
-			func(s *ui.ClientSettings, v string) error { s.Renderer, _ = parseRendererINI(v); return nil }})
-	}
+	f = append(f, iniField{"GX", "RENDERER",
+		func(s *ui.ClientSettings) string { return s.Renderer.String() },
+		func(s *ui.ClientSettings, v string) error { s.Renderer, _ = platform.ParseRenderer(v); return nil }})
 	for i := range len(platform.KeyBindings{}) {
 		f = append(f, iniField{"KEYS", fmt.Sprintf("KEY_%02d", i),
 			func(s *ui.ClientSettings) string { return strconv.Itoa(int(s.Bindings[i])) },

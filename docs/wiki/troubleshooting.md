@@ -6,7 +6,7 @@ The client writes `logs/client.log` beside its executable and retains the previo
 session in `client.previous.log`. If the installation is read-only, it tries
 `Shaiya GX/logs` under the user cache directory, then `shaiya-gx-logs` under the
 temporary directory. The header records the build, OS version, architecture,
-CPU model, logical CPU count and physical RAM. The log names the Vulkan adapter after graphics initialization. The log records the selected
+CPU model, logical CPU count and physical RAM. The log names the active graphics adapter after initialization. The log records the selected
 data directory and diagnostic errors. It omits command arguments and account
 credentials. Runtime crash output also goes to the log.
 
@@ -26,8 +26,8 @@ blocking desktop dialog.
 
 ### Graphics startup
 
-Linux requires a Vulkan 1.3 driver. Windows tries Vulkan 1.3 first and falls back
-to Direct3D 11. Run `-vk-check` to check device startup and sprite rendering without game
+Auto mode tries Vulkan 1.3 first, then Direct3D 11 on Windows, then OpenGL
+3.3 Core on both platforms. Use `-renderer opengl` to try OpenGL directly. Run `-vk-check` to check device startup and sprite rendering without game
 artwork. In PowerShell, run `& '.\Shaiya GX.exe' -vk-check`.
 
 ## Linking example

@@ -23,20 +23,23 @@ type graphicsStartupError struct{ error }
 func (e graphicsStartupError) Unwrap() error { return e.error }
 
 func tryClientRenderer(preference platform.RendererPreference, run func(platform.RendererPreference) error) error {
-	if !platform.RendererConfigurable {
-		return run(platform.RendererVulkan)
-	}
-	if preference == platform.RendererVulkan || preference == platform.RendererDX11 {
+	if preference != platform.RendererAuto {
 		return run(preference)
 	}
-	err := run(platform.RendererVulkan)
-	var startup graphicsStartupError
-	if !errors.As(err, &startup) {
-		return err
+	var failures []error
+	for _, api := range platform.RendererChoices()[1:] {
+		if len(failures) != 0 {
+			log.Printf("%v. Trying %s.", failures[len(failures)-1], api.Label())
+		}
+		err := run(api)
+		if err == nil {
+			return nil
+		}
+		failures = append(failures, fmt.Errorf("%s: %w", api.Label(), err))
+		var startup graphicsStartupError
+		if !errors.As(err, &startup) {
+			break
+		}
 	}
-	log.Printf("Vulkan 1.3 startup failed: %v. Trying Direct3D 11.", err)
-	if fallback := run(platform.RendererDX11); fallback != nil {
-		return errors.Join(fmt.Errorf("Vulkan 1.3: %w", err), fmt.Errorf("Direct3D 11: %w", fallback))
-	}
-	return nil
+	return errors.Join(failures...)
 }

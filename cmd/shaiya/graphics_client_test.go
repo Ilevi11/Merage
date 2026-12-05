@@ -9,55 +9,51 @@ import (
 )
 
 func TestRendererStartupSelection(t *testing.T) {
-	failure := errors.New("renderer unavailable")
-	auto, vk, dx11 := platform.RendererAuto, platform.RendererVulkan, platform.RendererDX11
-	fallback, fallbackError := []platform.RendererPreference{vk}, true
-	explicitDX11 := []platform.RendererPreference{vk}
-	if platform.RendererConfigurable {
-		fallback, fallbackError = []platform.RendererPreference{vk, dx11}, false
-		explicitDX11 = []platform.RendererPreference{dx11}
+	startupFailure := errors.New("renderer unavailable")
+	sessionFailure := errors.New("session interrupted")
+	auto, vk, dx, gl := platform.RendererAuto, platform.RendererVulkan, platform.RendererDX11, platform.RendererOpenGL
+	fallback := []platform.RendererPreference{vk}
+	if platform.DX11Supported {
+		fallback = append(fallback, dx)
 	}
-	for _, tc := range []struct {
+	fallback = append(fallback, gl)
+	type startupTest struct {
 		name       string
 		preference platform.RendererPreference
-		vulkanErr  error
+		failures   map[platform.RendererPreference]error
 		want       []platform.RendererPreference
-		wantErr    bool
-	}{
-		{"default prefers Vulkan", auto, nil, []platform.RendererPreference{vk}, false},
-		{"fallback on Vulkan startup", auto, graphicsStartupError{failure}, fallback, fallbackError},
-		{"session errors stay visible", auto, failure, []platform.RendererPreference{vk}, true},
-		{"Vulkan-only reports its error", vk, graphicsStartupError{failure}, []platform.RendererPreference{vk}, true},
-		{"DX11 override follows platform support", dx11, nil, explicitDX11, false},
-	} {
+		wantErrs   []error
+	}
+	tests := []startupTest{
+		{name: "default prefers Vulkan", preference: auto, want: []platform.RendererPreference{vk}},
+		{"OpenGL is the last fallback", auto, map[platform.RendererPreference]error{vk: graphicsStartupError{startupFailure}, dx: graphicsStartupError{startupFailure}}, fallback, nil},
+		{"session errors stay visible", auto, map[platform.RendererPreference]error{vk: sessionFailure}, []platform.RendererPreference{vk}, []error{sessionFailure}},
+		{"Vulkan override does not fall back", vk, map[platform.RendererPreference]error{vk: graphicsStartupError{startupFailure}}, []platform.RendererPreference{vk}, []error{startupFailure}},
+		{name: "OpenGL override skips other renderers", preference: gl, want: []platform.RendererPreference{gl}},
+		{"all errors are retained", auto, map[platform.RendererPreference]error{vk: graphicsStartupError{startupFailure}, dx: graphicsStartupError{startupFailure}, gl: graphicsStartupError{sessionFailure}}, fallback, []error{startupFailure, sessionFailure}},
+	}
+	if platform.DX11Supported {
+		tests = append(tests, startupTest{
+			name: "DX11 remains the first Windows fallback", preference: auto,
+			failures: map[platform.RendererPreference]error{vk: graphicsStartupError{startupFailure}},
+			want:     []platform.RendererPreference{vk, dx},
+		})
+	}
+	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
 			var attempts []platform.RendererPreference
 			err := tryClientRenderer(tc.preference, func(api platform.RendererPreference) error {
 				attempts = append(attempts, api)
-				if api == vk {
-					return tc.vulkanErr
-				}
-				return nil
+				return tc.failures[api]
 			})
-			if !slices.Equal(attempts, tc.want) || (err != nil) != tc.wantErr {
-				t.Fatalf("attempts %v, error %v; want %v, error=%t", attempts, err, tc.want, tc.wantErr)
+			if !slices.Equal(attempts, tc.want) || (err != nil) != (len(tc.wantErrs) > 0) {
+				t.Fatalf("attempts %v, error %v; want %v, errors %v", attempts, err, tc.want, tc.wantErrs)
+			}
+			for _, cause := range tc.wantErrs {
+				if !errors.Is(err, cause) {
+					t.Fatalf("startup error %v is missing %v", err, cause)
+				}
 			}
 		})
-	}
-}
-
-func TestRendererStartupReportsBothFailures(t *testing.T) {
-	if !platform.RendererConfigurable {
-		t.Skip("DX11 fallback is Windows-only")
-	}
-	vkErr, dxErr := errors.New("Vulkan unavailable"), errors.New("Direct3D unavailable")
-	err := tryClientRenderer(platform.RendererAuto, func(api platform.RendererPreference) error {
-		if api == platform.RendererVulkan {
-			return graphicsStartupError{vkErr}
-		}
-		return graphicsStartupError{dxErr}
-	})
-	if !errors.Is(err, vkErr) || !errors.Is(err, dxErr) {
-		t.Fatalf("startup error lost a renderer failure: %v", err)
 	}
 }
