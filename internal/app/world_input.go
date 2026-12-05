@@ -69,7 +69,9 @@ func (a *App) worldControls(in *platform.Input, w, h int) platform.Input {
 		if captured {
 			return controls
 		}
-		in = &controls
+		// Keep the physical edges separate from the outgoing world click.
+		menuInput := controls
+		in = &menuInput
 	}
 	if a.personalMarket.modal() && a.updatePersonalMarketModal(in, w, h) {
 		return platform.Input{MouseX: in.MouseX, MouseY: in.MouseY, SuppressAutoRun: true}

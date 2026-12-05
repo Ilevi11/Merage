@@ -106,6 +106,21 @@ func TestBottomOptionsButtonToggles(t *testing.T) {
 	}
 }
 
+func TestOptionsOpenLetsWorldClickThroughOnce(t *testing.T) {
+	a := inputApp()
+	a.screen = screenWorld
+	a.openGameMenu()
+
+	press := platform.Input{MouseX: 10, MouseY: 400, Pressed: true, MouseDown: true}
+	if !a.worldControls(&press, 1024, 768).Clicked {
+		t.Fatal("world press did not produce a click")
+	}
+	release := platform.Input{MouseX: press.MouseX, MouseY: press.MouseY, Clicked: true}
+	if a.worldControls(&release, 1024, 768).Clicked {
+		t.Fatal("release produced a second world click")
+	}
+}
+
 func TestOpenInventoryAllowsWorldKeysAndActionBar(t *testing.T) {
 	a := inputApp()
 	a.inventory.open = true
