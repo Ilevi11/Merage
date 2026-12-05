@@ -7,6 +7,7 @@ import (
 	"github.com/Spelunkern/Shaiya-GX/internal/proto"
 	"github.com/Spelunkern/Shaiya-GX/internal/render"
 	"github.com/Spelunkern/Shaiya-GX/internal/ui"
+	"slices"
 	"testing"
 )
 
@@ -472,14 +473,48 @@ func TestPersonalWindowFocusOrder(t *testing.T) {
 
 	// Opening and grabbing both bring an entry to the front and shift the
 	// ones that were in front of it back one place.
-	*a.personalStack() = [stackedWindows]uint8{layerQuickPotions, layerRevolver, layerMinimap, layerTarget, layerHUD, layerBar2, layerBar1, layerBar0, personalInventory, personalSkills, personalSubActions, personalStatus, personalQuest, personalGuild}
-	a.raisePersonal(personalInventory)
-	if order := *a.personalStack(); order != [stackedWindows]uint8{layerQuickPotions, layerRevolver, layerMinimap, layerTarget, layerHUD, layerBar2, layerBar1, layerBar0, personalSkills, personalSubActions, personalStatus, personalQuest, personalGuild, personalInventory} {
-		t.Fatal("opening order", order)
+	before := *a.personalStack()
+	a.raisePersonal(personalSkills)
+	after := *a.personalStack()
+	if after[stackedWindows-1] != personalSkills {
+		t.Fatal("raised skills are not in front", after)
 	}
-	a.focusPersonal(personalSkills)
-	if order := *a.personalStack(); order != [stackedWindows]uint8{layerQuickPotions, layerRevolver, layerMinimap, layerTarget, layerHUD, layerBar2, layerBar1, layerBar0, personalSubActions, personalStatus, personalQuest, personalGuild, personalInventory, personalSkills} {
-		t.Fatal("grab order", order)
+	var rest []uint8
+	for _, id := range before {
+		if id != personalSkills {
+			rest = append(rest, id)
+		}
+	}
+	if !slices.Equal(rest, after[:stackedWindows-1]) {
+		t.Fatal("the others did not keep their order", before, after)
+	}
+}
+
+// The options and party windows share the order; the options window only
+// takes the pointer where it is in front.
+func TestOptionsAndPartyShareFocusOrder(t *testing.T) {
+	a := inputApp()
+	a.screen = screenWorld
+	a.openGameMenu()
+	if order := *a.personalStack(); order[stackedWindows-1] != personalOptions {
+		t.Fatal("opened options are not in front", order)
+	}
+	mx, my := a.gameMenu.Origin(1024, 768)
+	a.inventory.open = true
+	a.inventoryUI.Position.Move(mx, my, 1024, 768, ui.InventoryWidth, ui.InventoryHeight)
+	if !a.menuBlocksPointer(mx+5, my+5, 1024, 768) {
+		t.Fatal("options in front do not take the pointer")
+	}
+	a.raisePersonal(personalInventory)
+	if a.menuBlocksPointer(mx+5, my+5, 1024, 768) {
+		t.Fatal("options behind the inventory still take the pointer")
+	}
+	if top := a.topPersonalAt(mx+5, my+5, 1024, 768); top != personalInventory {
+		t.Fatal("inventory is not in front of the options", top)
+	}
+	order := *a.personalStack()
+	if slices.Index(order[:], personalParty) > slices.Index(order[:], layerMinimap) {
+		t.Fatal("the party list should start behind the minimap", order)
 	}
 }
 

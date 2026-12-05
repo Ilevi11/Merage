@@ -424,7 +424,6 @@ func (a *App) drawCharacters(w, h int) {
 		a.drawMapLabels(w, h)
 		a.drawBuffs(w, h)
 		a.drawBuffTooltip(w, h)
-		a.drawParty(w, h)
 		a.drawChat(w, h)
 		a.drawEvolutionBar(w, h)
 		a.drawQuestTracker(w, h)
@@ -496,9 +495,12 @@ func (a *App) drawCharacters(w, h int) {
 		}
 	}
 	if a.menuOpen && a.gameMenu != nil {
-		a.gameMenu.Draw(a.sprites, a.font, w, h, a.white)
+		if !a.menuDrawn { // outside the world it stays above everything
+			a.gameMenu.Draw(a.sprites, a.font, w, h, a.white)
+		}
 		a.menuConfirm.Draw(a.sprites, a.font, w, h)
 	}
+	a.menuDrawn = false
 	if a.relogMessage != nil {
 		a.relogMessage.Draw(a.sprites, a.font, w, h)
 	}

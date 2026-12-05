@@ -408,8 +408,13 @@ var personalSlots = map[int][]int{
 	11: {personalSkills, layerBar0, layerBar1, layerBar2}, // the book and its bars
 	12: {},                                                // updateInspect
 	13: {personalInventory},
-	19: {layerHUD, layerTarget}, // updateHUDPointer
-	22: {layerMinimap},          // updateMinimap
+	14: {},                                               // updateDuel, drawn behind the stack
+	15: {},                                               // updateExchange
+	16: {},                                               // updateShop
+	17: {},                                               // updateQuestTracker
+	19: {layerHUD, layerTarget},                          // updateHUDPointer
+	22: {layerMinimap},                                   // updateMinimap
+	23: {personalParty, personalRaidGrid, personalUnion}, // updatePartyPointer
 }
 
 // ownsLayer reports whether a stack entry is one of an update's own.

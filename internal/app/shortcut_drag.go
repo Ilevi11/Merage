@@ -70,7 +70,7 @@ func (a *App) barCovered(in *platform.Input, w, h int) bool {
 	if stackTop >= 0 && stackTop < layerHUD {
 		return true
 	}
-	if a.questTracker.open && a.questTrackerUI != nil {
+	if a.questTracker.open && a.questTrackerUI != nil && stackTop < layerHUD {
 		x, y := a.questTrackerUI.Origin(w, h)
 		if pointInside(in, x, y, ui.QuestTrackerWidth, ui.QuestTrackerHeight) {
 			return true

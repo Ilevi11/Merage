@@ -216,21 +216,18 @@ func (a *App) updateWindowDrag(in *platform.Input, w, h int) bool {
 			return pointInside(in, x, y, ui.InventoryWidth, ui.InventoryHeight), false
 		},
 	}
-	order := *a.personalStack()
+	// Only the frontmost stacked entry under the pointer may take the press;
+	// the party windows and screen pieces start their own drags below.
 	stackTop := a.topPersonalAt(in.MouseX, in.MouseY, w, h)
-	// A screen piece in front of the windows here takes the press itself.
-	for i := len(order) - 1; i >= 0 && stackTop < layerHUD; i-- {
-		if personal[order[i]] == nil {
-			continue
-		}
-		if inside, started := personal[order[i]](); started {
-			a.focusPersonal(order[i])
+	if stackTop >= 0 && personal[stackTop] != nil {
+		if inside, started := personal[stackTop](); started {
+			a.focusPersonal(uint8(stackTop))
 			return true
 		} else if inside {
 			return false
 		}
 	}
-	if a.inspect.open && a.inspectUI != nil {
+	if a.inspect.open && a.inspectUI != nil && stackTop < 0 {
 		x, y := a.inspectUI.Origin(w, h)
 		if start(&a.inspectUI.Position, x, y, ui.InspectWidth, ui.InspectHeight, 20, 193) {
 			return true
@@ -377,7 +374,7 @@ func (a *App) updateWindowDrag(in *platform.Input, w, h int) bool {
 			return false
 		}
 	}
-	if a.questTracker.open && a.questTrackerUI != nil {
+	if a.questTracker.open && a.questTrackerUI != nil && stackTop < 0 { // drawn behind the stack
 		q := a.questTrackerUI
 		x, y := q.Origin(w, h)
 		// 0x4dc540 falls through to the native frame drag (0x526f30).
@@ -444,7 +441,8 @@ func (a *App) updateWindowDrag(in *platform.Input, w, h int) bool {
 			return true
 		}
 	}
-	if members := a.state.Party.Members; a.partyUI != nil && !a.state.Party.Raid && len(members) > 0 {
+	partyFront := func(window int) bool { return stackTop < 0 || stackTop == window }
+	if members := a.state.Party.Members; a.partyUI != nil && !a.state.Party.Raid && len(members) > 0 && partyFront(personalParty) {
 		// Rows stay clickable: a press that never moves selects the member,
 		// moving more than a few pixels drags the whole list.
 		x, y := a.partyUI.Origin(w, h, len(members))
@@ -456,7 +454,7 @@ func (a *App) updateWindowDrag(in *platform.Input, w, h int) bool {
 			return true
 		}
 	}
-	if a.partyUI != nil && a.raidGridShown() && !a.unionConfigCovers(in, w, h) {
+	if a.partyUI != nil && a.raidGridShown() && partyFront(personalRaidGrid) {
 		x, y := a.partyUI.RaidGridOrigin(w, h)
 		if pointInside(in, x, y, ui.RaidWindowWidth, ui.RaidGridHeight) {
 			slot := a.partyUI.RaidGridSlotAt(w, h, in.MouseX, in.MouseY)
@@ -477,7 +475,7 @@ func (a *App) updateWindowDrag(in *platform.Input, w, h int) bool {
 			return true
 		}
 	}
-	if a.partyUI != nil && a.state.Party.Raid && !a.unionConfigCovers(in, w, h) {
+	if a.partyUI != nil && a.state.Party.Raid && partyFront(personalParty) {
 		// The raid's side list moves like the party list: a press that never
 		// moves selects the member, a drag takes the whole list.
 		x, y := a.partyUI.RaidCompactOrigin(w, h)
@@ -505,7 +503,7 @@ func (a *App) updateWindowDrag(in *platform.Input, w, h int) bool {
 			return true
 		}
 	}
-	if a.partyUI != nil && a.unionConfigOpen() {
+	if a.partyUI != nil && a.unionConfigOpen() && partyFront(personalUnion) {
 		x, y := a.partyUI.RaidOrigin(w, h)
 		if start(&a.partyUI.RaidPosition, x, y, ui.RaidWidth, ui.RaidHeight, 20, 520) {
 			return true
@@ -711,11 +709,6 @@ func (a *App) saveUILayout() {
 	if err != nil {
 		log.Printf("save UI layout: %v", err)
 	}
-}
-
-// unionConfigCovers: the raid window sits over the side list when they overlap.
-func (a *App) unionConfigCovers(in *platform.Input, w, h int) bool {
-	return a.unionConfigOpen() && a.partyUI.RaidInside(w, h, in.MouseX, in.MouseY)
 }
 
 // messageBoxAt reports a visible message box under the point.

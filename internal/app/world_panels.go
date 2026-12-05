@@ -107,7 +107,8 @@ func (a *App) personalPanelMask() uint8 {
 }
 
 // Windows sharing one stacking order. The first four are the personal
-// windows in personalPanelMask order; from layerHUD on they are the movable
+// windows in personalPanelMask order; entries before layerHUD cover the
+// screen pieces behind them. From layerHUD on they are the movable
 // screen pieces, which Game.exe keeps in the same window list (UI manager
 // +0x17c status frame, +0x180 target, +0x188/+0x18c skill bars, +0x198
 // minimap, +0x194 quick potions).
@@ -118,6 +119,10 @@ const (
 	personalStatus
 	personalQuest
 	personalGuild
+	personalOptions  // UI manager +0x178
+	personalParty    // party list, or the raid's side list (+0x36c, +0x370)
+	personalRaidGrid // the raid grid
+	personalUnion    // the 30-member union window (+0x368)
 	layerHUD
 	layerTarget
 	layerMinimap
@@ -176,8 +181,29 @@ func (a *App) stackedFrames(w, h int) [stackedWindows]personalFrame {
 	if a.guild.open && a.guildUI != nil {
 		frames[personalGuild] = personalFrame{&a.guildUI.Position, a.guildUI.Origin, ui.GuildWidth, ui.GuildHeight}
 	}
+	if a.menuOpen && a.gameMenu != nil && a.screen == screenWorld {
+		width, height := a.gameMenu.Size()
+		frames[personalOptions] = personalFrame{&a.gameMenu.Position, a.gameMenu.Origin, width, height}
+	}
 	if a.state == nil || a.wv == nil || a.worldUIHidden() {
 		return frames
+	}
+	if a.partyUI != nil {
+		if p := &a.state.Party; p.Raid {
+			height := 6 * ui.PartyRowHeight
+			if a.partyUI.RaidCompactGroups() {
+				height += 24
+			}
+			frames[personalParty] = personalFrame{&a.partyUI.RaidCompactPosition, a.partyUI.RaidCompactOrigin, ui.RaidCompactWidth, height}
+		} else if n := len(p.Members); n > 0 {
+			frames[personalParty] = personalFrame{&a.partyUI.Position, func(w, h int) (int, int) { return a.partyUI.Origin(w, h, n) }, ui.PartyWidth, n * ui.PartyRowHeight}
+		}
+		if a.raidGridShown() {
+			frames[personalRaidGrid] = personalFrame{&a.partyUI.RaidGridPosition, a.partyUI.RaidGridOrigin, ui.RaidWindowWidth, ui.RaidGridHeight}
+		}
+		if a.unionConfigOpen() {
+			frames[personalUnion] = personalFrame{&a.partyUI.RaidPosition, a.partyUI.RaidOrigin, ui.RaidWidth, ui.RaidHeight}
+		}
 	}
 	if a.hud != nil {
 		frames[layerHUD] = personalFrame{&a.hud.Position, a.hud.Origin, 213, 114}
@@ -229,7 +255,9 @@ func (a *App) revolverBounds(w, h int) ui.RevolverBox {
 func (a *App) personalStack() *[stackedWindows]uint8 {
 	if !a.personalOrderSet {
 		// Screen pieces start behind every window, as in Game.exe's list.
-		a.personalOrder = [stackedWindows]uint8{layerQuickPotions, layerRevolver, layerMinimap, layerTarget, layerHUD, layerBar2, layerBar1, layerBar0, personalInventory, personalSkills, personalSubActions, personalStatus, personalQuest, personalGuild}
+		// The party windows sit behind the minimap there, options behind
+		// the other windows.
+		a.personalOrder = [stackedWindows]uint8{layerQuickPotions, layerRevolver, personalRaidGrid, personalParty, personalUnion, layerMinimap, layerTarget, layerHUD, layerBar2, layerBar1, layerBar0, personalOptions, personalInventory, personalSkills, personalSubActions, personalStatus, personalQuest, personalGuild}
 		a.personalOrderSet = true
 	}
 	return &a.personalOrder
@@ -346,6 +374,10 @@ func (a *App) drawStacked(w, h int) {
 	if a.actionBar != nil {
 		slots = a.actionBarSlots()
 	}
+	if a.partyUI != nil {
+		a.prepareMemberBuffs()
+		defer a.drawMemberBuffTooltip()
+	}
 	for _, window := range a.personalStack() {
 		switch window {
 		case personalInventory:
@@ -366,6 +398,13 @@ func (a *App) drawStacked(w, h int) {
 			a.drawQuestLog(w, h)
 		case personalGuild:
 			a.drawGuild(w, h)
+		case personalOptions:
+			if a.menuOpen && a.gameMenu != nil {
+				a.gameMenu.Draw(a.sprites, a.font, w, h, a.white)
+				a.menuDrawn = true
+			}
+		case personalParty, personalRaidGrid, personalUnion:
+			a.drawPartyPart(window, w, h)
 		case layerHUD:
 			if a.hud != nil {
 				a.hud.DrawPlayer(a.sprites, a.font, a.hudView)
@@ -390,4 +429,16 @@ func (a *App) drawStacked(w, h int) {
 	if a.actionBar != nil {
 		a.queueActionTooltip(w, h)
 	}
+}
+
+// stackInput is the input for one stacked window of an update that handles
+// several: where another stacked entry is in front, the pointer is moved
+// away so the press goes to that one.
+func (a *App) stackInput(in *platform.Input, window uint8, w, h int) *platform.Input {
+	if top := a.topPersonalAt(in.MouseX, in.MouseY, w, h); top < 0 || top == int(window) {
+		return in
+	}
+	hidden := *in
+	hidden.MouseX, hidden.MouseY = -1<<20, -1<<20
+	return &hidden
 }
