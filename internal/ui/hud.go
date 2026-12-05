@@ -105,8 +105,9 @@ func (h *HUD) Draw(s *render.Sprites, f *Font, state HUDState) {
 		drawResourceText(s, numbers, text, float32(left-1), float32(top-1), 1, 128)
 	}
 
+	// The frame stays without a target; only its contents need one.
+	s.DrawImage(h.target, float32(tx), float32(ty+8))
 	if state.TargetName != "" {
-		s.DrawImage(h.target, float32(tx), float32(ty+8))
 		tint := state.TargetColor
 		if tint[3] == 0 {
 			tint = white
