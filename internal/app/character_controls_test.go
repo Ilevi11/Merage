@@ -79,6 +79,38 @@ func TestDiagonalMovementKeepsHeadingWhileCameraTurns(t *testing.T) {
 	}
 }
 
+func TestStrafeKeepsHeadingWhileRightDragTurnsCamera(t *testing.T) {
+	for _, tc := range []struct {
+		key  string
+		side float32
+	}{
+		{key: "Q", side: -1},
+		{key: "E", side: 1},
+	} {
+		t.Run(tc.key, func(t *testing.T) {
+			a := inputApp()
+			v := a.wv
+			v.facing = render.V3{0, 0, 1}
+			v.eye = render.V3{0, 2, -5}
+			v.moving, v.motion, v.sendT = true, 1, 1 // No movement packet is due.
+			want := render.V3{tc.side, 0, 0}
+			for frame := range 30 {
+				start := v.pos
+				in := platform.Input{Down: tc.key, RightDown: true, MouseLook: true, MouseDX: 40}
+				a.updateWorld(&in, 1.0/60)
+				moved := v.pos.Sub(start)
+				moved[1] = 0
+				if moved.Len() < .0001 || moved.Norm().Sub(want).Len() > .001 {
+					t.Fatalf("frame %d: strafe moved %v, want along %v", frame, moved, want)
+				}
+				if v.facing.Sub(render.V3{0, 0, 1}).Len() > .001 {
+					t.Fatalf("frame %d: camera drag turned the character to %v", frame, v.facing)
+				}
+			}
+		})
+	}
+}
+
 func TestGameMenuKeepsMovementAndOwnsOnlyItsPointer(t *testing.T) {
 	a := inputApp()
 	a.wv.autoRun, a.wv.travel = true, true
