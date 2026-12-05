@@ -133,6 +133,7 @@ func TestHUDPresentationGL(t *testing.T) {
 	gl.Clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT)
 	a.sprites.Begin(1024, 768)
 	a.drawSkills(1024, 768)
+	a.drawActionBar(1024, 768) // the bars are their own windows
 	x, y := a.actionBar.SlotOrigin(0, 1024, 768)
 	a.lastMouseX, a.lastMouseY = x+5, y+5
 	a.queueActionTooltip(1024, 768)

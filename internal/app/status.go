@@ -21,6 +21,7 @@ func (a *App) toggleStatus() {
 		a.statusUI.Clear()
 	}
 	if a.status.open {
+		a.raisePersonal(personalStatus)
 		a.skills.assign = nil
 	}
 }

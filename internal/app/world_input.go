@@ -206,6 +206,9 @@ func (a *App) worldControls(in *platform.Input, w, h int) platform.Input {
 	}
 	if !captured {
 		captured = a.updateWindowDrag(in, w, h)
+		if captured && in.Pressed {
+			a.focusDragged(w, h)
+		}
 	}
 	if !captured {
 		captured = a.updateBlacksmithDrag(in, w, h)
@@ -228,11 +231,18 @@ func (a *App) worldControls(in *platform.Input, w, h int) platform.Input {
 
 	rightWindow, wheelZoom := false, false
 	a.skills.barPointer = false
+	stackTop := a.topPersonalAt(in.MouseX, in.MouseY, w, h)
 	for index, update := range []func(*platform.Input, int, int) bool{a.updateDropDialog, a.updateMall, a.updatePersonalMarket, a.updateGuild, a.updateEvolutionBar, a.updateQuickPotions, a.updateRevolver, a.updateBarEditing, a.updateQuestLog, a.updateStatus, a.updateSubActions, a.updateSkills, a.updateInspect, a.updateInventory, a.updateDuel, a.updateExchange, a.updateShop, a.updateQuestTracker, a.updateBottom, a.updateHUDPointer, a.updateChatPointer, a.updateBuffs, a.updateMinimap, a.updatePartyPointer} {
 		if captured {
 			break
 		}
 		input := *in
+		owned, stacked := personalSlots[index]
+		if stacked && v.uiLeft != index+1 && stackTop >= 0 && !ownsLayer(owned, stackTop) {
+			// A stacked window or screen piece (or the inspect window below
+			// them) under a frontmost one does not see the pointer there.
+			input.MouseX, input.MouseY = -1<<20, -1<<20
+		}
 		if in.Clicked && !in.Pressed && v.uiLeft != index+1 {
 			// Keep the release as a hit-test event, but only its original
 			// owner may activate a control. This also blocks click-through.
@@ -243,6 +253,9 @@ func (a *App) worldControls(in *platform.Input, w, h int) platform.Input {
 			captured = true
 			if in.Pressed {
 				v.uiLeft = index + 1
+			}
+			if stacked && stackTop >= 0 && ownsLayer(owned, stackTop) && (in.Pressed || in.RightPressed) {
+				a.focusPersonal(uint8(stackTop))
 			}
 			rightWindow = index < len(rightDragWindows) && rightDragWindows[index]
 			// The skill bar shares the skill book's update but has no scrollbar.
@@ -379,4 +392,32 @@ var wheelZoomPanels = []bool{
 	true,  // updateBuffs
 	false, // updateMinimap: zooms the map
 	true,  // updatePartyPointer
+}
+
+// personalSlots maps worldControls' panel update positions to the stacked
+// windows and screen pieces each one handles; the inspect window (no
+// entries) stays below all of them.
+var personalSlots = map[int][]int{
+	3:  {personalGuild},
+	5:  {layerQuickPotions},               // updateQuickPotions
+	6:  {layerRevolver},                   // updateRevolver
+	7:  {layerBar0, layerBar1, layerBar2}, // updateBarEditing
+	8:  {personalQuest},
+	9:  {personalStatus},
+	10: {personalSubActions},
+	11: {personalSkills, layerBar0, layerBar1, layerBar2}, // the book and its bars
+	12: {},                                                // updateInspect
+	13: {personalInventory},
+	19: {layerHUD, layerTarget}, // updateHUDPointer
+	22: {layerMinimap},          // updateMinimap
+}
+
+// ownsLayer reports whether a stack entry is one of an update's own.
+func ownsLayer(owned []int, layer int) bool {
+	for _, id := range owned {
+		if id == layer {
+			return true
+		}
+	}
+	return false
 }

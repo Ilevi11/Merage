@@ -70,9 +70,15 @@ func progress(value, start, end uint32) float32 {
 }
 
 func (h *HUD) Draw(s *render.Sprites, f *Font, state HUDState) {
+	h.DrawPlayer(s, f, state)
+	h.DrawTarget(s, f, state)
+}
+
+// DrawPlayer draws the status frame (name, level, HP/MP/SP); native 0x509f10
+// is a window of its own, separate from the target frame.
+func (h *HUD) DrawPlayer(s *render.Sprites, f *Font, state HUDState) {
 	// Phoenix ep4_ui.gd::player: root (8,8), fixed label rectangles.
 	x, y := h.Origin(state.ViewportW, state.ViewportH)
-	tx, ty := h.TargetOrigin(state.ViewportW, state.ViewportH)
 	s.DrawImage(h.status, float32(x), float32(y))
 	for i, pool := range []Resource{state.HP, state.MP, state.SP} {
 		n := progress(pool.Current, 0, pool.Max)
@@ -104,7 +110,11 @@ func (h *HUD) Draw(s *render.Sprites, f *Font, state HUDState) {
 		left, top := x+135-len(text)*5/2, y+[]int{41, 58, 73}[i]
 		drawResourceText(s, numbers, text, float32(left-1), float32(top-1), 1, 128)
 	}
+}
 
+// DrawTarget draws the target frame (native window 0x50a2e0).
+func (h *HUD) DrawTarget(s *render.Sprites, f *Font, state HUDState) {
+	tx, ty := h.TargetOrigin(state.ViewportW, state.ViewportH)
 	if state.TargetName != "" {
 		s.DrawImage(h.target, float32(tx), float32(ty+8))
 		tint := state.TargetColor

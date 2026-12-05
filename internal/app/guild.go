@@ -290,6 +290,7 @@ func (a *App) toggleGuild() {
 	a.playUISound("ui_window.ogg") // native 0x48cxxx: opening or closing a window
 	a.guild.open = !a.guild.open
 	if a.guild.open {
+		a.raisePersonal(personalGuild)
 		a.guildUI.GradeOpen = true
 		a.questLog.open = false
 		a.guild.etinRequestedFor = 0

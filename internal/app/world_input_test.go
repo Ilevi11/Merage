@@ -439,3 +439,101 @@ func TestWheelZoomsCameraOverWindowsThatDoNotScroll(t *testing.T) {
 		t.Fatal("panel tables out of step", len(wheelZoomPanels), len(rightDragWindows))
 	}
 }
+
+// The personal window last opened or clicked is drawn on top and owns the
+// pointer where it overlaps another one.
+func TestPersonalWindowFocusOrder(t *testing.T) {
+	a := inputApp()
+	a.status.open, a.inventory.open = true, true
+	a.statusUI.Position.Move(300, 100, 1024, 768, ui.StatusWidth, ui.StatusHeight)
+	a.inventoryUI.Position.Move(320, 120, 1024, 768, ui.InventoryWidth, ui.InventoryHeight)
+	if top := a.topPersonalAt(340, 140, 1024, 768); top != personalStatus {
+		t.Fatal("status should start above inventory", top)
+	}
+	a.raisePersonal(personalInventory)
+	if top := a.topPersonalAt(340, 140, 1024, 768); top != personalInventory {
+		t.Fatal("raised inventory is not on top", top)
+	}
+	if order := *a.personalStack(); order[stackedWindows-1] != personalInventory {
+		t.Fatal("stack order", order)
+	}
+	a.worldControls(&platform.Input{MouseX: 340, MouseY: 140, Pressed: true, MouseDown: true}, 1024, 768)
+	if owner := a.windowDrag.position; owner != nil && owner != &a.inventoryUI.Position || owner == nil && a.wv.uiLeft != 14 { // updateInventory
+		t.Fatal("press in the overlap did not go to the inventory", a.wv.uiLeft)
+	}
+	a.worldControls(&platform.Input{MouseX: 340, MouseY: 140, Clicked: true}, 1024, 768)
+
+	// Clicking the status window where it is not covered brings it back up.
+	sx, sy := a.statusUI.Origin(1024, 768)
+	a.worldControls(&platform.Input{MouseX: sx + 5, MouseY: sy + 5, Pressed: true, MouseDown: true}, 1024, 768)
+	if top := a.topPersonalAt(340, 140, 1024, 768); top != personalStatus {
+		t.Fatal("clicked status did not come to the front", top)
+	}
+
+	// Opening and grabbing both bring an entry to the front and shift the
+	// ones that were in front of it back one place.
+	*a.personalStack() = [stackedWindows]uint8{layerQuickPotions, layerRevolver, layerMinimap, layerTarget, layerHUD, layerBar2, layerBar1, layerBar0, personalInventory, personalSkills, personalSubActions, personalStatus, personalQuest, personalGuild}
+	a.raisePersonal(personalInventory)
+	if order := *a.personalStack(); order != [stackedWindows]uint8{layerQuickPotions, layerRevolver, layerMinimap, layerTarget, layerHUD, layerBar2, layerBar1, layerBar0, personalSkills, personalSubActions, personalStatus, personalQuest, personalGuild, personalInventory} {
+		t.Fatal("opening order", order)
+	}
+	a.focusPersonal(personalSkills)
+	if order := *a.personalStack(); order != [stackedWindows]uint8{layerQuickPotions, layerRevolver, layerMinimap, layerTarget, layerHUD, layerBar2, layerBar1, layerBar0, personalSubActions, personalStatus, personalQuest, personalGuild, personalInventory, personalSkills} {
+		t.Fatal("grab order", order)
+	}
+}
+
+// Screen pieces share the windows' order: they start behind the windows and
+// come in front when grabbed, and the skill bars keep their own places.
+func TestScreenPiecesShareFocusOrder(t *testing.T) {
+	a := inputApp()
+	a.inventory.open = true
+	qx, qy := ui.QuickPotionOrigin(a.quickPotions.Position, 1024, 768)
+	a.inventoryUI.Position.Move(qx-10, qy-300, 1024, 768, ui.InventoryWidth, ui.InventoryHeight)
+	px, py := qx+5, qy+5
+	if top := a.topPersonalAt(px, py, 1024, 768); top != personalInventory {
+		t.Fatal("windows should start in front of the quick potions", top)
+	}
+	if !a.barCovered(&platform.Input{MouseX: px, MouseY: py}, 1024, 768) {
+		t.Fatal("the inventory in front does not cover the quick potions")
+	}
+	a.focusPersonal(layerQuickPotions)
+	if top := a.topPersonalAt(px, py, 1024, 768); top != layerQuickPotions {
+		t.Fatal("grabbed quick potions are not in front", top)
+	}
+	if a.barCovered(&platform.Input{MouseX: px, MouseY: py}, 1024, 768) {
+		t.Fatal("the inventory behind still covers the quick potions")
+	}
+	before := *a.personalStack()
+	a.raisePersonal(personalSkills)
+	for i, id := range *a.personalStack() {
+		if id >= layerBar0 && id <= layerBar2 && before[i] != id {
+			t.Fatal("raising the skill book moved a skill bar", *a.personalStack())
+		}
+	}
+}
+
+// The guild window shares the stacking order with the personal windows.
+func TestGuildWindowSharesFocusOrder(t *testing.T) {
+	a := inputApp()
+	guild, err := ui.NewGuildPanel(inputTextures{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	a.guildUI = guild
+	a.guild.open, a.inventory.open = true, true
+	a.guildUI.Position.Move(300, 100, 1024, 768, ui.GuildWidth, ui.GuildHeight)
+	a.inventoryUI.Position.Move(320, 120, 1024, 768, ui.InventoryWidth, ui.InventoryHeight)
+	if top := a.topPersonalAt(340, 140, 1024, 768); top != personalGuild {
+		t.Fatal("guild should start above inventory", top)
+	}
+	a.focusPersonal(personalInventory)
+	if top := a.topPersonalAt(340, 140, 1024, 768); top != personalInventory {
+		t.Fatal("clicked inventory is not above the guild", top)
+	}
+	a.guild.open = false
+	a.toggleGuild()
+	if top := a.topPersonalAt(340, 140, 1024, 768); top != personalGuild {
+		t.Fatal("reopened guild is not on top", top)
+	}
+}

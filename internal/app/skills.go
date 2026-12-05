@@ -206,6 +206,9 @@ func (a *App) updateSkills(in *platform.Input, w, h int) bool {
 	}
 	x, y := a.skillBook.Origin(w, h)
 	captured := v.open && panelPointer(in, x, y, ui.SkillBookWidth, ui.SkillBookHeight)
+	if top := a.topPersonalAt(in.MouseX, in.MouseY, w, h); top >= layerBar0 && top <= layerBar2 {
+		captured = false // a skill bar brought in front of the book takes the pointer
+	}
 	if captured {
 		a.actionBar.Hover = -1
 	}
@@ -350,7 +353,6 @@ func (a *App) updateActions(in *platform.Input, w, h int) bool {
 }
 
 func (a *App) drawSkills(w, h int) {
-	a.drawActionBar(w, h)
 	if !a.skills.open {
 		return
 	}
@@ -545,6 +547,17 @@ func (a *App) useAction(index int) {
 }
 
 func (a *App) drawActionBar(w, h int) {
+	slots := a.actionBarSlots()
+	a.actionBar.Draw(a.sprites, a.font, a.white, w, h, slots, a.skills.heldActions)
+	a.queueActionTooltip(w, h)
+}
+
+// drawActionBarAt draws one bar in its place in the window stack.
+func (a *App) drawActionBarAt(bar int, slots *[ui.TotalActionSlots]ui.ActionSlot, w, h int) {
+	a.actionBar.DrawBar(bar, a.sprites, a.font, a.white, w, h, *slots, a.skills.heldActions)
+}
+
+func (a *App) actionBarSlots() [ui.TotalActionSlots]ui.ActionSlot {
 	var slots [ui.TotalActionSlots]ui.ActionSlot
 	for i, k := range a.skillBar() {
 		if k == nil {
@@ -586,8 +599,7 @@ func (a *App) drawActionBar(w, h int) {
 	for i := range slots {
 		slots[i].Pressed = a.skills.pressedUntil[i] > a.clock
 	}
-	a.actionBar.Draw(a.sprites, a.font, a.white, w, h, slots, a.skills.heldActions)
-	a.queueActionTooltip(w, h)
+	return slots
 }
 
 // skillCostValue is how a skill cost reads: a cost of 1 spends the whole pool,
