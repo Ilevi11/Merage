@@ -18,7 +18,6 @@ const vertexSize = int(unsafe.Sizeof(Vertex{}))
 
 // Mesh is an indexed triangle list on the GPU.
 type Mesh struct {
-	alternate        interface{ Close() }
 	CullBack         bool // World mesh contains authored coincident front/back faces.
 	minimum, maximum V3
 	boundsValid      bool
@@ -182,12 +181,6 @@ func (m *Mesh) Draw() {
 // only be deleted after their last resident world cell is gone.
 func (m *Mesh) Delete() {
 	if m == nil {
-		return
-	}
-	if m.alternate != nil {
-		m.alternate.Close()
-		m.alternate = nil
-		m.Count = 0
 		return
 	}
 	if m.vulkan != nil {

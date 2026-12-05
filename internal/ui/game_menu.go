@@ -65,7 +65,6 @@ type GameMenu struct {
 type ClientSettings struct {
 	DisplayMode                               platform.DisplayMode
 	ScreenMode                                platform.ScreenMode
-	Renderer                                  platform.RendererPreference
 	ChatRows                                  [2]int
 	ChatFilters                               uint8 `json:",omitempty"`
 	ChatTransparent                           bool  `json:",omitempty"`

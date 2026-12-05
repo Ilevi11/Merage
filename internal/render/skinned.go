@@ -38,7 +38,6 @@ const skinVertexStride = int(unsafe.Sizeof(SkinVertex{}))
 
 // SkinMesh is a skinned triangle list.
 type SkinMesh struct {
-	alternate     interface{ Close() }
 	vulkan        *vulkan.Mesh
 	vao, vbo, ebo uint32
 	Count         int32
@@ -98,11 +97,6 @@ func (m *SkinMesh) Delete() {
 	if m == nil {
 		return
 	}
-	if m.alternate != nil {
-		m.alternate.Close()
-		*m = SkinMesh{}
-		return
-	}
 	if m.vulkan != nil {
 		m.vulkan.Close()
 		*m = SkinMesh{}
@@ -120,11 +114,6 @@ func (m *SkinMesh) Delete() {
 
 // Skinner draws skinned meshes with the shared fragment stage.
 type Skinner struct {
-	dx11Close   func()
-	dx11Crowd   func(*Scene3D, []SkinGroup, []SkinInstance, *CrowdPalettes, float32) (int, error)
-	dx11Palette func([]M4) error
-	dx11Draw    func(*SkinMesh, *Texture, M4, dx11SceneState, float32, float32, bool) error
-
 	native                                             bool
 	nativeAmbient, nativeFade                          float32
 	nativePalette                                      int
@@ -203,7 +192,7 @@ func NewVulkanSkinner() *Skinner {
 }
 
 // CrowdInstancing reports whether this program can read batched poses.
-func (k *Skinner) CrowdInstancing() bool { return k.dx11Crowd != nil || k.native || k.uCrowdBase >= 0 }
+func (k *Skinner) CrowdInstancing() bool { return k.native || k.uCrowdBase >= 0 }
 
 func skinProgram(p, palette uint32) *Skinner {
 	u := func(n string) int32 { return gl.GetUniformLocation(p, gl.Str(n+"\x00")) }
@@ -214,7 +203,7 @@ func skinProgram(p, palette uint32) *Skinner {
 
 // Begin binds the program with the scene's camera, light and fog.
 func (k *Skinner) Begin(s *Scene3D, ambient float32) {
-	if k.dx11Draw != nil || k.native {
+	if k.native {
 		k.camera = s
 		k.view, k.projection = s.View, s.depthProjection(s.Proj)
 		k.nativeAmbient, k.opacity, k.nativeFade, k.nativePalette = ambient, 1, 0, 0
@@ -259,7 +248,7 @@ func (k *Skinner) SetWorld(world M4) {
 	mv := k.camera.modelView(world)
 	mvp := mv.Mul(k.projection)
 	k.uniformWorld, k.uniformView, k.uniformVP = world, mv, mvp
-	if k.dx11Draw != nil || k.native {
+	if k.native {
 		return
 	}
 	gl.UniformMatrix4fv(k.uWorld, 1, false, &k.uniformWorld[0])
@@ -270,12 +259,6 @@ func (k *Skinner) SetWorld(world M4) {
 // SetPalette selects the inverse-bind palette for subsequent parts.
 func (k *Skinner) SetPalette(bones []M4) {
 	n := min(len(bones), MaxBones)
-	if k.dx11Palette != nil {
-		if k.camera.dx11Error == nil {
-			k.camera.dx11Error = k.dx11Palette(bones[:n])
-		}
-		return
-	}
 	if k.native {
 		k.nativePalette = k.camera.vulkanFrame.AddSkinPalette(skinPaletteMatrices(bones[:n]))
 		return
@@ -289,10 +272,6 @@ func (k *Skinner) SetPalette(bones []M4) {
 func (k *Skinner) Delete() {
 	if k == nil {
 		return
-	}
-	if k.dx11Close != nil {
-		k.dx11Close()
-		k.dx11Close = nil
 	}
 	if k.palette == 0 {
 		return
@@ -325,15 +304,6 @@ func (k *Skinner) DrawTwoSided(m *SkinMesh, t *Texture, alphaRef float32) {
 
 func (k *Skinner) draw(m *SkinMesh, t *Texture, alphaRef float32, twoSided bool) {
 	if m.Count == 0 {
-		return
-	}
-	if k.dx11Draw != nil {
-		if k.camera.dx11Error == nil {
-			state := k.camera.dx11State(k.uniformWorld, k.uniformView, k.nativeAmbient, true, true)
-			state.corpseFade, state.replaceAlpha = k.nativeFade, true
-			state.shadow = k.camera.Shadow
-			k.camera.dx11Error = k.dx11Draw(m, t, k.uniformVP, state, alphaRef, k.opacity, twoSided)
-		}
 		return
 	}
 	if k.native {
@@ -369,7 +339,7 @@ func (k *Skinner) draw(m *SkinMesh, t *Texture, alphaRef float32, twoSided bool)
 // SetAmbient selects a part's native lighting. Cloak shoulders disable D3D
 // lighting and therefore use their texture at full brightness.
 func (k *Skinner) SetAmbient(ambient float32) {
-	if k.dx11Draw != nil || k.native {
+	if k.native {
 		k.nativeAmbient = ambient
 		return
 	}
@@ -379,7 +349,7 @@ func (k *Skinner) SetAmbient(ambient float32) {
 // SetOpacity applies a scoped ghost alpha; Begin restores opaque drawing.
 func (k *Skinner) SetOpacity(alpha float32) {
 	k.opacity = alpha
-	if k.dx11Draw != nil || k.native {
+	if k.native {
 		return
 	}
 	gl.Uniform1f(k.uOpacity, alpha)
@@ -391,7 +361,7 @@ func (k *Skinner) SetOpacity(alpha float32) {
 // SetCorpseFade keeps depth writes and opaque drawing, with no blending pass.
 func (k *Skinner) SetCorpseFade(fade float32) {
 	fade = min(1, max(0, fade))
-	if k.dx11Draw != nil || k.native {
+	if k.native {
 		k.nativeFade = fade
 		return
 	}

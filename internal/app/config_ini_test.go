@@ -6,15 +6,11 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/Spelunkern/Shaiya-GX/internal/platform"
 	"github.com/Spelunkern/Shaiya-GX/internal/ui"
 )
 
 func TestConfigINIRoundTripsEveryOption(t *testing.T) {
 	s := ui.DefaultClientSettings()
-	if platform.RendererConfigurable {
-		s.Renderer = platform.RendererDX11
-	}
 	s.DisplayMode.Width, s.DisplayMode.Height = 1360, 768
 	s.Music, s.Effects, s.Ambient = .25, .5, 0
 	s.Details, s.VisualDistance, s.Glow = 0, 1, 2
@@ -29,7 +25,7 @@ func TestConfigINIRoundTripsEveryOption(t *testing.T) {
 			t.Fatalf("missing %q in\n%s", want, raw)
 		}
 	}
-	if hasRenderer := strings.Contains(string(raw), "RENDERER=DX11"); hasRenderer != platform.RendererConfigurable {
+	if hasRenderer := strings.Contains(string(raw), "RENDERER="); hasRenderer {
 		t.Fatalf("renderer presence in saved CONFIG.INI = %t", hasRenderer)
 	}
 	got, err := decodeConfigINI(raw)
@@ -74,39 +70,11 @@ func TestConfigINIIsCreatedWithDefaults(t *testing.T) {
 }
 
 func TestConfigINIIgnoresLegacyGraphicsAPI(t *testing.T) {
-	settings, err := decodeConfigINI([]byte("[GX]\nAPI=4\nGRAPHICS_API=D3D12\nVSYNC=FALSE\n"))
+	settings, err := decodeConfigINI([]byte("[GX]\nAPI=4\nGRAPHICS_API=D3D12\nRENDERER=DX11\nVSYNC=FALSE\n"))
 	if err != nil || settings.VSync {
 		t.Fatalf("legacy API option blocked loading settings: %v", err)
 	}
-	if encoded := string(encodeConfigINI(settings)); strings.Contains(encoded, "\r\nAPI=") || strings.Contains(encoded, "\r\nGRAPHICS_API=") {
+	if encoded := string(encodeConfigINI(settings)); strings.Contains(encoded, "\r\nAPI=") || strings.Contains(encoded, "\r\nGRAPHICS_API=") || strings.Contains(encoded, "\r\nRENDERER=") {
 		t.Fatal("saving settings kept the retired API selector")
-	}
-}
-
-func TestStartupRendererReadsOnlyGraphicsPreference(t *testing.T) {
-	dir := t.TempDir()
-	t.Setenv("GX_CONFIG_DIR", dir)
-	fallback := platform.RendererVulkan
-	if platform.RendererConfigurable {
-		fallback = platform.RendererAuto
-	}
-	if renderer, err := StartupRenderer(); renderer != fallback || err != nil {
-		t.Fatalf("missing CONFIG.INI: renderer=%v error=%v", renderer, err)
-	}
-	dx11 := fallback
-	if platform.RendererConfigurable {
-		dx11 = platform.RendererDX11
-	}
-	for _, tc := range []struct {
-		ini  string
-		want platform.RendererPreference
-	}{{"dx11", dx11}, {"opengl", fallback}} {
-		raw := []byte("[VIDEO]\nSIZE_X=invalid\n[gx]\nrenderer=" + tc.ini + "\n")
-		if err := os.WriteFile(filepath.Join(dir, "CONFIG.INI"), raw, 0600); err != nil {
-			t.Fatal(err)
-		}
-		if renderer, err := StartupRenderer(); renderer != tc.want || err != nil {
-			t.Fatalf("saved renderer=%q got %v, error=%v; want %v", tc.ini, renderer, err, tc.want)
-		}
 	}
 }

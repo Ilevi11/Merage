@@ -9,66 +9,8 @@ import (
 )
 
 // Scene3D holds the shared 3D program and per-frame camera state.
-type dx11SceneState struct {
-	shadow                                            bool
-	world                                             M4
-	viewDepth, lightAmbient, fogStartColor, clipPlane [4]float32
-	fogEnd, corpseFade                                float32
-	lit, replaceAlpha, reverseDepth                   bool
-}
-
-type dx11Instance struct {
-	transform, world M4
-	viewDepth, tint  [4]float32
-}
-
-type dx11ModelStyle struct {
-	waterBackground                 *Texture
-	waterNormals                    [2]*Texture
-	waterTime                       float32
-	waterBelow                      bool
-	reflection                      *Texture
-	reflectionWeight                float32
-	shadowMode                      uint32
-	cullBack                        bool
-	instances                       []dx11Instance
-	scene                           dx11SceneState
-	lit, replaceAlpha               bool
-	effect                          bool
-	effectSource, effectDestination int32
-	effectRepeat                    bool
-	tint                            [4]float32
-	alphaRef                        float32
-	blend, additive, noDepth        bool
-	uvOffset                        [2]float32
-	lightmap                        *Texture
-	tileSize                        float32
-}
 
 type Scene3D struct {
-	dx11CopyColor       func(ScreenRegion, *Texture) (*Texture, error)
-	dx11NewWater        func(int, int) (*WaterTarget, error)
-	dx11NewShadow       func() (*ShadowMap, error)
-	dx11Capture         func(int, int, func()) (*Texture, error)
-	dx11InstanceData    []dx11Instance
-	dx11Viewport        func(int, int, int, int, func()) error
-	dx11Clear           func([4]float32) error
-	dx11Mesh            func([]Vertex, []uint32) (*Mesh, error)
-	dx11Sky             bool
-	dx11Instances       []M4
-	dx11TerrainOverlays func(*Mesh, []TerrainSplat, *Texture, *Texture, M4, dx11SceneState, []TerrainRange) (bool, error)
-	dx11Terrain         func(*Mesh, TerrainSplat, *Texture, *Texture, M4, dx11SceneState, bool, []TerrainRange) error
-	dx11Ranges          []TerrainRange
-	dx11PackedGeometry  bool
-	dx11MapBatch        func(*Scene3D, *MapBatch, bool) error
-	dx11ClothBatch      func(*Scene3D, [][4]float32, []clothGroup) error
-	dx11Model           func(*Mesh, *Texture, M4, dx11ModelStyle) error
-	dx11EffectQueue     func(*Scene3D, *Mesh, *Texture, []M4, [][4]float32, int32, int32, bool) bool
-	dx11EffectFlush     func(*Scene3D)
-	dx11SceneClose      func()
-	dx11Error           error
-	dx11Glow            func(int) error
-
 	LimitCrowdUploads     bool
 	coreEffectUploadBytes int
 
@@ -168,9 +110,8 @@ func NewScene3D() (*Scene3D, error) {
 }
 
 // UsesOpenGL33 reports whether this scene uses the compatibility renderer.
-func (s *Scene3D) UsesDX11() bool { return s != nil && s.dx11Model != nil }
 
-func (s *Scene3D) UsesOpenGL33() bool { return s.dx11Model == nil && !s.UsesVulkan() && gl.Core33 }
+func (s *Scene3D) UsesOpenGL33() bool { return !s.UsesVulkan() && gl.Core33 }
 
 // ResetCrowdUploads starts a new world frame's allowance for effect uploads.
 func (s *Scene3D) ResetCrowdUploads() { s.coreEffectUploadBytes = 0 }
@@ -180,9 +121,6 @@ func (s *Scene3D) ResetCrowdUploads() { s.coreEffectUploadBytes = 0 }
 func (s *Scene3D) Begin() {
 	s.worldUniformsValid = false
 	s.projection = s.depthProjection(s.Proj)
-	if s.dx11Model != nil {
-		return
-	}
 	if s.vulkanFrame != nil {
 		s.vulkanRaster = vulkan.MeshRaster{DepthTest: true, DepthWrite: true, ReverseZ: s.ReverseDepth && !s.Shadow}
 		return
@@ -209,7 +147,7 @@ func (s *Scene3D) Begin() {
 
 // End restores the 2D state.
 func (s *Scene3D) End() {
-	if s.dx11Model != nil || s.vulkanFrame != nil {
+	if s.vulkanFrame != nil {
 		return
 	}
 	gl.Disable(gl.CLIP_DISTANCE0)
@@ -221,10 +159,6 @@ func (s *Scene3D) End() {
 // DrawSolid draws a static coloured surface with the world's depth and fog.
 func (s *Scene3D) DrawSolid(m *Mesh, tint [4]float32) {
 	id := Identity()
-	if s.UsesDX11() {
-		s.submitDX11Model(m, nil, id, dx11ModelStyle{tint: tint, alphaRef: -1})
-		return
-	}
 	if s.vulkanFrame != nil {
 		s.queueVulkan(m, id, vulkanSceneStyle{mode: 5, alphaRef: -1, tint: tint})
 		return
@@ -242,19 +176,6 @@ func (s *Scene3D) DrawSolid(m *Mesh, tint [4]float32) {
 // alpha blending, fog and read-only scene depth.
 func (s *Scene3D) DrawWater(m *Mesh, t *Texture, tileSize float32, tint [4]float32) {
 	id := Identity()
-	if s.UsesDX11() {
-		style := dx11ModelStyle{tint: tint, alphaRef: -1, blend: true, tileSize: max(tileSize, 1)}
-		if target := s.WaterReflection; target != nil && target.Ready() {
-			style.reflection, style.reflectionWeight = target.nativeTexture, .1
-			style.waterBackground = s.waterBackground
-			style.waterNormals, style.waterTime, style.waterBelow = s.WaterNormals, s.WaterTime, s.WaterBelow
-			if s.WaterBelow {
-				style.reflectionWeight = .5
-			}
-		}
-		s.submitDX11Model(m, t, id, style)
-		return
-	}
 	if s.UsesVulkan() {
 		style := vulkanSceneStyle{mode: 6, tile: tileSize, tint: tint, blend: vulkan.MeshAlpha, noDepthWrite: true}
 		style.textures[0] = t
@@ -320,12 +241,6 @@ func (s *Scene3D) DrawModel(m *Mesh, t *Texture, world M4, alphaRef float32, ble
 
 // DrawEquipment uses the clockwise front faces of the native rigid item pass.
 func (s *Scene3D) DrawEquipment(m *Mesh, t *Texture, world M4, alphaRef float32, blend bool) {
-	if s.UsesDX11() {
-		if !s.meshOccluded(m, world) {
-			s.submitDX11Model(m, t, world, dx11ModelStyle{tint: [4]float32{1, 1, 1, 1}, alphaRef: alphaRef, blend: blend, lit: true, cullBack: true})
-		}
-		return
-	}
 	if s.vulkanFrame != nil {
 		s.drawVulkanModel(m, t, world, alphaRef, blend, true, true)
 		return
@@ -343,10 +258,6 @@ func (s *Scene3D) drawModel(m *Mesh, t *Texture, world M4, alphaRef float32, ble
 }
 
 func (s *Scene3D) drawVisibleModel(m *Mesh, t *Texture, world M4, alphaRef float32, blend, lit bool) {
-	if s.dx11Model != nil {
-		s.submitDX11Model(m, t, world, dx11ModelStyle{tint: [4]float32{1, 1, 1, 1}, alphaRef: alphaRef, blend: blend, lit: lit})
-		return
-	}
 	if s.vulkanFrame != nil {
 		s.drawVulkanModel(m, t, world, alphaRef, blend, lit, false)
 		return
@@ -370,10 +281,6 @@ func (s *Scene3D) drawVisibleModel(m *Mesh, t *Texture, world M4, alphaRef float
 
 // DrawTerrainLayer draws one layer pass: first opaque, later alpha-blended.
 func (s *Scene3D) DrawTerrainLayer(m *Mesh, layer TerrainSplat, light, layerBlocks *Texture, first bool) {
-	if s.dx11Terrain != nil {
-		s.submitDX11Terrain(m, layer, light, layerBlocks, first, nil)
-		return
-	}
 	if s.UsesVulkan() {
 		s.queueVulkanTerrain(m, layer, light, layerBlocks, first, nil)
 		return
@@ -443,7 +350,7 @@ func (t *Texture) SetWrap(repeat bool) {
 		return
 	}
 	t.repeat = repeat
-	if t.alternate != nil || t.vulkan != nil {
+	if t.vulkan != nil {
 		return
 	}
 	mode := int32(gl.CLAMP_TO_EDGE)
@@ -458,10 +365,6 @@ func (t *Texture) SetWrap(repeat bool) {
 // depth; EndSky restores the scene projection and depth.
 func (s *Scene3D) BeginSky() {
 	s.projection = s.depthProjection(s.SkyProj)
-	if s.UsesDX11() {
-		s.dx11Sky = true
-		return
-	}
 	if s.vulkanFrame != nil {
 		s.vulkanRaster.DepthTest, s.vulkanRaster.DepthWrite = false, false
 		return
@@ -473,10 +376,6 @@ func (s *Scene3D) BeginSky() {
 
 func (s *Scene3D) EndSky() {
 	s.projection = s.depthProjection(s.Proj)
-	if s.UsesDX11() {
-		s.dx11Sky = false
-		return
-	}
 	if s.vulkanFrame != nil {
 		s.vulkanRaster.DepthTest, s.vulkanRaster.DepthWrite = true, true
 		return
@@ -495,10 +394,6 @@ func (s *Scene3D) DrawUnlit(m *Mesh, t *Texture, world M4, alpha float32, uvOff 
 }
 
 func (s *Scene3D) DrawUnlitTint(m *Mesh, t *Texture, world M4, tint [4]float32, uvOff [2]float32) {
-	if s.UsesDX11() {
-		s.submitDX11Model(m, t, world, dx11ModelStyle{tint: tint, alphaRef: -1, blend: true, uvOffset: uvOff})
-		return
-	}
 	if s.vulkanFrame != nil {
 		style := vulkanSceneStyle{mode: 3, blend: vulkan.MeshAlpha, tint: tint, uv: uvOff}
 		style.textures[0] = t
@@ -524,10 +419,6 @@ func (s *Scene3D) drawLightmapped(m *Mesh, t, lm *Texture, visible bool) {
 		return
 	}
 	id := Identity()
-	if s.UsesDX11() {
-		s.submitDX11Model(m, t, id, dx11ModelStyle{tint: [4]float32{1, 1, 1, 1}, alphaRef: NativeWorldAlphaRef(true), lightmap: lm})
-		return
-	}
 	if s.vulkanFrame != nil {
 		style := vulkanSceneStyle{mode: 4, alphaRef: NativeWorldAlphaRef(true)}
 		style.textures[0], style.textures[1] = t, lm
@@ -547,10 +438,6 @@ func (s *Scene3D) drawLightmapped(m *Mesh, t, lm *Texture, visible bool) {
 // SRCALPHA/ONE. Blended draws do not write depth.
 func (s *Scene3D) DrawTinted(m *Mesh, t *Texture, world M4, tint [4]float32, blend, additive bool) {
 	if t == nil {
-		return
-	}
-	if s.UsesDX11() {
-		s.submitDX11Model(m, t, world, dx11ModelStyle{tint: tint, alphaRef: -1, blend: blend, additive: additive})
 		return
 	}
 	if s.vulkanFrame != nil {
@@ -656,9 +543,6 @@ func (s *Scene3D) applyDepthMode() {
 // SetReverseDepth scopes depth state without rebinding the drawing program.
 func (s *Scene3D) SetReverseDepth(enabled bool) {
 	s.ReverseDepth = enabled
-	if s.UsesDX11() {
-		return
-	}
 	if s.vulkanFrame != nil {
 		s.vulkanRaster.ReverseZ = enabled && !s.Shadow
 	} else {
@@ -673,10 +557,6 @@ func (s *Scene3D) DrawModelFaded(m *Mesh, t *Texture, world M4, alphaRef, opacit
 }
 func (s *Scene3D) drawModelFaded(m *Mesh, t *Texture, world M4, alphaRef, opacity float32, lit bool) {
 	if s.Shadow || s.meshOccluded(m, world) {
-		return
-	}
-	if s.UsesDX11() {
-		s.submitDX11Model(m, t, world, dx11ModelStyle{tint: [4]float32{1, 1, 1, opacity}, alphaRef: alphaRef, blend: true, lit: lit, replaceAlpha: true, cullBack: lit}) // unlit cloth is two-sided
 		return
 	}
 	if s.UsesVulkan() {
@@ -719,10 +599,6 @@ func (s *Scene3D) DrawClothOverlay(m *Mesh, t *Texture, world M4, tint [4]float3
 	if s.Shadow || s.meshOccluded(m, world) {
 		return
 	}
-	if s.UsesDX11() {
-		s.DrawUnlitTint(m, t, world, tint, [2]float32{})
-		return
-	}
 	if s.UsesVulkan() {
 		style := vulkanSceneStyle{mode: 3, blend: vulkan.MeshAlpha, tint: tint, noDepthWrite: true}
 		style.textures[0] = t
@@ -743,73 +619,4 @@ func (s *Scene3D) DrawCloth(m *Mesh, t *Texture, world M4, alphaRef, opacity flo
 	} else {
 		s.drawModel(m, t, world, alphaRef, false, false)
 	}
-}
-
-func (s *Scene3D) DX11Error() error { return s.dx11Error }
-
-// ApplyDX11Glow composites the world before drawing the interface.
-func (s *Scene3D) ApplyDX11Glow(level int) {
-	if s.dx11Error == nil && s.dx11Glow != nil && level > 0 {
-		s.dx11Error = s.dx11Glow(level)
-		if s.dx11Error == nil {
-			drawCalls += 3
-		}
-	}
-}
-
-func (s *Scene3D) submitDX11Model(mesh *Mesh, texture *Texture, world M4, style dx11ModelStyle) {
-	if s.dx11Error == nil {
-		style.noDepth = s.dx11Sky
-		if s.Shadow {
-			style.shadowMode, style.blend = 1, false
-		}
-		view := s.modelView(world)
-		style.scene = s.dx11State(world, view, s.Ambient, style.lit, !style.effect && (style.lit || style.alphaRef >= 0 || style.shadowMode == 2 || style.tileSize > 0 || texture == nil))
-		style.scene.replaceAlpha = style.replaceAlpha
-		s.dx11Error = s.dx11Model(mesh, texture, view.Mul(s.projection), style)
-	}
-}
-
-func (s *Scene3D) dx11State(world, view M4, ambient float32, lit, fog bool) dx11SceneState {
-	direction := s.LightDir.Norm().Scale(-1)
-	state := dx11SceneState{
-		world: world, viewDepth: [4]float32{view[2], view[6], view[10], view[14]},
-		lightAmbient: [4]float32{direction[0], direction[1], direction[2], ambient},
-		lit:          lit, reverseDepth: s.ReverseDepth && !s.Shadow,
-	}
-	if !s.dx11Sky {
-		state.clipPlane = s.ClipPlane
-		if fog {
-			state.fogStartColor = [4]float32{s.FogColor[0], s.FogColor[1], s.FogColor[2], s.FogStart}
-			state.fogEnd = s.FogEnd
-		}
-	}
-	return state
-}
-
-func (s *Scene3D) submitDX11Instances(mesh *Mesh, texture *Texture, worlds []M4, colors [][4]float32, style dx11ModelStyle) {
-	if len(worlds) == 0 || s.dx11Error != nil || mesh == nil || mesh.Count == 0 {
-		return
-	}
-	if len(worlds) == 1 {
-		if len(colors) != 0 {
-			style.tint = colors[0]
-		}
-		s.submitDX11Model(mesh, texture, worlds[0], style)
-		return
-	}
-	s.dx11InstanceData = s.dx11InstanceData[:0]
-	for i, world := range worlds {
-		view := s.modelView(world)
-		tint := [4]float32{1, 1, 1, 1}
-		if len(colors) != 0 {
-			tint = colors[i]
-		}
-		s.dx11InstanceData = append(s.dx11InstanceData, dx11Instance{
-			transform: view.Mul(s.projection), world: world,
-			viewDepth: [4]float32{view[2], view[6], view[10], view[14]}, tint: tint,
-		})
-	}
-	style.instances = s.dx11InstanceData
-	s.submitDX11Model(mesh, texture, Identity(), style)
 }

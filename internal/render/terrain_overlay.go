@@ -71,29 +71,12 @@ func (s *Scene3D) DrawTerrainSplats(m *Mesh, layers []TerrainSplat, light, layer
 			}
 		}
 	}
-	if s.dx11Terrain == nil {
-		s.drawTerrainHalo(m, ranges)
-	}
+	s.drawTerrainHalo(m, ranges)
 }
 
 func (s *Scene3D) drawTerrainOverlays(m *Mesh, layers []TerrainSplat, light, layerBlocks *Texture, ranges int) bool {
 	if len(layers) < 2 || len(layers) > terrainOverlayLimit || s.Shadow {
 		return false
-	}
-	if s.dx11Terrain != nil {
-		if s.dx11TerrainOverlays == nil || s.dx11Error != nil {
-			return false
-		}
-		var spans []TerrainRange
-		if ranges != 0 {
-			spans = s.dx11Ranges[:ranges]
-		}
-		world := Identity()
-		view := s.modelView(world)
-		done, err := s.dx11TerrainOverlays(m, layers, light, layerBlocks, view.Mul(s.projection),
-			s.dx11State(world, view, 1, false, true), spans)
-		s.dx11Error = err
-		return done || err != nil
 	}
 	if s.UsesVulkan() {
 		return s.drawVulkanTerrainOverlays(m, layers, light, layerBlocks, ranges)
@@ -210,12 +193,3 @@ void main() {
  }
  frag=c;
 }`
-
-func (s *Scene3D) submitDX11Terrain(m *Mesh, layer TerrainSplat, light, blocks *Texture, first bool, ranges []TerrainRange) {
-	if m != nil && m.Count != 0 && s.dx11Error == nil {
-		world := Identity()
-		view := s.modelView(world)
-		s.dx11Error = s.dx11Terrain(m, layer, light, blocks, view.Mul(s.projection),
-			s.dx11State(world, view, 1, false, true), first, ranges)
-	}
-}

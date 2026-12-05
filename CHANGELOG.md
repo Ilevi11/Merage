@@ -4,6 +4,8 @@ This log records delivered changes and data-package updates. Client data is host
 
 ## Unreleased
 
+- Use Vulkan 1.3 for packaged clients on Linux and Windows. Preserve Direct3D 11, its startup fallback and its renderer setting in the [DX11 compatibility branch](https://github.com/Spelunkern/Shaiya-GX/tree/dx11-compatibility).
+
 ## gx-v0.1.30
 
 - Fix special monster AIs, elemental indicators, spell impact effects and relog cancellation during combat.

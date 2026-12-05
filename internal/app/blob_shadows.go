@@ -93,7 +93,7 @@ func (a *App) drawBlobs(casters []shadowCaster) {
 	if b == nil {
 		return
 	}
-	if a.scene3d.UsesDX11() || a.scene3d.UsesVulkan() {
+	if a.scene3d.UsesVulkan() {
 		a.scene3d.DrawStreamedTinted(b.vertices, b.indices, b.texture, [4]float32{0, 0, 0, 1})
 		return
 	}
