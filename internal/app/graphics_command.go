@@ -29,7 +29,7 @@ func (a *App) graphicsCommand(text string) bool {
 		if fields[1] == "on" {
 			level = 2
 		}
-		s.Sharpen, s.ColorGrade, s.AO, s.Relief, s.Bloom = level, level, level, level, level
+		s.Sharpen, s.ColorGrade, s.AO, s.Bloom = level, level, level, level
 	case len(fields) == 3:
 		n, err := strconv.Atoi(fields[2])
 		if err != nil || n < 0 || n > 3 {

@@ -113,7 +113,7 @@ func DefaultClientSettings() ClientSettings {
 		EnchantEffects: true, MapEffects: true, MobEffects: true, OtherShadows: true,
 		OtherSkillEffects: true, OtherEnchantEffects: true,
 		WarningMsg: true, ShakeScreen: true, WordBalloon: true,
-		Sharpen: 2, ColorGrade: 2, AO: 2, Relief: 2, Bloom: 2}
+		Sharpen: 2, ColorGrade: 2, AO: 2, Relief: 0, Bloom: 2}
 }
 
 func (c ClientSettings) Valid() bool {
