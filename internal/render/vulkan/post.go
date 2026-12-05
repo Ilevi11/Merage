@@ -55,7 +55,7 @@ func (d *Device) newScreenPass(inputs uint32) (*screenPass, error) {
 	if err == nil {
 		p.layout, err = vk.CreatePipelineLayout(d.logical, &vk.PipelineLayoutCreateInfo{
 			PSetLayouts: []vk.DescriptorSetLayout{p.setLayout}, PPushConstantRanges: []vk.PushConstantRange{{
-				StageFlags: vk.SHADER_STAGE_FRAGMENT_BIT, Size: 16,
+				StageFlags: vk.SHADER_STAGE_FRAGMENT_BIT, Size: 48,
 			}},
 		}, nil)
 	}
@@ -135,14 +135,19 @@ func (p *screenPass) updateInput(set vk.DescriptorSet, view vk.ImageView) {
 }
 
 func (p *screenPass) draw(cmd vk.CommandBuffer, pipeline vk.Pipeline, input vk.DescriptorSet, width, height uint32, args [3]uint32) {
+	p.drawWords(cmd, pipeline, input, width, height, args[:])
+}
+
+// drawWords pushes up to 12 32-bit words (the 48-byte push constant range).
+func (p *screenPass) drawWords(cmd vk.CommandBuffer, pipeline vk.Pipeline, input vk.DescriptorSet, width, height uint32, args []uint32) {
 	viewport(cmd, width, height)
 	vk.CmdBindPipeline(cmd, vk.PIPELINE_BIND_POINT_GRAPHICS, pipeline)
 	vk.CmdBindDescriptorSets(cmd, vk.PIPELINE_BIND_POINT_GRAPHICS, p.layout, 0, []vk.DescriptorSet{input}, nil)
-	var data [12]byte
+	data := make([]byte, 4*len(args))
 	for i, value := range args {
 		binary.NativeEndian.PutUint32(data[i*4:], value)
 	}
-	vk.CmdPushConstants(cmd, p.layout, vk.SHADER_STAGE_FRAGMENT_BIT, 0, data[:])
+	vk.CmdPushConstants(cmd, p.layout, vk.SHADER_STAGE_FRAGMENT_BIT, 0, data)
 	vk.CmdDraw(cmd, 3, 1, 0, 0)
 }
 
@@ -253,7 +258,7 @@ func (p *postEffects) initAO() (err error) {
 // occlude darkens creases and contact points of the opaque scene. The depth
 // attachment is sampled outside rendering and returned to its attachment
 // layout before the scene pass resumes.
-func (p *postEffects) occlude(cmd vk.CommandBuffer, level int, near, far float32) {
+func (p *postEffects) occlude(cmd vk.CommandBuffer, level int, near, far float32, sun int, ray [5]float32) {
 	t := p.target
 	vk.CmdEndRendering(cmd)
 	transitionDepth(cmd, t.depth.image, depthTarget, depthSample)
@@ -265,8 +270,11 @@ func (p *postEffects) occlude(cmd vk.CommandBuffer, level int, near, far float32
 			LoadOp: vk.ATTACHMENT_LOAD_OP_LOAD, StoreOp: vk.ATTACHMENT_STORE_OP_STORE,
 		}},
 	})
-	p.screen.draw(cmd, p.ao, p.aoInput, t.width, t.height,
-		[3]uint32{uint32(level), math.Float32bits(near), math.Float32bits(far)})
+	f := math.Float32bits
+	p.screen.drawWords(cmd, p.ao, p.aoInput, t.width, t.height, []uint32{
+		uint32(level), f(near), f(far), uint32(sun),
+		f(ray[0]), f(ray[1]), 0, 0,
+		f(ray[2]), f(ray[3]), f(ray[4]), 0})
 	vk.CmdEndRendering(cmd)
 	transitionDepth(cmd, t.depth.image, depthSample, depthTarget)
 	t.resume(cmd)

@@ -29,7 +29,7 @@ func (a *App) graphicsCommand(text string) bool {
 		if fields[1] == "on" {
 			level = 2
 		}
-		s.Sharpen, s.ColorGrade, s.AO, s.Bloom = level, level, level, level
+		s.Sharpen, s.ColorGrade, s.AO, s.Bloom, s.SunShadow = level, level, level, level, level
 	case len(fields) == 3:
 		n, err := strconv.Atoi(fields[2])
 		if err != nil || n < 0 || n > 3 {
@@ -41,21 +41,23 @@ func (a *App) graphicsCommand(text string) bool {
 			s.Sharpen = n
 		case "color", "colour", "grade":
 			s.ColorGrade = n
-		case "ao", "ssao", "shadow":
+		case "ao", "ssao":
 			s.AO = n
+		case "shadow", "shadows", "sun":
+			s.SunShadow = n
 		case "bloom", "glow":
 			s.Bloom = n
 		default:
-			say("الاستخدام: /gfx sharp|color|ao|bloom 0-3 ، /gfx on ، /gfx off")
+			say("الاستخدام: /gfx sharp|color|ao|bloom|shadow 0-3 ، /gfx on ، /gfx off")
 			return true
 		}
 	case len(fields) != 1:
-		say("الاستخدام: /gfx sharp|color|ao|bloom 0-3 ، /gfx on ، /gfx off")
+		say("الاستخدام: /gfx sharp|color|ao|bloom|shadow 0-3 ، /gfx on ، /gfx off")
 		return true
 	}
 	if len(fields) > 1 {
 		a.saveClientSettings()
 	}
-	say(fmt.Sprintf("الحدة: %d   الألوان: %d   الظلال العميقة: %d   التوهج: %d   (0 = مطفي، 3 = أقوى)", s.Sharpen, s.ColorGrade, s.AO, s.Bloom))
+	say(fmt.Sprintf("الحدة: %d   الألوان: %d   الظلال العميقة: %d   التوهج: %d   ظلال الشمس: %d   (0 = مطفي، 3 = أقوى)", s.Sharpen, s.ColorGrade, s.AO, s.Bloom, s.SunShadow))
 	return true
 }

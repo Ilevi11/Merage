@@ -116,9 +116,11 @@ type Frame struct {
 	depth                      float32
 	post                       *postEffects
 	fxaa                       bool
-	sharpen, grade, bloom      int     // GX scene enhancement levels (0 = off)
-	aoLevel                    int     // GX ambient occlusion (0 = off)
-	aoNear, aoFar              float32 // world camera depth range for AO
+	sharpen, grade, bloom      int        // GX scene enhancement levels (0 = off)
+	aoLevel                    int        // GX ambient occlusion (0 = off)
+	aoNear, aoFar              float32    // world camera depth range for AO
+	sunShadow                  int        // GX screen-space sun shadows (0 = off)
+	sunRay                     [5]float32 // view-space x/z, y/z scales and direction to the sun
 	temporal                   *temporalAA
 	temporalInput              *temporalFrame
 	temporalSequence           uint64
@@ -469,9 +471,22 @@ func (f *Frame) enhancing() bool { return f.sharpen > 0 || f.grade > 0 || f.bloo
 func (f *Frame) SetAO(level int, near, far float32) {
 	f.aoLevel, f.aoNear, f.aoFar = level, near, far
 	if near <= 0 || far <= near {
-		f.aoLevel = 0
+		f.aoLevel, f.aoNear, f.sunShadow = 0, 0, 0
 	}
 }
+
+// SetSunShadow enables GX screen-space sun shadows for this frame. scaleX and
+// scaleY turn NDC into view-space x/z and y/z; sun is the view-space
+// direction towards the sun. It needs the camera range from SetAO.
+func (f *Frame) SetSunShadow(level int, scaleX, scaleY float32, sun [3]float32) {
+	f.sunShadow = min(max(level, 0), 3)
+	f.sunRay = [5]float32{scaleX, scaleY, sun[0], sun[1], sun[2]}
+	if scaleX == 0 || scaleY == 0 {
+		f.sunShadow = 0
+	}
+}
+
+func (f *Frame) occluding() bool { return f.aoNear > 0 && (f.aoLevel > 0 || f.sunShadow > 0) }
 
 func (f *Frame) ResetTemporal() {
 	if f.temporal != nil {
@@ -1241,7 +1256,7 @@ func (f *Frame) sceneEnd() int {
 }
 
 func (f *Frame) preparePostProcess() (err error) {
-	if f.glow <= 0 && f.brightness < 0 && !f.fxaa && !f.enhancing() && f.aoLevel <= 0 && f.distortion == 0 {
+	if f.glow <= 0 && f.brightness < 0 && !f.fxaa && !f.enhancing() && !f.occluding() && f.distortion == 0 {
 		return nil
 	}
 	if f.post == nil {
@@ -1262,7 +1277,7 @@ func (f *Frame) preparePostProcess() (err error) {
 	if err == nil && f.enhancing() && f.post.enhance == 0 {
 		err = f.post.initEnhance()
 	}
-	if err == nil && f.aoLevel > 0 && f.post.ao == 0 {
+	if err == nil && f.occluding() && f.post.ao == 0 {
 		err = f.post.initAO()
 	}
 	if err == nil && f.distortion > 0 && f.post.distortionFilter == 0 {
@@ -1313,8 +1328,8 @@ func (f *Frame) record(cmd vk.CommandBuffer, clear [4]float32) attachment {
 		vk.CmdEndRendering(cmd)
 		f.target.upscale(cmd, sceneTarget)
 	}
-	if f.aoLevel > 0 {
-		f.post.occlude(cmd, f.aoLevel, f.aoNear, f.aoFar)
+	if f.occluding() {
+		f.post.occlude(cmd, f.aoLevel, f.aoNear, f.aoFar, f.sunShadow, f.sunRay)
 	}
 	if f.fxaa {
 		f.post.antialias(cmd)

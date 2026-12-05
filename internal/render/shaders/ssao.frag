@@ -3,7 +3,11 @@
 // contact shading in creases, under trees and where models meet the ground.
 // The result is multiplied onto the scene colour (blend: dst * src).
 layout(binding=0) uniform sampler2D depthTexture;
-layout(push_constant) uniform AOParams { int level; float zn; float zf; } params;
+layout(push_constant) uniform AOParams {
+ int level; float zn; float zf; int sun;
+ vec2 ndcToView; vec2 pad;
+ vec4 toSun; // view-space direction towards the sun
+} params;
 layout(location=0) in vec2 vUV;
 layout(location=0) out vec4 frag;
 
@@ -13,6 +17,47 @@ const float GOLDEN = 2.39996323;
 float linearDepth(float reversed) {
  float d = 1.0 - reversed; // reverse-Z stores 1 - D3D depth
  return params.zn * params.zf / (params.zf - d * (params.zf - params.zn));
+}
+
+// GX screen-space sun shadows: march from the pixel towards the sun through
+// the depth buffer; anything on screen in the way (trees, walls, characters,
+// grass) shades it. Soft edges come from per-pixel jitter smoothed by TAA.
+float sunShadow(ivec2 pixel, ivec2 size, float z) {
+ if (params.sun <= 0 || z > 120.0) {
+  return 1.0;
+ }
+ vec3 L = normalize(params.toSun.xyz);
+ vec2 ndc = (vec2(pixel) + 0.5) / vec2(size) * 2.0 - 1.0;
+ vec3 P = vec3(ndc * params.ndcToView * z, z);
+ const int STEPS = 20;
+ float maxDist = 9.0;
+ float noise = fract(52.9829189 * fract(dot(vec2(pixel), vec2(0.06711056, 0.00583715)) + 0.37));
+ float hit = 0.0;
+ for (int i = 0; i < STEPS; i++) {
+  float t = (float(i) + noise) / float(STEPS);
+  float dist = 0.08 + t * t * maxDist;
+  vec3 Q = P + L * dist;
+  if (Q.z <= params.zn) {
+   break;
+  }
+  vec2 uv = Q.xy / (Q.z * params.ndcToView) * 0.5 + 0.5;
+  if (any(lessThan(uv, vec2(0.0))) || any(greaterThan(uv, vec2(1.0)))) {
+   break;
+  }
+  float sraw = texelFetch(depthTexture, ivec2(uv * vec2(size)), 0).r;
+  if (sraw <= 1e-6) {
+   continue;
+  }
+  float sz = linearDepth(sraw);
+  float diff = Q.z - sz; // > 0: something on screen is in front of the ray
+  float thickness = 0.6 + dist * 0.35;
+  if (diff > 0.04 + Q.z * 0.002 && diff < thickness) {
+   hit = max(hit, 1.0 - t * 0.6);
+  }
+ }
+ float strength = 0.22 + 0.1 * float(params.sun);
+ float s = 1.0 - hit * strength;
+ return mix(s, 1.0, smoothstep(70.0, 120.0, z));
 }
 
 void main() {
@@ -25,6 +70,11 @@ void main() {
  }
  float z = linearDepth(raw);
  if (z > 160.0) {
+  return;
+ }
+ float shadow = sunShadow(pixel, size, z);
+ if (params.level <= 0) {
+  frag = vec4(vec3(shadow), 1.0);
   return;
  }
  float level = clamp(float(params.level), 1.0, 3.0);
@@ -52,5 +102,5 @@ void main() {
  float strength = 0.45 + 0.25 * level;
  float ao = clamp(1.0 - occlusion * strength, 0.5, 1.0);
  ao = mix(ao, 1.0, smoothstep(90.0, 160.0, z)); // fade out in the distance
- frag = vec4(vec3(ao), 1.0);
+ frag = vec4(vec3(ao * shadow), 1.0);
 }
