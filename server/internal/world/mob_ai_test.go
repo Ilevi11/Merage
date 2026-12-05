@@ -577,12 +577,18 @@ func TestLuaWorldRecoveryHonorsStatusAndDeadline(t *testing.T) {
 	_, h := luaWorldFixture(t, 0)
 	h.mob.CurrentHP = 500
 	h.mob.def.RecoverValue = 100
-	h.mob.returningHome = true
+	h.mob.beginReturnHome()
+	h.mob.nextChaseAt = h.now.Add(time.Second)
 	eventOK(t, h, "idle")
-	if h.mob.CurrentHP != 500 {
-		t.Fatal("return-home recovery bypassed native idle guard")
+	if h.mob.CurrentHP != 500 || !h.mob.returningHome {
+		t.Fatal("mob recovered before finishing its return")
 	}
-	h.mob.returningHome = false
+	h.now = h.now.Add(time.Second)
+	eventOK(t, h, "idle")
+	if h.mob.CurrentHP != h.mob.MaxHP || h.mob.returningHome {
+		t.Fatal("mob did not recover all HP as soon as it finished its return")
+	}
+	h.mob.CurrentHP = 500
 	eventOK(t, h, "idle")
 	if h.mob.CurrentHP != 600 {
 		t.Fatal("idle recovery did not apply")
