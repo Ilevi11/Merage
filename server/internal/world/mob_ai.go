@@ -147,7 +147,7 @@ func (h *mobAIHost) event(name string, args ...any) bool {
 }
 func (h *mobAIHost) notifyTarget() {
 	m := h.mob
-	if m.AggroTarget != 0 && m.lua.lastTarget != m.AggroTarget {
+	if m.lua.lastTarget != m.AggroTarget && m.liveTarget(h.players) != nil {
 		help := m.lua.lastTarget == 0 && !m.lua.suppressHelp
 		m.lua.lastTarget = m.AggroTarget
 		m.lua.suppressHelp = false
@@ -232,11 +232,11 @@ func (h *mobAIHost) Call(name string, args []any) (any, error) {
 		if m.CurrentHP == 0 {
 			return "dead", nil
 		}
-		if o.fixed {
-			return "moving", nil
-		}
 		if m.returningHome {
 			return "return_home", nil
+		}
+		if o.fixed {
+			return "moving", nil
 		}
 		if m.AggroTarget != 0 {
 			return "combat", nil
@@ -366,7 +366,7 @@ func (h *mobAIHost) Call(name string, args []any) (any, error) {
 		}
 		o.recoverPeriod = time.Duration(v) * time.Millisecond
 	case "recover_hp":
-		if m.def != nil && m.def.RecoverValue > 0 && m.CurrentHP < m.MaxHP && !h.now.Before(o.recoverAt) {
+		if m.attackable() && m.def != nil && m.def.RecoverValue > 0 && m.CurrentHP < m.MaxHP && !h.now.Before(o.recoverAt) {
 			amount := m.def.RecoverValue
 			period := 5 * time.Second
 			if o.recoverEnabled {
@@ -386,9 +386,7 @@ func (h *mobAIHost) Call(name string, args []any) (any, error) {
 		}
 	case "return_home":
 		mods := m.mods()
-		if o.hold {
-			m.returningHome = false // a held actor never walks home
-		} else if m.stepHome(h.now, h.mapID, &mods, h.tick) {
+		if m.stepHome(h.now, h.mapID, &mods, h.tick) {
 			return nil, nil
 		}
 		if !m.returningHome {
@@ -432,6 +430,9 @@ func (h *mobAIHost) Call(name string, args []any) (any, error) {
 			}
 		}
 	case "select_target_user":
+		if !m.attackable() {
+			return nil, nil
+		}
 		id := uint32(n(0))
 		for _, p := range h.players {
 			if p.CharacterID == id && p.Alive && !p.Invisible && !mobFriendly(m.def, p.Faction) {
@@ -533,7 +534,7 @@ func (h *mobAIHost) Call(name string, args []any) (any, error) {
 		o.fixed = true
 		o.arrived = false
 	case "advance_selected_move":
-		if o.fixed {
+		if o.fixed && !m.returningHome {
 			h.moveSelected(o.fixedRun)
 			return true, nil
 		}
@@ -554,7 +555,7 @@ func (h *mobAIHost) Call(name string, args []any) (any, error) {
 }
 func (h *mobAIHost) heal(amount uint32) {
 	m := h.mob
-	if m.CurrentHP == 0 {
+	if !m.attackable() {
 		return
 	}
 	before := m.CurrentHP
@@ -565,30 +566,30 @@ func (h *mobAIHost) heal(amount uint32) {
 }
 func (h *mobAIHost) refreshTarget() {
 	m := h.mob
-	mods := m.mods()
-	if mods.VisionFix != 0 {
-		for _, p := range h.players {
-			if p.CharacterID == mods.VisionFix && p.Alive && !p.Invisible {
-				m.AggroTarget = p.CharacterID
-				m.returningHome = false
+	if !m.attackable() {
+		return
+	}
+	pos := m.positionAt(h.now)
+	if forced := m.mods().VisionFix; forced != 0 {
+		for i := range h.players {
+			p := &h.players[i]
+			if p.CharacterID == forced && m.eligibleCombatTarget(pos, p) {
+				m.AggroTarget = forced
+				return
 			}
 		}
 	}
-	target := m.liveTarget(h.players)
-	if m.AggroTarget != 0 && target == nil {
-		m.retargetByAggro(h.players)
-		target = m.liveTarget(h.players)
-		if target == nil {
-			m.dropTarget(true)
-		}
+	if m.AggroTarget == 0 {
+		return
 	}
-	if target != nil && mods.VisionFix == 0 {
-		pos := m.positionAt(h.now)
-		if DistanceXZ(target.PosX, target.PosZ, m.homeX, m.homeZ) > mobLeash || DistanceXZ(target.PosX, target.PosZ, pos[0], pos[2]) > mobLeash {
-			m.dropTarget(true)
-		}
+	if target := m.liveTarget(h.players); target != nil && m.eligibleCombatTarget(pos, target) {
+		return
+	}
+	if m.retargetByAggro(h.now, h.players) == nil {
+		m.beginReturnHome()
 	}
 }
+
 func (h *mobAIHost) recruit(user uint32, x, z, radius float32, kind string) {
 	caller := h.mob
 	for i := range h.shard.entities.Mobs {
@@ -610,6 +611,7 @@ func (h *mobAIHost) recruit(user uint32, x, z, radius float32, kind string) {
 			}
 		}
 		m.AggroTarget = user
+		h.shard.mobCombatPending = true
 		m.lua.suppressHelp = true
 	}
 }
@@ -662,7 +664,7 @@ func (h *mobAIHost) moveSelected(run bool) {
 func (h *mobAIHost) attack(stationary, chaseOnly bool) {
 	m := h.mob
 	mods := m.mods()
-	if m.def == nil || !mods.canAct() || m.lua.fixed || m.movingAt(h.now) {
+	if !m.attackable() || m.def == nil || !mods.canAct() || m.lua.fixed || m.movingAt(h.now) {
 		return
 	}
 	target := m.liveTarget(h.players)
@@ -672,12 +674,9 @@ func (h *mobAIHost) attack(stationary, chaseOnly bool) {
 	canAttack := !chaseOnly && !h.now.Before(m.nextAttackAt)
 	var weakest *PlayerCombatSnapshot
 	if canAttack && mods.VisionFix == 0 {
-		weakest = m.targetWeakest(h.players)
-		m.retargetByAggro(h.players)
-		if t := m.liveTarget(h.players); t != nil {
+		weakest = m.targetWeakest(h.now, h.players)
+		if t := m.retargetByAggro(h.now, h.players); t != nil {
 			target = t
-		} else {
-			m.AggroTarget = target.CharacterID
 		}
 	}
 	d := m.targetDistance(target)
@@ -702,7 +701,7 @@ func (h *mobAIHost) attack(stationary, chaseOnly bool) {
 				}
 				return
 			}
-			h.tick.Attacks = append(h.tick.Attacks, MobAttackAction{MobGlobalID: m.ID, MobID: m.MobID, Attack: m.Attack, TargetCharacterID: m.AggroTarget, Slot: slot, MobX: m.PosX, MobZ: m.PosZ})
+			h.tick.Attacks = append(h.tick.Attacks, MobAttackAction{MapID: h.mapID, MobGlobalID: m.ID, MobID: m.MobID, Attack: m.Attack, TargetCharacterID: m.AggroTarget, Slot: slot, MobX: m.PosX, MobZ: m.PosZ})
 			return
 		}
 		inBasicReach := d <= m.attackReach()
@@ -720,7 +719,7 @@ func (h *mobAIHost) attack(stationary, chaseOnly bool) {
 func (h *mobAIHost) skill(id uint16) {
 	m := h.mob
 	sk := db.MustDefs().NPCSkill(id)
-	if sk == nil || m.def == nil || !m.mods().canAct() {
+	if !m.attackable() || sk == nil || m.def == nil || !m.mods().canAct() {
 		return
 	}
 	slot := uint8(0)
@@ -750,7 +749,7 @@ func (h *mobAIHost) skill(id uint16) {
 		return
 	}
 	m.nextAttackAt = h.now.Add(mobAttackIdle + m.mods().attackDelayOffset())
-	h.tick.Attacks = append(h.tick.Attacks, MobAttackAction{MobGlobalID: m.ID, MobID: m.MobID, Attack: m.Attack, TargetCharacterID: m.AggroTarget, Slot: slot, MobX: pos[0], MobZ: pos[2], SkillID: id})
+	h.tick.Attacks = append(h.tick.Attacks, MobAttackAction{MapID: h.mapID, MobGlobalID: m.ID, MobID: m.MobID, Attack: m.Attack, TargetCharacterID: m.AggroTarget, Slot: slot, MobX: pos[0], MobZ: pos[2], SkillID: id})
 }
 
 type mobAICommand struct {
@@ -905,7 +904,7 @@ func recordMobAIMiss(mapID uint16, id, user uint32) {
 	defer s.mu.Unlock()
 	for i := range s.entities.Mobs {
 		m := &s.entities.Mobs[i]
-		if m.ID != id || m.CurrentHP == 0 {
+		if m.ID != id || !m.attackable() {
 			continue
 		}
 		h := &mobAIHost{mob: m, shard: s, mapID: mapID, now: time.Now(), tick: &MobCombatTick{}}
@@ -915,7 +914,8 @@ func recordMobAIMiss(mapID uint16, id, user uint32) {
 		// A resolved miss is still an attack attempt. Acquire the attacker
 		// even when this entry point was not preceded by SetMobAggro.
 		if user != 0 && m.AggroTarget == 0 {
-			m.AggroTarget, m.returningHome = user, false
+			m.AggroTarget = user
+			s.mobCombatPending = true
 			if m.aggro == nil {
 				m.aggro = map[uint32]int64{}
 			}

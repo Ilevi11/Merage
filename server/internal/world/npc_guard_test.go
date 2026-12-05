@@ -58,10 +58,15 @@ func TestGuardSpareAlliesAndKillEnemyMobInOneStrike(t *testing.T) {
 		{ID: 5, CurrentHP: 10, PosX: 100, PosY: 10, PosZ: 100, def: &db.MobDef{Country: 0}},
 		{ID: 6, CurrentHP: 180000, PosX: 102, PosY: 10, PosZ: 100, def: &db.MobDef{Country: 1}, respawnDelay: time.Minute, returningHome: true},
 	}
-	r := tickNpcs(now, []PlayerCombatSnapshot{{CharacterID: 88, MapID: id, PosX: 101, PosY: 10, PosZ: 100, Alive: true}}, 64)
+	players := []PlayerCombatSnapshot{{CharacterID: 88, MapID: id, PosX: 101, PosY: 10, PosZ: 100, Alive: true}}
+	if r := tickNpcs(now, players, 64); len(r.strikes) != 0 || s.entities.Mobs[1].CurrentHP != 180000 {
+		t.Fatal("guard attacked a returning mob")
+	}
+	s.entities.Mobs[1].returningHome = false
+	r := tickNpcs(now.Add(time.Second), players, 64)
 	if len(r.strikes) != 1 || r.strikes[0].target != (guardTarget{id: 6, mob: true}) || s.entities.Mobs[0].CurrentHP != 10 ||
-		s.entities.Mobs[1].CurrentHP != 0 || !s.entities.Mobs[1].respawnAt.Equal(now.Add(time.Minute)) {
-		t.Fatal("guard did not preserve its ally and kill the hostile returning mob")
+		s.entities.Mobs[1].CurrentHP != 0 || !s.entities.Mobs[1].respawnAt.Equal(now.Add(time.Second+time.Minute)) {
+		t.Fatal("guard did not preserve its ally and kill the hostile mob after its return ended")
 	}
 	frame := buildNpcAttack(r.strikes[0].guardID, 6, true, r.strikes[0].hp)
 	got, err := proto.DecodeNpcAttack(frame[2:])

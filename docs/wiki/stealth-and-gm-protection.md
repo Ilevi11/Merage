@@ -24,10 +24,13 @@ A native character leave also clears that client's selected target.
 
 Monsters exclude concealed characters from acquisition, current-target checks,
 forced targeting, strongest-aggro targeting and weakest-participant targeting.
-A monster losing its target selects another eligible combat participant from its
-aggro ledger. If none remains, it returns home instead of attacking a nearby
-bystander. Pending primary monster attacks are discarded if the target has become
-concealed; area damage can still hit a concealed participant and reveal it.
+When its target leaves the map, dies, becomes hidden or crosses the combat
+leash, a monster switches to the eligible attacker with the highest aggro.
+Candidates must be on the same map and within 45 units of both the monster and
+its spawn. With no eligible attacker, the monster returns home and clears
+the encounter, even on an empty map. Damage, debuffs and taunts cannot
+interrupt the return. Pending attacks cannot follow players through a portal.
+Area damage on the same map can still hit and reveal a concealed participant.
 Buff detail 89 separately prevents monster targeting without concealing the
 character from players.
 

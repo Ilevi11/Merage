@@ -62,7 +62,7 @@ func (s *Session) skillAttack(k db.CharacterSkill, def *db.SkillDef, target uint
 	var center *MapMob
 	if def.TargetType != targetTypeEnemiesNearCaster {
 		mob, ok := MobByID(ch.MapID, target)
-		if !ok || mob.CurrentHP == 0 {
+		if !ok || !mob.attackable() {
 			return
 		}
 		if mobFriendly(db.MustDefs().Mobs[mob.MobID], s.faction) {
@@ -177,7 +177,7 @@ func (s *Session) skillMobsWithin(x, y, z, r float32) []uint32 {
 func (s *Session) skillHit(target uint32, def *db.SkillDef, k db.CharacterSkill, first bool) bool {
 	ch := s.char
 	mob, ok := MobByID(ch.MapID, target)
-	if !ok || mob.CurrentHP == 0 {
+	if !ok || !mob.attackable() {
 		return false
 	}
 	md := db.MustDefs().Mobs[mob.MobID]

@@ -4,6 +4,8 @@ This log records delivered changes and data-package updates. Client data is host
 
 ## Unreleased
 
+- Retarget monsters to the highest eligible aggro when their target leaves. Protect returning monsters until the encounter resets, including on empty maps.
+
 - Keep characters in the world for ten seconds after their connection closes, including outside combat.
 - Repair consumable spell links in existing runtimes, including continual potions and ice cream. Restore the advertised bonuses for level 3 stat remedies.
 

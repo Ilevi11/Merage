@@ -320,7 +320,7 @@ func (s *Session) beginSkill(op packet.Opcode, k db.CharacterSkill, def *db.Skil
 			return
 		}
 		mob, ok := MobByID(ch.MapID, target)
-		if !ok {
+		if !ok || !mob.attackable() {
 			return
 		}
 		if mobFriendly(db.MustDefs().Mobs[mob.MobID], s.faction) {

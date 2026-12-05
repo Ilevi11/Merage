@@ -82,8 +82,8 @@ func (s *Session) autoAttackSwing(target uint32) bool {
 	}
 	stats := StatsFor(ch, s.equipment())
 	mob, ok := MobByID(ch.MapID, target)
-	if !ok || mob.CurrentHP == 0 {
-		s.log.Printf("GX Server World cancelled auto attack unknown or dead mob character_id=%d mob_global_id=%d", ch.ID, target)
+	if !ok || !mob.attackable() {
+		s.log.Printf("GX Server World cancelled auto attack on unavailable mob character_id=%d mob_global_id=%d", ch.ID, target)
 		return false
 	}
 	// CUser::EnableAttackRange: weapon reach + mob size + 2.3, plus the
@@ -189,7 +189,7 @@ func (s *Session) applyIncomingMobDamage(d pendingDamage) bool {
 		return false
 	}
 	ch := s.char
-	if ch == nil {
+	if ch == nil || d.fromMobAttack && ch.MapID != d.MapID {
 		return false
 	}
 	equip := s.equipment()

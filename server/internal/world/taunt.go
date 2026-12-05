@@ -27,7 +27,7 @@ func (s *Session) tauntMobs(def *db.SkillDef, stats *CharacterStats) {
 	for _, id := range s.mobsNear(ch.PosX, ch.PosZ, float32(def.ApplyRange)) {
 		mob, ok := MobByID(ch.MapID, id)
 		md := db.MustDefs().Mobs[mob.MobID]
-		if !ok || mob.CurrentHP == 0 || md == nil || mobFriendly(md, s.faction) {
+		if !ok || !mob.attackable() || md == nil || mobFriendly(md, s.faction) {
 			continue
 		}
 		ForceMobTarget(ch.MapID, id, ch.ID)

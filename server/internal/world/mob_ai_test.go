@@ -764,3 +764,70 @@ func TestSacraGuardPortalKeepsCurrentFloor(t *testing.T) {
 		})
 	}
 }
+
+func TestMobRetargetsAfterAttackerChangesMap(t *testing.T) {
+	_, h := luaWorldFixture(t, 0)
+	m := h.mob
+	m.def.Country = FactionLight
+	AddMobAggro(h.mapID, m.ID, 99, 1000)
+	AddMobAggro(h.mapID, m.ID, 100, 100)
+	AddMobAggro(h.mapID, m.ID, 101, 200)
+	AddMobAggro(h.mapID, m.ID, 102, 900)
+	AddMobAggro(h.mapID, m.ID, 103, 800)
+	AddMobAggro(h.mapID, m.ID, 104, 700)
+	player := func(id uint32, mapID uint16, x float32) PlayerCombatSnapshot {
+		return PlayerCombatSnapshot{CharacterID: id, MapID: mapID, Alive: true, Faction: FactionDark, PosX: x, PosZ: 100, Cell: cellFor(x, 100)}
+	}
+	players := []PlayerCombatSnapshot{
+		player(99, h.mapID+1, 102),  // departed through a portal
+		player(100, h.mapID, 101),   // less aggro than 101
+		player(101, h.mapID, 102),   // highest eligible aggro
+		player(102, h.mapID, 146),   // outside the leash
+		player(103, h.mapID, 103),   // friendly
+		player(104, h.mapID, 104),   // hidden
+		player(105, h.mapID, 100.5), // bystander with no aggro
+	}
+	players[4].Faction, players[5].Invisible = FactionLight, true
+	tick := tickMobCombat(h.now, players, 64)
+	if m.AggroTarget != 101 || m.returningHome || len(tick.Attacks) != 1 || tick.Attacks[0].TargetCharacterID != 101 {
+		t.Fatalf("mob chose %d, returning=%t, attacks=%+v", m.AggroTarget, m.returningHome, tick.Attacks)
+	}
+}
+
+func TestMobResetsOnEmptyMapAndCannotBeInterrupted(t *testing.T) {
+	_, h := luaWorldFixture(t, 0)
+	m := h.mob
+	m.setPoint(navPoint{114, 0, 100})
+	m.CurrentHP = m.MaxHP / 2
+	m.Effects = []MobEffect{{Def: &db.SkillDef{TypeDetail: detailStun}}}
+	m.recordLootDamage(99, 500)
+	AddMobAggro(h.mapID, m.ID, 99, 100)
+	tickMobCombat(h.now, nil, 64)
+	if !m.returningHome || m.AggroTarget != 0 || !m.movingAt(h.now) {
+		t.Fatalf("empty map did not advance return home: %+v", m)
+	}
+
+	hp := m.CurrentHP
+	if _, ok := DamageMobFrom(h.mapID, m.ID, hp, 100); ok {
+		t.Fatal("returning mob took direct damage")
+	}
+	if _, ok := ApplyMobEffect(h.mapID, m.ID, 100, &db.SkillDef{TypeEffect: typeEffectDebuff, TypeDetail: detailVisionFix}); ok {
+		t.Fatal("returning mob accepted a debuff")
+	}
+	AddMobAggro(h.mapID, m.ID, 100, 5000)
+	ForceMobTarget(h.mapID, m.ID, 100)
+	recordMobAIMiss(h.mapID, m.ID, 100)
+	if m.AggroTarget != 0 || !m.returningHome || m.CurrentHP != hp || m.aggro[100] != 0 {
+		t.Fatal("an attempted attack broke the reset")
+	}
+
+	for i := 1; i <= 20 && m.returningHome; i++ {
+		tickMobCombat(h.now.Add(time.Duration(i)*time.Second), nil, 64)
+	}
+	if m.returningHome || len(m.Effects)+len(m.aggro)+len(m.lootDamage) != 0 {
+		t.Fatal("the encounter failed to reset on the empty map")
+	}
+	if _, ok := DamageMobFrom(h.mapID, m.ID, 1, 100); !ok || m.CurrentHP != hp-1 {
+		t.Fatal("mob remained protected after finishing its return")
+	}
+}
