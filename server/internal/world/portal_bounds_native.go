@@ -4,6 +4,9 @@ package world
 // The C2 gate to C3 lands on the upper entrance corridor.
 var cloronC3ArrivalY float32 = 15.7
 
+// Both Throne entrances share a platform above the buried dungeon plane.
+var crypticThroneArrivalY float32 = 24.231228
+
 var nativePortalVolumes = portalVolumeCatalog{
 	0: {
 		0:  {Target: 29, Min: [3]float32{1999.9741, 17.460001, 309.57956}, Max: [3]float32{2002.7668, 24.05997, 312.6113}},
@@ -114,7 +117,7 @@ var nativePortalVolumes = portalVolumeCatalog{
 		4: {Target: 28, Min: [3]float32{1208.4873, 36.539993, 84.92175}, Max: [3]float32{1211.817, 48.39, 87.93381}},
 		5: {Target: 30, Min: [3]float32{612.41785, 7.5599976, 1864.2175}, Max: [3]float32{616.5199, 13.259999, 1867.1014}},
 		7: {Target: 35, Min: [3]float32{529.8161, 3.1899927, 1734.5562}, Max: [3]float32{532.90796, 7.589995, 1737.8947}},
-		8: {Target: 48, Min: [3]float32{185.13779, 17.629364, 835.9764}, Max: [3]float32{189.83658, 24.729362, 840.8933}},
+		8: {Target: 48, Min: [3]float32{185.13779, 17.629364, 835.9764}, Max: [3]float32{189.83658, 24.729362, 840.8933}, ArrivalY: &crypticThroneArrivalY},
 	},
 	20: {
 		5: {Target: 34, Min: [3]float32{1153.5514, 29.977224, 736.4278}, Max: [3]float32{1160.5774, 44.827225, 739.08124}},
@@ -124,7 +127,7 @@ var nativePortalVolumes = portalVolumeCatalog{
 		3: {Target: 26, Min: [3]float32{1814.7634, 11.080002, 148.33499}, Max: [3]float32{1817.3661, 17.28, 151.3931}},
 		4: {Target: 30, Min: [3]float32{543.9887, 9.860001, 1014.138}, Max: [3]float32{547.43805, 18.61, 1017.4296}},
 		6: {Target: 36, Min: [3]float32{152.18108, 15.279999, 1125.6948}, Max: [3]float32{154.67902, 21.329998, 1128.8762}},
-		7: {Target: 49, Min: [3]float32{128.5876, 6.0099897, 153.49333}, Max: [3]float32{137.27393, 10.209992, 158.3509}},
+		7: {Target: 49, Min: [3]float32{128.5876, 6.0099897, 153.49333}, Max: [3]float32{137.27393, 10.209992, 158.3509}, ArrivalY: &crypticThroneArrivalY},
 	},
 	21: {
 		0: {Target: 19, Min: [3]float32{199.93144, 6.973889, 3.58546}, Max: [3]float32{204.72641, 14.9239025, 7.1388607}},
