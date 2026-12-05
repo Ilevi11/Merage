@@ -55,7 +55,7 @@ func (d *Device) newScreenPass(inputs uint32) (*screenPass, error) {
 	if err == nil {
 		p.layout, err = vk.CreatePipelineLayout(d.logical, &vk.PipelineLayoutCreateInfo{
 			PSetLayouts: []vk.DescriptorSetLayout{p.setLayout}, PPushConstantRanges: []vk.PushConstantRange{{
-				StageFlags: vk.SHADER_STAGE_FRAGMENT_BIT, Size: 48,
+				StageFlags: vk.SHADER_STAGE_FRAGMENT_BIT, Size: 128, // Vulkan's guaranteed minimum
 			}},
 		}, nil)
 	}
@@ -152,6 +152,8 @@ func (p *screenPass) drawWords(cmd vk.CommandBuffer, pipeline vk.Pipeline, input
 }
 
 type postEffects struct {
+	atmos                              vk.Pipeline
+	atmosInput                         vk.DescriptorSet
 	ao                                 vk.Pipeline
 	aoInput                            vk.DescriptorSet
 	enhColor                           attachment
@@ -280,6 +282,53 @@ func (p *postEffects) occlude(cmd vk.CommandBuffer, level int, near, far float32
 	t.resume(cmd)
 }
 
+// initAtmos builds the GX atmosphere pass: haze, sun shafts and clouds from
+// the scene depth, composited with premultiplied alpha.
+func (p *postEffects) initAtmos() (err error) {
+	p.atmos, err = p.screen.device.newGraphicsPipeline(graphicsPipeline{
+		vertex: shaders.FullscreenVertexSPIRV, fragment: shaders.AtmosFragmentSPIRV,
+		assembly: vk.PipelineInputAssemblyStateCreateInfo{Topology: vk.PRIMITIVE_TOPOLOGY_TRIANGLE_LIST},
+		raster:   vk.PipelineRasterizationStateCreateInfo{LineWidth: 1},
+		blend: []vk.PipelineColorBlendAttachmentState{{
+			BlendEnable:         true,
+			SrcColorBlendFactor: vk.BLEND_FACTOR_ONE, DstColorBlendFactor: vk.BLEND_FACTOR_ONE_MINUS_SRC_ALPHA,
+			ColorWriteMask: vk.COLOR_COMPONENT_R_BIT | vk.COLOR_COMPONENT_G_BIT | vk.COLOR_COMPONENT_B_BIT,
+		}},
+		colorFormats: []vk.Format{colorFormat}, depthFormat: vk.FORMAT_UNDEFINED,
+		samples: vk.SAMPLE_COUNT_1_BIT, layout: p.screen.layout,
+	})
+	if err == nil {
+		p.atmosInput, err = p.screen.newInput(p.target.depth.view)
+	}
+	return err
+}
+
+// atmosphere draws the GX haze, sun shafts and clouds over the scene colour.
+func (p *postEffects) atmosphere(cmd vk.CommandBuffer, a Atmosphere) {
+	t := p.target
+	vk.CmdEndRendering(cmd)
+	transitionDepth(cmd, t.depth.image, depthTarget, depthSample)
+	transitionColor(cmd, t.color.image, colorTarget, colorTarget)
+	vk.CmdBeginRendering(cmd, &vk.RenderingInfo{
+		RenderArea: vk.Rect2D{Extent: vk.Extent2D{Width: t.width, Height: t.height}}, LayerCount: 1,
+		PColorAttachments: []vk.RenderingAttachmentInfo{{
+			ImageView: t.color.view, ImageLayout: vk.IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL,
+			LoadOp: vk.ATTACHMENT_LOAD_OP_LOAD, StoreOp: vk.ATTACHMENT_STORE_OP_STORE,
+		}},
+	})
+	f := math.Float32bits
+	p.screen.drawWords(cmd, p.atmos, p.atmosInput, t.width, t.height, []uint32{
+		uint32(a.Fog), uint32(a.Rays), uint32(a.Clouds), f(a.Time),
+		f(a.Near), f(a.Far), f(a.NDCToView[0]), f(a.NDCToView[1]),
+		f(a.ToSun[0]), f(a.ToSun[1]), f(a.ToSun[2]), f(a.CameraY),
+		f(a.Up[0]), f(a.Up[1]), f(a.Up[2]), 0,
+		f(a.AxisX[0]), f(a.AxisX[1]), f(a.AxisX[2]), 0,
+		f(a.FogColor[0]), f(a.FogColor[1]), f(a.FogColor[2]), 0})
+	vk.CmdEndRendering(cmd)
+	transitionDepth(cmd, t.depth.image, depthSample, depthTarget)
+	t.resume(cmd)
+}
+
 func (p *postEffects) distort(cmd vk.CommandBuffer, strength, phase float32, seed uint32) {
 	t := p.target
 	vk.CmdEndRendering(cmd)
@@ -332,7 +381,7 @@ func (p *postEffects) initTone() (err error) {
 
 func (p *postEffects) close() {
 	d := p.target.device
-	for _, pipeline := range []vk.Pipeline{p.filter, p.blend, p.tone, p.fxaa, p.enhance, p.ao, p.distortionFilter} {
+	for _, pipeline := range []vk.Pipeline{p.filter, p.blend, p.tone, p.fxaa, p.enhance, p.ao, p.atmos, p.distortionFilter} {
 		if pipeline != 0 {
 			vk.DestroyPipeline(d.logical, pipeline, nil)
 		}

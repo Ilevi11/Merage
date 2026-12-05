@@ -23,14 +23,14 @@ float linearDepth(float reversed) {
 // the depth buffer; anything on screen in the way (trees, walls, characters,
 // grass) shades it. Soft edges come from per-pixel jitter smoothed by TAA.
 float sunShadow(ivec2 pixel, ivec2 size, float z) {
- if (params.sun <= 0 || z > 120.0) {
+ if (params.sun <= 0 || z > 170.0) {
   return 1.0;
  }
  vec3 L = normalize(params.toSun.xyz);
  vec2 ndc = (vec2(pixel) + 0.5) / vec2(size) * 2.0 - 1.0;
  vec3 P = vec3(ndc * params.ndcToView * z, z);
- const int STEPS = 20;
- float maxDist = 9.0;
+ const int STEPS = 32;
+ float maxDist = 10.0 + 6.0 * float(params.sun); // long shadows from trees and walls
  float noise = fract(52.9829189 * fract(dot(vec2(pixel), vec2(0.06711056, 0.00583715)) + 0.37));
  float hit = 0.0;
  for (int i = 0; i < STEPS; i++) {
@@ -55,9 +55,9 @@ float sunShadow(ivec2 pixel, ivec2 size, float z) {
    hit = max(hit, 1.0 - t * 0.6);
   }
  }
- float strength = 0.22 + 0.1 * float(params.sun);
+ float strength = 0.26 + 0.12 * float(params.sun);
  float s = 1.0 - hit * strength;
- return mix(s, 1.0, smoothstep(70.0, 120.0, z));
+ return mix(s, 1.0, smoothstep(100.0, 170.0, z));
 }
 
 void main() {
@@ -69,7 +69,7 @@ void main() {
   return; // sky / cleared
  }
  float z = linearDepth(raw);
- if (z > 160.0) {
+ if (z > 180.0) {
   return;
  }
  float shadow = sunShadow(pixel, size, z);

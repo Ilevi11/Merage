@@ -1,2 +1,3 @@
 enhance.frag
 ssao.frag
+atmos.frag

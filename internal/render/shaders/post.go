@@ -51,6 +51,11 @@ var EnhanceFragmentSPIRV []byte
 //go:embed ssao.frag.spv
 var SSAOFragmentSPIRV []byte
 
+//go:generate glslc --target-env=vulkan1.3 --target-spv=spv1.5 -DGX_VULKAN -o atmos.frag.spv atmos.frag
+
+//go:embed atmos.frag.spv
+var AtmosFragmentSPIRV []byte
+
 func BrightnessExponent(level int) float32 {
 	factor := 1 + float32(min(4, max(0, level))-2)*.15
 	return 1 / factor

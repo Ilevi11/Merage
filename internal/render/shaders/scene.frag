@@ -141,19 +141,27 @@ void main() {
 					vec3 refraction = texture(waterBackground, refractedUV).rgb;
 					vec3 reflection = texture(waterReflection, reflectedUV).rgb;
 #ifdef GX_VULKAN
-					// Keep the reference tint blend's single rounding after subtraction.
-					vec3 combined = mix(refraction, reflection, .58);
-					water = fma(vec3(.10,.36,.50) - combined, vec3(.18), combined);
+					// GX: Fresnel by distance. Close water shows the bottom,
+					// towards the horizon it mirrors the sky; deep water is tinted.
+					float fresnel = mix(.45, .86, smoothstep(6.0, 90.0, vDepth));
+					vec3 combined = mix(refraction, reflection, fresnel);
+					water = mix(combined, vec3(.06,.27,.36), mix(.22, .07, fresnel));
 #else
 					water = mix(mix(refraction, reflection, .5), vec3(.25,.62,.40), .05);
 #endif
 				}
+#ifdef GX_VULKAN
+				c.rgb = mix(c.rgb, water, .76);
+#else
 				c.rgb = mix(c.rgb, water, .68);
+#endif
 #ifdef GX_VULKAN
 				if (waterBelow == 0) {
 					vec3 wn = normalize(vec3(n.x, 1.6, n.y));
-					float spec = pow(max(dot(wn, normalize(vec3(-.35, 1.0, .55))), 0.0), 90.0);
-					c.rgb += vec3(1.0, .93, .78) * spec * .55;
+					float sunDot = max(dot(wn, normalize(vec3(-.35, 1.0, .55))), 0.0);
+					float spec = pow(sunDot, 90.0);
+					float glint = pow(sunDot, 900.0); // GX: sharp sun sparkles on the ripples
+					c.rgb += vec3(1.0, .93, .78) * (spec * .6 + glint * 1.8);
 				}
 #endif
 			} else {

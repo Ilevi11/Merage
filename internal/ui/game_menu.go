@@ -105,6 +105,7 @@ type ClientSettings struct {
 	Sharpen, ColorGrade, AO int
 	Bloom                   int // GX bloom, 0-3
 	SunShadow               int // GX screen-space sun shadows, 0-3
+	Fog, Rays, Clouds       int // GX atmosphere: haze, sun shafts, drifting clouds, 0-3
 	BagLock                 int // GX: bit per bag (1-5) kept out of the sort
 }
 
@@ -114,7 +115,7 @@ func DefaultClientSettings() ClientSettings {
 		EnchantEffects: true, MapEffects: true, MobEffects: true, OtherShadows: true,
 		OtherSkillEffects: true, OtherEnchantEffects: true,
 		WarningMsg: true, ShakeScreen: true, WordBalloon: true,
-		Sharpen: 2, ColorGrade: 2, AO: 2, Bloom: 2, SunShadow: 2}
+		Sharpen: 2, ColorGrade: 2, AO: 2, Bloom: 2, SunShadow: 2, Fog: 2, Rays: 2, Clouds: 2}
 }
 
 func (c ClientSettings) Valid() bool {

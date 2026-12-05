@@ -12,6 +12,7 @@ import (
 	"github.com/Spelunkern/Shaiya-GX/internal/platform"
 	"github.com/Spelunkern/Shaiya-GX/internal/proto"
 	"github.com/Spelunkern/Shaiya-GX/internal/render"
+	"github.com/Spelunkern/Shaiya-GX/internal/render/vulkan"
 	"github.com/Spelunkern/Shaiya-GX/internal/scene"
 	"github.com/Spelunkern/Shaiya-GX/internal/ui"
 )
@@ -913,6 +914,18 @@ func (a *App) drawWorldView(w, h int) {
 		s.ClearBackground(weatherColor)
 	}
 	underwaterColor, underwater := v.world.UnderwaterFogAt(eye)
+	if frame := a.cfg.VulkanFrame; frame != nil && !a.loading.active && !underwater {
+		scaleX, scaleY, sun := s.SunShadowRay()
+		view := s.View
+		frame.SetAtmosphere(vulkan.Atmosphere{
+			Fog: settings.Fog, Rays: settings.Rays, Clouds: settings.Clouds,
+			Time: float32(a.clock), Near: 0.1, Far: far,
+			NDCToView: [2]float32{scaleX, scaleY}, ToSun: sun,
+			Up:      [3]float32{view[4], view[5], view[6]},
+			AxisX:   [3]float32{view[0], view[1], view[2]},
+			CameraY: eye[1], FogColor: [3]float32{s.FogColor[0], s.FogColor[1], s.FogColor[2]},
+		})
+	}
 	if underwater {
 		// Phoenix's underwater range; the original's fog curve is not yet known.
 		s.FogColor, s.FogStart, s.FogEnd = underwaterColor, 5, 65

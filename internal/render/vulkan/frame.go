@@ -121,6 +121,7 @@ type Frame struct {
 	aoNear, aoFar              float32    // world camera depth range for AO
 	sunShadow                  int        // GX screen-space sun shadows (0 = off)
 	sunRay                     [5]float32 // view-space x/z, y/z scales and direction to the sun
+	atmos                      Atmosphere // GX haze, sun shafts and clouds
 	temporal                   *temporalAA
 	temporalInput              *temporalFrame
 	temporalSequence           uint64
@@ -484,6 +485,29 @@ func (f *Frame) SetSunShadow(level int, scaleX, scaleY float32, sun [3]float32) 
 	if scaleX == 0 || scaleY == 0 {
 		f.sunShadow = 0
 	}
+}
+
+// Atmosphere is one frame of the GX atmosphere pass. Vectors are in view
+// space; Near and Far are the world camera's reverse-Z depth range.
+type Atmosphere struct {
+	Fog, Rays, Clouds int // 0-3, 0 = off
+	Time              float32
+	Near, Far         float32
+	NDCToView         [2]float32
+	ToSun, Up, AxisX  [3]float32
+	CameraY           float32
+	FogColor          [3]float32
+}
+
+// SetAtmosphere enables the GX atmosphere pass for this frame.
+func (f *Frame) SetAtmosphere(a Atmosphere) {
+	a.Fog, a.Rays, a.Clouds = min(max(a.Fog, 0), 3), min(max(a.Rays, 0), 3), min(max(a.Clouds, 0), 3)
+	f.atmos = a
+}
+
+func (f *Frame) atmospheric() bool {
+	a := &f.atmos
+	return a.Near > 0 && a.Far > a.Near && a.NDCToView[0] != 0 && a.NDCToView[1] != 0 && (a.Fog > 0 || a.Rays > 0 || a.Clouds > 0)
 }
 
 func (f *Frame) occluding() bool { return f.aoNear > 0 && (f.aoLevel > 0 || f.sunShadow > 0) }
@@ -1256,7 +1280,7 @@ func (f *Frame) sceneEnd() int {
 }
 
 func (f *Frame) preparePostProcess() (err error) {
-	if f.glow <= 0 && f.brightness < 0 && !f.fxaa && !f.enhancing() && !f.occluding() && f.distortion == 0 {
+	if f.glow <= 0 && f.brightness < 0 && !f.fxaa && !f.enhancing() && !f.occluding() && !f.atmospheric() && f.distortion == 0 {
 		return nil
 	}
 	if f.post == nil {
@@ -1279,6 +1303,9 @@ func (f *Frame) preparePostProcess() (err error) {
 	}
 	if err == nil && f.occluding() && f.post.ao == 0 {
 		err = f.post.initAO()
+	}
+	if err == nil && f.atmospheric() && f.post.atmos == 0 {
+		err = f.post.initAtmos()
 	}
 	if err == nil && f.distortion > 0 && f.post.distortionFilter == 0 {
 		err = f.post.initDistortion()
@@ -1330,6 +1357,9 @@ func (f *Frame) record(cmd vk.CommandBuffer, clear [4]float32) attachment {
 	}
 	if f.occluding() {
 		f.post.occlude(cmd, f.aoLevel, f.aoNear, f.aoFar, f.sunShadow, f.sunRay)
+	}
+	if f.atmospheric() {
+		f.post.atmosphere(cmd, f.atmos)
 	}
 	if f.fxaa {
 		f.post.antialias(cmd)
