@@ -32,11 +32,12 @@ const (
 type Session struct {
 	replySink         func(string) // GX GM panel: forwards this session's GM replies to the issuing GM
 	kickReason        string       // GX GM panel: set to close this connection
-	spawnCenter       *[2]float32  // GX GM panel: /mmakeat centre for the current spawn
-	gmForced          bool         // a GM's /asummon is moving this user: no party or guild instance redirection
-	assisted          [3]uint32    // HP, SP, MP of the last hit after Health Assistant
-	targetElementSent [2]uint32    // mob id and defensive element last sent
-	targetHealthSent  [3]uint32    // user, HP and maximum last told for the selected user
+	kickClosing       bool
+	spawnCenter       *[2]float32 // GX GM panel: /mmakeat centre for the current spawn
+	gmForced          bool        // a GM's /asummon is moving this user: no party or guild instance redirection
+	assisted          [3]uint32   // HP, SP, MP of the last hit after Health Assistant
+	targetElementSent [2]uint32   // mob id and defensive element last sent
+	targetHealthSent  [3]uint32   // user, HP and maximum last told for the selected user
 	moveRune          *movementRuneCast
 	teleportRune      *teleportRuneCast
 	traps             []placedTrap
