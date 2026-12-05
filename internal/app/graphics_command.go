@@ -11,7 +11,7 @@ import (
 // graphicsCommand handles "/gfx": GX scene enhancement levels 0-3.
 //
 //	/gfx                 show the current levels
-//	/gfx sharp|color|ao N set one effect (0 = off, 3 = strongest)
+//	/gfx sharp|color|ao|relief|bloom N set one effect (0 = off, 3 = strongest)
 //	/gfx off | /gfx on   all off / all back to 2
 func (a *App) graphicsCommand(text string) bool {
 	fields := strings.Fields(strings.ToLower(text))
@@ -29,7 +29,7 @@ func (a *App) graphicsCommand(text string) bool {
 		if fields[1] == "on" {
 			level = 2
 		}
-		s.Sharpen, s.ColorGrade, s.AO = level, level, level
+		s.Sharpen, s.ColorGrade, s.AO, s.Relief, s.Bloom = level, level, level, level, level
 	case len(fields) == 3:
 		n, err := strconv.Atoi(fields[2])
 		if err != nil || n < 0 || n > 3 {
@@ -43,17 +43,21 @@ func (a *App) graphicsCommand(text string) bool {
 			s.ColorGrade = n
 		case "ao", "ssao", "shadow":
 			s.AO = n
+		case "relief", "bump", "depth":
+			s.Relief = n
+		case "bloom", "glow":
+			s.Bloom = n
 		default:
-			say("الاستخدام: /gfx sharp|color|ao 0-3 ، /gfx on ، /gfx off")
+			say("الاستخدام: /gfx sharp|color|ao|relief|bloom 0-3 ، /gfx on ، /gfx off")
 			return true
 		}
 	case len(fields) != 1:
-		say("الاستخدام: /gfx sharp|color|ao 0-3 ، /gfx on ، /gfx off")
+		say("الاستخدام: /gfx sharp|color|ao|relief|bloom 0-3 ، /gfx on ، /gfx off")
 		return true
 	}
 	if len(fields) > 1 {
 		a.saveClientSettings()
 	}
-	say(fmt.Sprintf("الحدة: %d   الألوان: %d   الظلال العميقة: %d   (0 = مطفي، 3 = أقوى)", s.Sharpen, s.ColorGrade, s.AO))
+	say(fmt.Sprintf("الحدة: %d   الألوان: %d   الظلال العميقة: %d   البروز: %d   التوهج: %d   (0 = مطفي، 3 = أقوى)", s.Sharpen, s.ColorGrade, s.AO, s.Relief, s.Bloom))
 	return true
 }

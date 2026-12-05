@@ -888,6 +888,7 @@ func (a *App) drawWorldView(w, h int) {
 	if frame := a.cfg.VulkanFrame; frame != nil && !a.loading.active {
 		frame.SetAO(settings.AO, 0.1, far)
 	}
+	s.Relief = [...]float32{0, 0.6, 1.0, 1.5}[min(max(settings.Relief, 0), 3)]
 	s.SkyProj = render.PerspectiveFovLH(nativeWorldFOV, aspect, 10, 100000)
 	v.world.PrepareTerrainOcclusion(s, eye)
 	forward := target.Sub(eye)

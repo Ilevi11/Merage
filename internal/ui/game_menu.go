@@ -103,6 +103,7 @@ type ClientSettings struct {
 	// GX scene enhancement levels 0-3 (/gfx): sharpening, colour grade and
 	// ambient occlusion.
 	Sharpen, ColorGrade, AO int
+	Relief, Bloom           int // GX surface relief and bloom, 0-3
 	BagLock                 int // GX: bit per bag (1-5) kept out of the sort
 }
 
@@ -112,7 +113,7 @@ func DefaultClientSettings() ClientSettings {
 		EnchantEffects: true, MapEffects: true, MobEffects: true, OtherShadows: true,
 		OtherSkillEffects: true, OtherEnchantEffects: true,
 		WarningMsg: true, ShakeScreen: true, WordBalloon: true,
-		Sharpen: 2, ColorGrade: 2, AO: 2}
+		Sharpen: 2, ColorGrade: 2, AO: 2, Relief: 2, Bloom: 2}
 }
 
 func (c ClientSettings) Valid() bool {

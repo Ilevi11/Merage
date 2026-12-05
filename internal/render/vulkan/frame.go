@@ -116,7 +116,7 @@ type Frame struct {
 	depth                      float32
 	post                       *postEffects
 	fxaa                       bool
-	sharpen, grade             int     // GX scene enhancement levels (0 = off)
+	sharpen, grade, bloom      int     // GX scene enhancement levels (0 = off)
 	aoLevel                    int     // GX ambient occlusion (0 = off)
 	aoNear, aoFar              float32 // world camera depth range for AO
 	temporal                   *temporalAA
@@ -458,11 +458,11 @@ func (f *Frame) SetFXAA(enabled bool) { f.fxaa = enabled }
 
 // SetEnhance sets the GX sharpening and colour grade levels (0-3, 0 = off)
 // applied to the 3D scene before the interface.
-func (f *Frame) SetEnhance(sharpen, grade int) {
-	f.sharpen, f.grade = min(max(sharpen, 0), 3), min(max(grade, 0), 3)
+func (f *Frame) SetEnhance(sharpen, grade, bloom int) {
+	f.sharpen, f.grade, f.bloom = min(max(sharpen, 0), 3), min(max(grade, 0), 3), min(max(bloom, 0), 3)
 }
 
-func (f *Frame) enhancing() bool { return f.sharpen > 0 || f.grade > 0 }
+func (f *Frame) enhancing() bool { return f.sharpen > 0 || f.grade > 0 || f.bloom > 0 }
 
 // SetAO enables GX ambient occlusion for this frame's 3D scene; near and far
 // are the world camera's depth range (reverse-Z perspective).
@@ -1323,7 +1323,7 @@ func (f *Frame) record(cmd vk.CommandBuffer, clear [4]float32) attachment {
 		f.temporal.resolve(cmd, *f.temporalInput)
 	}
 	if f.enhancing() {
-		f.post.enhanceScene(cmd, f.sharpen, f.grade)
+		f.post.enhanceScene(cmd, f.sharpen, f.grade, f.bloom)
 	}
 	if f.depthRequested {
 		f.annotation.capture(cmd, f.target, f.hoverArea)

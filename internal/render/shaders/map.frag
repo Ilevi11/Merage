@@ -1,5 +1,6 @@
 #version 450 core
 #include "scene_uniforms.glsl"
+#include "relief.glsl"
 
 #ifdef GX_MAP_BATCH
 layout(set=1,binding=0) uniform sampler2D mapTextures[16];
@@ -25,10 +26,12 @@ void main() {
 #ifdef GX_MAP_BATCH
     vec4 c = texture(mapTextures[vMapTexture & 15u], vUV);
     if (c.a <= vMapAlpha) discard;
+    if (c.a > 0.95) c.rgb *= gxRelief(mapTextures[vMapTexture & 15u], vUV, gx.fog.w, vDepth);
     if ((vMapTexture & 16u) != 0u) c.rgb *= vDiffuse;
 #else
     vec4 c = texture(tex0, vUV);
     if (c.a <= alphaRef) discard;
+    if (c.a > 0.95) c.rgb *= gxRelief(tex0, vUV, gx.fog.w, vDepth);
     if (mode == 4) c.rgb *= texture(tex1, vUV2).rgb;
     else if (lit != 0) c.rgb *= vDiffuse;
 #endif

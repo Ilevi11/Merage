@@ -125,6 +125,7 @@ type Scene3D struct {
 	Ambient                                                   float32
 	CharacterAmbient                                          float32 // optional UI preview fill; zero keeps native character lighting
 	FogColor                                                  V3
+	Relief                                                    float32 // GX surface relief strength (0 = off)
 	FogStart, FogEnd                                          float32
 	ClipPlane                                                 [4]float32 // world-space half-plane; zero disables clipping
 	CullProjection                                            M4         // optional cropped reflection frustum

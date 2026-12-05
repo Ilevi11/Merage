@@ -214,13 +214,13 @@ func (p *postEffects) initDistortion() (err error) {
 
 // enhanceScene sharpens and grades the 3D scene in place, before the
 // interface is drawn (same round trip as FXAA).
-func (p *postEffects) enhanceScene(cmd vk.CommandBuffer, sharpen, grade int) {
+func (p *postEffects) enhanceScene(cmd vk.CommandBuffer, sharpen, grade, bloom int) {
 	t := p.target
 	vk.CmdEndRendering(cmd)
 	transitionColor(cmd, t.color.image, colorTarget, colorSample)
 	transitionColor(cmd, p.enhColor.image, colorUndefined, colorTarget)
 	beginColor(cmd, p.enhColor.view, t.width, t.height)
-	p.screen.draw(cmd, p.enhance, p.enhInput, t.width, t.height, [3]uint32{uint32(sharpen), uint32(grade), 0})
+	p.screen.draw(cmd, p.enhance, p.enhInput, t.width, t.height, [3]uint32{uint32(sharpen), uint32(grade), uint32(bloom)})
 	vk.CmdEndRendering(cmd)
 	copyPostColor(cmd, t, p.enhColor)
 	t.resume(cmd)

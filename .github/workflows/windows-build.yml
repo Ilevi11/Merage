@@ -31,6 +31,16 @@ jobs:
             [ -z "$src" ] && continue
             glslc --target-env=vulkan1.3 --target-spv=spv1.5 -DGX_VULKAN -o "../../../spv/$src.spv" "$src"
           done < gx_shaders.txt
+          # GX also rebuilds every scene.frag / map.frag variant listed in
+          # scene.go's go:generate lines (surface relief, water sparkle).
+          grep '^//go:generate glslc' scene.go | sed 's#^//go:generate ##' | grep -E ' (scene|map)\.frag$' | while read -r cmd; do
+            out=$(echo "$cmd" | sed -E 's/.* -o ([^ ]+) .*/\1/')
+            if ! eval "${cmd/-o $out/-o ../../../spv/$out}" 2>>../../../spv/shader_errors.txt; then
+              echo "FAILED $out" >> ../../../spv/shader_errors.txt
+              rm -f "../../../spv/$out"
+            fi
+          done
+          touch ../../../spv/shader_errors.txt
           ls -la ../../../spv
       - uses: actions/upload-artifact@v4
         with:
@@ -90,6 +100,7 @@ jobs:
         shell: bash
         run: |
           mkdir -p log/spv
+          cp internal/render/shaders/shader_errors.txt log/ 2>/dev/null || true
           while read -r src; do [ -n "$src" ] && cp "internal/render/shaders/$src.spv" log/spv/ 2>/dev/null; done < internal/render/shaders/gx_shaders.txt || true
           cd log
           git rev-parse HEAD > /dev/null 2>&1 || true

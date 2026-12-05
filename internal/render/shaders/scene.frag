@@ -1,6 +1,8 @@
 #version 450 core
 #ifdef GX_VULKAN
 #include "scene_uniforms.glsl"
+#include "relief.glsl"
+#define reliefStrength gx.fog.w
 #define VARYING(slot) layout(location = slot)
 #else
 #define VARYING(slot)
@@ -149,6 +151,13 @@ void main() {
 #endif
 				}
 				c.rgb = mix(c.rgb, water, .5);
+#ifdef GX_VULKAN
+				if (reliefStrength > 0.0 && waterBelow == 0) {
+					vec3 wn = normalize(vec3(n.x, 1.6, n.y));
+					float spec = pow(max(dot(wn, normalize(vec3(-.35, 1.0, .55))), 0.0), 90.0);
+					c.rgb += vec3(1.0, .93, .78) * spec * .55 * clamp(reliefStrength, 0.0, 1.5);
+				}
+#endif
 			} else {
 				c.rgb = mix(c.rgb, texture(waterReflection, uv).rgb, waterBelow != 0 ? .5 : .1);
 			}
@@ -164,6 +173,13 @@ void main() {
 		#else
 		uint bit = terrainLayerBit;
 		c = vec4(texture(tex1, vUV2 / tileSize).rgb, texture(tex0, vUV).a);
+		#endif
+		#ifdef GX_VULKAN
+		#ifdef GX_TERRAIN_OVERLAY
+		c.rgb *= gxRelief(overlayTextures[2 * layer + 1], vUV2 / size, reliefStrength, vDepth);
+		#else
+		c.rgb *= gxRelief(tex1, vUV2 / tileSize, reliefStrength, vDepth);
+		#endif
 		#endif
 		if (hasTerrainLight != 0) c.rgb *= texture(terrainLight, vUV).rgb;
 		if (!terrainLayerEnabled(vUV2, bit)) discard;

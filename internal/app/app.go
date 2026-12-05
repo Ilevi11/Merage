@@ -821,9 +821,9 @@ func (a *App) Draw(w, h int) {
 		frame.SetPostProcess(glow, settings.Brightness)
 		frame.SetAO(0, 0, 0) // the world view enables it with its camera range
 		if a.loading.active || a.screen != screenWorld {
-			frame.SetEnhance(0, 0)
+			frame.SetEnhance(0, 0, 0)
 		} else {
-			frame.SetEnhance(settings.Sharpen, settings.ColorGrade)
+			frame.SetEnhance(settings.Sharpen, settings.ColorGrade, settings.Bloom)
 		}
 		strength, phase, seed := a.worldDistortion()
 		frame.SetDistortion(strength, phase, seed)

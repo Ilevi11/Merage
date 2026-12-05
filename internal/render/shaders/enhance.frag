@@ -2,7 +2,7 @@
 // GX scene enhancement, applied to the 3D scene before the interface:
 // contrast-adaptive sharpening and a filmic colour grade.
 layout(binding=0) uniform sampler2D sceneTexture;
-layout(push_constant) uniform EnhanceParams { int sharpen; int grade; int unused; } params;
+layout(push_constant) uniform EnhanceParams { int sharpen; int grade; int bloom; } params;
 layout(location=0) in vec2 vUV;
 layout(location=0) out vec4 frag;
 
@@ -26,6 +26,28 @@ void main(){
   float peak = mix(-0.08, -0.2, clamp(float(params.sharpen) / 3.0, 0.0, 1.0));
   vec3 wgt = amp * peak;
   c = clamp((c + (n + s + e + w) * wgt) / (1.0 + 4.0 * wgt), 0.0, 1.0);
+ }
+ if (params.bloom > 0) {
+  // Soft bloom: a wide golden-spiral gather of the bright parts of the scene.
+  vec2 px = 1.0 / vec2(textureSize(sceneTexture, 0));
+  float radius = 26.0 * (0.6 + 0.2 * float(params.bloom));
+  vec3 acc = vec3(0.0); float wsum = 0.0;
+  for (int i = 0; i < 24; i++) {
+   float t = (float(i) + 0.5) / 24.0;
+   float r = sqrt(t) * radius;
+   float a = float(i) * 2.39996;
+   vec3 s = texture(sceneTexture, vUV + vec2(cos(a), sin(a)) * r * px).rgb;
+   float l = dot(s, vec3(0.2126, 0.7152, 0.0722));
+   float w = 1.0 - t * 0.6;
+   acc += s * smoothstep(0.7, 1.0, l) * w;
+   wsum += w;
+  }
+  vec3 glow = acc / wsum;
+  float k = 0.15 + 0.12 * float(params.bloom);
+  c = 1.0 - (1.0 - c) * (1.0 - glow * k);   // screen blend: never clips
+  // gentle vignette draws the eye to the middle
+  vec2 d = vUV - 0.5;
+  c *= 1.0 - 0.18 * float(params.bloom) / 3.0 * smoothstep(0.25, 0.8, dot(d, d) * 2.0);
  }
  if (params.grade > 0) {
   float k = clamp(float(params.grade) / 3.0, 0.0, 1.0);
