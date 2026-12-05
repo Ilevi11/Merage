@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"github.com/Spelunkern/Shaiya-GX/internal/element"
 	"github.com/Spelunkern/Shaiya-GX/internal/itemstack"
+	"github.com/Spelunkern/Shaiya-GX/internal/itemtype"
 	"github.com/Spelunkern/Shaiya-GX/internal/potential"
 	"strings"
 	"sync"
@@ -353,6 +354,9 @@ func loadDefs() (*Defs, error) {
 			return nil, fmt.Errorf("scan Items: %w", err)
 		}
 		it.Name = strings.TrimRight(it.Name, " ")
+		if it.Range >= 0 && it.ItemID == int32(it.Type)*1000+int32(it.TypeID) {
+			it.Range = int16(itemtype.ConsumableSkill(uint32(it.ItemID), uint16(it.Range), it.AttackTime, it.Special))
+		}
 		it.Attrib = element.Normalize(it.Attrib)
 		it.ReqLevel, it.Quality, it.Grade, it.Drop = clampU16(reqLevel), clampU16(quality), clampU16(grade), clampU16(drop)
 		for i, v := range classes {

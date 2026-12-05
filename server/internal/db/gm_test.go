@@ -11,7 +11,7 @@ func TestSeedTestAccountRoles(t *testing.T) {
 	if _, err := p.Exec(`UPDATE PS_UserData_Users_Master SET Admin=1 WHERE UserID GLOB 'normal[1-5]'`); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := p.Exec(`DELETE FROM GX_SchemaMigrations WHERE Version=48`); err != nil {
+	if _, err := p.Exec(`DELETE FROM GX_SchemaMigrations WHERE Version>=48`); err != nil {
 		t.Fatal(err)
 	}
 	if err := migrate(t.Context(), p, migrations); err != nil {

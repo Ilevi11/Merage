@@ -58,3 +58,54 @@ func TestConsumableSkillAliasesAgreeWithClient(t *testing.T) {
 		}
 	}
 }
+
+func TestReconcileConsumableSpellAliases(t *testing.T) {
+	p := sqliteFixture(t)
+	rows, err := p.Query(`SELECT Type,TypeID,Range,AttackTime,Special FROM PS_GameDefs_Items
+		WHERE Type IN (25,44,100,101,102) AND Range>255 AND AttackTime BETWEEN 1 AND 3 AND Special IN (0,50)`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	expected := map[sdata.ItemKey]sdata.Item{}
+	legacy := map[sdata.ItemKey]*sdata.Item{}
+	for rows.Next() {
+		var key sdata.ItemKey
+		var item sdata.Item
+		if err := rows.Scan(&key.Type, &key.TypeID, &item.Range, &item.AttackTime, &item.Special); err != nil {
+			rows.Close()
+			t.Fatal(err)
+		}
+		expected[key] = item
+		item.Range &= 255
+		legacy[key] = &item
+	}
+	if err := rows.Err(); err != nil {
+		rows.Close()
+		t.Fatal(err)
+	}
+	rows.Close()
+	if len(expected) != 77 {
+		t.Fatalf("found %d wide consumable spells, want 77", len(expected))
+	}
+	for key, item := range legacy {
+		if _, err := p.Exec(`UPDATE PS_GameDefs_Items SET Range=? WHERE Type=? AND TypeID=?`, item.Range, key.Type, key.TypeID); err != nil {
+			t.Fatal(err)
+		}
+	}
+	sdata.NormalizeRestoredConsumables(legacy)
+	for range 2 {
+		if _, err := p.Exec(reconcileConsumableSpellsMigration); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for key, item := range legacy {
+		want := expected[key]
+		var skill uint16
+		err := p.QueryRow(`SELECT i.Range FROM PS_GameDefs_Items i JOIN PS_GameDefs_Skills s
+			ON s.SkillID=i.Range AND s.SkillLevel=i.AttackTime AND s.TypeEffect=4
+			WHERE i.Type=? AND i.TypeID=?`, key.Type, key.TypeID).Scan(&skill)
+		if err != nil || item.Range != want.Range || skill != want.Range {
+			t.Errorf("item %v client=%d server=%d want=%d: %v", key, item.Range, skill, want.Range, err)
+		}
+	}
+}

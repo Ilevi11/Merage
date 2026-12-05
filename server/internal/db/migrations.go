@@ -42,6 +42,9 @@ var percentageSkillsMigration string
 //go:embed restore_consumables.sql
 var restoreConsumablesMigration string
 
+//go:embed reconcile_consumable_spells.sql
+var reconcileConsumableSpellsMigration string
+
 //go:embed remove_growth_modes.sql
 var removeGrowthModesMigration string
 
@@ -264,6 +267,7 @@ var migrations = []migration{
 		UPDATE PS_UserData_Users_Master SET Admin=0
 		WHERE UserID IN ('normal1','normal2','normal3','normal4','normal5') AND AdminLevel=0;
 	`},
+	{49, "reconcile_consumable_spells", reconcileConsumableSpellsMigration},
 }
 
 // Base user_version=1 remains compatible with the distributed development seed.

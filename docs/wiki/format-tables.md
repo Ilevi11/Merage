@@ -47,6 +47,14 @@ Plain files start directly at the first count. [Envelope reader](../../internal/
 | Monster | `list(str name, u16 model, u16 level, u8 AI, u32 HP, u8 scale, u8 size, u8 element, u32 normalTime, u8 normalStep, u32 chaseTime, u8 chaseStep, (u8 attackType, u8 attackAnimation)[3], u8 attackPlus3, u16 questItem)`. |
 | Cash | `list(u32 index, u32 category, u32 icon, u32 cost, (u32 itemID, u8 count)[24], str name, str code, str description)`. There are 136 fixed bytes before the first string. |
 
+### Consumable spell references
+
+For spell-based consumables, item `Range` is the skill ID and `AttackTime`
+is the rank. The native Item.SData field stores only the low byte of the ID.
+SQLite stores the full ID. GX resolves documented aliases by item identity
+when reading either source. The referenced rank must exist in the client
+skill catalog and in `PS_GameDefs_Skills`.
+
 ### Skill payload offsets
 
 | Offset | Fields |

@@ -3,6 +3,7 @@
 This log records delivered changes and data-package updates. Client data is hosted separately on Drive; changing it does not automatically produce a new executable release.
 
 ## Unreleased
+- Repair consumable spell links in existing runtimes, including continual potions and ice cream. Restore the advertised bonuses for level 3 stat remedies.
 
 - Use Vulkan 1.3 for packaged clients on Linux and Windows. Preserve Direct3D 11, its startup fallback and its renderer setting in the [DX11 compatibility branch](https://github.com/Spelunkern/Shaiya-GX/tree/dx11-compatibility).
 
