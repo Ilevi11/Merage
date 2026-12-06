@@ -63,9 +63,8 @@ const KeySelfTarget = KeyParty2
 
 // Input is one frame of input: the state plus the events since last frame.
 type Input struct {
-	KeypadChars      string // character events that belong to keypad action edges
 	ActionHeld       uint32 // held number-row/keypad slots, independent of repeat events
-	Actions          []int  // secondary/third-bar press edges, flattened slot indices
+	Actions          []int  // action-bar press edges, flattened slot indices
 	MouseX, MouseY   int
 	MouseLook        bool    // captured pointer; UI coordinates stay at the drag anchor
 	MouseDX, MouseDY float64 // framebuffer displacement during captured look
@@ -132,8 +131,21 @@ var keyMap = map[glfw.Key]Key{
 	glfw.KeyDown: KeyDown, glfw.KeyLeft: KeyLeft, glfw.KeyRight: KeyRight, glfw.KeyDelete: KeyDelete,
 }
 
-func thirdBarModifier(mods glfw.ModifierKey) bool {
-	return mods&(glfw.ModControl|glfw.ModAlt|glfw.ModShift|glfw.ModSuper) == glfw.ModControl
+// The number-row shortcuts follow the hardware key, independent of the
+// character that the active keyboard layout or input method emits.
+func numberRowAction(key glfw.Key, mods glfw.ModifierKey) int {
+	if key < glfw.Key0 || key > glfw.Key9 {
+		return -1
+	}
+	slot := (int(key-glfw.Key0) + 9) % 10
+	switch mods & (glfw.ModControl | glfw.ModAlt | glfw.ModShift | glfw.ModSuper) {
+	case 0, glfw.ModShift:
+		return slot
+	case glfw.ModControl:
+		return slot + 20
+	default:
+		return -1
+	}
 }
 
 // InstallInput registers callbacks; call Frame once per frame.
@@ -143,17 +155,12 @@ func (w *Window) InstallInput() *InputQueue {
 		if q.suppressChordChar {
 			return
 		}
-		if q.keypadChar && r >= '0' && r <= '9' {
-			q.keypadChar = false
-			q.cur.KeypadChars += string(r)
-		}
 		q.cur.Chars = append(q.cur.Chars, r)
 		q.cur.CharRepeats = append(q.cur.CharRepeats, q.charRepeat)
 		q.cur.charKeys = append(q.cur.charKeys, q.charKey)
 	})
 	w.SetKeyCallback(func(win *glfw.Window, k glfw.Key, _ int, a glfw.Action, mods glfw.ModifierKey) {
 		q.cur.Shift = mods&glfw.ModShift != 0
-		q.keypadChar = false
 		q.suppressChordChar = false
 		q.charKey = k
 		q.charRepeat = a == glfw.Repeat
@@ -217,11 +224,10 @@ func (w *Window) InstallInput() *InputQueue {
 		if k == glfw.KeyR && mods&(glfw.ModAlt|glfw.ModControl|glfw.ModSuper) == 0 && a == glfw.Press {
 			q.cur.Keys = append(q.cur.Keys, KeyRevolver)
 		}
-		if k >= glfw.Key0 && k <= glfw.Key9 && thirdBarModifier(mods) {
-			q.suppressChordChar = a != glfw.Release
+		if slot := numberRowAction(k, mods); slot >= 0 {
+			q.suppressChordChar = slot >= 20 && a != glfw.Release
 			if a == glfw.Press {
-				digit := int(k - glfw.Key0)
-				q.cur.Actions = append(q.cur.Actions, 20+(digit+9)%10)
+				q.cur.Actions = append(q.cur.Actions, slot)
 			}
 			return
 		}
@@ -229,7 +235,6 @@ func (w *Window) InstallInput() *InputQueue {
 			if a == glfw.Press {
 				digit := int(k - glfw.KeyKP0)
 				q.cur.Actions = append(q.cur.Actions, 10+(digit+9)%10)
-				q.keypadChar = true
 			}
 			return
 		}
@@ -293,7 +298,6 @@ type InputQueue struct {
 	swapMouse         bool
 	charKey           PhysicalKey
 	charRepeat        bool
-	keypadChar        bool
 	suppressChordChar bool
 	anchorX, anchorY  float64
 	lookX, lookY      float64
@@ -362,14 +366,11 @@ func (q *InputQueue) Frame() Input {
 			mods |= modifier.flag
 		}
 	}
-	numberRowOffset := 0
-	if thirdBarModifier(mods) {
-		numberRowOffset = 20
-	}
 	for digit := 0; digit < 10; digit++ {
 		slot := (digit + 9) % 10
-		if q.win.GetKey(glfw.Key0+glfw.Key(digit)) == glfw.Press {
-			in.ActionHeld |= 1 << (numberRowOffset + slot)
+		key := glfw.Key0 + glfw.Key(digit)
+		if action := numberRowAction(key, mods); action >= 0 && q.win.GetKey(key) == glfw.Press {
+			in.ActionHeld |= 1 << action
 		}
 		if key := glfw.KeyKP0 + glfw.Key(digit); q.win.GetKey(key) == glfw.Press {
 			in.ActionHeld |= 1 << (10 + slot)

@@ -130,13 +130,14 @@ func TestOpenInventoryAllowsWorldKeysAndActionBar(t *testing.T) {
 	if !controls.HasKey(platform.KeyTab) || len(controls.Chars) != 1 {
 		t.Fatal("inventory swallowed target/attack controls")
 	}
-	in.Chars = []rune{'1'}
+	in.Chars = []rune{'&'}
+	in.Actions = []int{0}
 	in.Keys = nil
 	controls = a.worldControls(&in, 1024, 768)
 	if len(controls.Chars) != 0 {
 		t.Fatal("action bar was not handled while inventory was open")
 	}
-	in.Chars = nil
+	in.Chars, in.Actions = nil, nil
 	in.Keys = []platform.Key{platform.KeyEscape}
 	controls = a.worldControls(&in, 1024, 768)
 	if a.inventory.open || controls.HasKey(platform.KeyEscape) {
@@ -293,7 +294,7 @@ func TestTradeQuantityCapturesBarKeysAndRejectsChangedItem(t *testing.T) {
 	a.shop.quantity = &tradeQuantity{npcID: 42, source: source, item: it}
 	a.quantityUI.Open(400, 300, 1024, 768, 3)
 	a.worldControls(&platform.Input{Pressed: true, MouseDown: true, MouseX: a.quantityUI.X + 30, MouseY: a.quantityUI.Y + 40}, 1024, 768)
-	typed := a.worldControls(&platform.Input{Chars: []rune{'2'}, KeypadChars: "2", Actions: []int{11}}, 1024, 768)
+	typed := a.worldControls(&platform.Input{Chars: []rune{'2'}, Actions: []int{11}}, 1024, 768)
 	if a.quantityUI.Value() != 2 || len(typed.Actions) != 0 {
 		t.Fatal("keypad digit did not edit the sale quantity or leaked to the action bar")
 	}
@@ -316,7 +317,7 @@ func TestDropQuantityConsumesKeypadDigit(t *testing.T) {
 	a.drop = itemDrop{active: true, stack: true, source: key, item: item}
 	a.quantityUI.Open(400, 300, 1024, 768, 5)
 	a.worldControls(&platform.Input{Pressed: true, MouseDown: true, MouseX: a.quantityUI.X + 30, MouseY: a.quantityUI.Y + 40}, 1024, 768)
-	in := &platform.Input{Chars: []rune{'3'}, KeypadChars: "3", Actions: []int{12}}
+	in := &platform.Input{Chars: []rune{'3'}, Actions: []int{12}}
 	if controls := a.worldControls(in, 1024, 768); a.quantityUI.Value() != 3 || len(controls.Actions) != 0 {
 		t.Fatal("keypad digit did not edit the drop quantity or leaked to the action bar")
 	}

@@ -6,7 +6,9 @@ import (
 
 	"github.com/Spelunkern/Shaiya-GX/internal/data/sdata"
 	"github.com/Spelunkern/Shaiya-GX/internal/game"
+	"github.com/Spelunkern/Shaiya-GX/internal/platform"
 	"github.com/Spelunkern/Shaiya-GX/internal/proto"
+	"github.com/Spelunkern/Shaiya-GX/internal/session"
 )
 
 func TestActionsUseAssignedNumberAndItemPosition(t *testing.T) {
@@ -103,5 +105,28 @@ func TestEquipmentActionKeepsSwapPosition(t *testing.T) {
 	a.inventory.pending = true
 	if a.actionPacket(13) != nil {
 		t.Fatal("duplicate equip request while awaiting server")
+	}
+}
+
+func TestActionBarsDispatchOnlyPhysicalPressEdges(t *testing.T) {
+	a := inputApp()
+	a.world = &session.World{}
+	a.actionBar.ShowThird = true
+	for _, slot := range []int{0, 10, 20} {
+		a.wv.localActions[slot] = 2 // Walk/run toggle detects duplicate activation.
+		press := platform.Input{MouseX: -1, MouseY: -1, Actions: []int{slot}, ActionHeld: 1 << slot, Chars: []rune{'&'}}
+		wasWalking := a.wv.walking
+		if !a.updateActions(&press, 1024, 768) || a.wv.walking == wasWalking {
+			t.Fatalf("bar slot %d did not activate exactly once", slot)
+		}
+		hold := press
+		hold.Actions, hold.Chars = nil, []rune{'1'}
+		if a.updateActions(&hold, 1024, 768) || a.wv.walking == wasWalking || a.skills.heldActions != hold.ActionHeld {
+			t.Fatalf("bar slot %d activated from text or lost its held appearance", slot)
+		}
+		chat := chatWorldInput(press)
+		if a.updateActions(&chat, 1024, 768) || a.wv.walking == wasWalking {
+			t.Fatalf("bar slot %d activated while chat owned the key", slot)
+		}
 	}
 }

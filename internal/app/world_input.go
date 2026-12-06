@@ -141,7 +141,7 @@ func (a *App) worldControls(in *platform.Input, w, h int) platform.Input {
 			return platform.Input{MouseX: in.MouseX, MouseY: in.MouseY, SuppressAutoRun: true}
 		}
 	}
-	if a.auction.npc != 0 && a.auction.focus >= 0 && !in.Pressed && (len(in.Chars) > 0 || len(in.Keys) > 0) && a.updateAuction(in, w, h) {
+	if a.auction.npc != 0 && a.auction.focus >= 0 && !in.Pressed && (len(in.Chars) > 0 || len(in.Keys) > 0 || len(in.Actions) > 0) && a.updateAuction(in, w, h) {
 		return platform.Input{MouseX: in.MouseX, MouseY: in.MouseY, SuppressAutoRun: true}
 	}
 

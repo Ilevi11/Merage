@@ -367,7 +367,7 @@ func chatEntry(messages text.SysMsg, c game.ChatLine) ui.ChatEntry {
 // composer owns keyboard input.
 func chatWorldInput(in platform.Input) platform.Input {
 	in.Chars, in.Keys, in.Actions = nil, nil, nil
-	in.Down, in.Released, in.KeypadChars = "", "", ""
+	in.Down, in.Released = "", ""
 	in.Space, in.Shift, in.ActionHeld = false, false, 0
 	return in
 }

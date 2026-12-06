@@ -314,7 +314,7 @@ func (a *App) updateActions(in *platform.Input, w, h int) bool {
 	click, captured := a.actionBar.Update(&pointer, w, h)
 	handled := captured
 	for _, index := range in.Actions {
-		if slot := a.actionBar.VisibleIndex(index); index >= ui.ActionSlots && slot >= 0 {
+		if slot := a.actionBar.VisibleIndex(index); slot >= 0 {
 			a.useAction(slot)
 			handled = true
 			if a.state == nil {
@@ -325,29 +325,6 @@ func (a *App) updateActions(in *platform.Input, w, h int) bool {
 	if click >= 0 {
 		a.useAction(click)
 		return true
-	}
-	keypad := in.KeypadChars
-	for i, r := range in.Chars {
-		if len(keypad) > 0 && r == rune(keypad[0]) {
-			keypad = keypad[1:]
-			continue
-		}
-		// A held key must not re-fire the slot: consumables would be sent
-		// hundreds of times a second. Only the press edge uses it.
-		if i < len(in.CharRepeats) && in.CharRepeats[i] {
-			continue
-		}
-		index := int(r - '1')
-		if r == '0' {
-			index = 9
-		}
-		if index >= 0 && index < ui.ActionSlots {
-			handled = true
-			a.useAction(a.actionBar.VisibleIndex(index))
-			if a.state == nil {
-				return true
-			}
-		}
 	}
 	return handled
 }
