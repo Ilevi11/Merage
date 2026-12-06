@@ -61,6 +61,9 @@ type mobMods struct {
 
 func (m *MapMob) mods() mobMods {
 	var o mobMods
+	if m.returningHome {
+		return o
+	}
 	for _, e := range m.Effects {
 		d := e.Def
 		switch d.TypeDetail {
@@ -231,7 +234,7 @@ func ApplyMobEffect(mapID uint16, id, casterID uint32, def *db.SkillDef) (speed 
 		if m.ID != id {
 			continue
 		}
-		if m.CurrentHP == 0 || m.returningHome {
+		if !m.attackable() {
 			return nil, false
 		}
 		now := time.Now()
@@ -246,6 +249,7 @@ func ApplyMobEffect(mapID uint16, id, casterID uint32, def *db.SkillDef) (speed 
 				e.CasterID, e.prevTick, e.endsAt = casterID, now, now.Add(time.Duration(def.KeepSeconds)*time.Second)
 				if def.TypeDetail == detailVisionFix {
 					m.AggroTarget = casterID
+					s.mobCombatPending = true
 				}
 				return nil, true
 			}
@@ -262,6 +266,7 @@ func ApplyMobEffect(mapID uint16, id, casterID uint32, def *db.SkillDef) (speed 
 			endsAt: now.Add(time.Duration(def.KeepSeconds) * time.Second)})
 		if def.TypeDetail == detailVisionFix && casterID != 0 {
 			m.AggroTarget = casterID
+			s.mobCombatPending = true
 		}
 		after := m.mods()
 		if before.attackSpeedIndex() != after.attackSpeedIndex() || before.moveSpeedIndex() != after.moveSpeedIndex() {

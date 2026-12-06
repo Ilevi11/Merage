@@ -113,6 +113,6 @@ Inventory: left-click uses an item, right-click equips/replaces it, drag moves i
 
 - No login/world ON: read the end of the server logs. Check that `build/` and `data/` are still together and the folder is writable.
 - Address already in use: another instance is using 31000 or 31010. Reuse it or stop it through its own control app; do not kill unrelated game sessions.
-- Client graphics initialization fails. Check the client log and verify that the GPU driver supports Vulkan 1.3 with dynamic rendering and synchronization2.
+- Client graphics initialization fails. Check the client log for the APIs attempted at startup. Set `RENDERER=OPENGL` under `[GX]` in `CONFIG.INI` to try OpenGL 3.3 Core directly. Windows also supports `RENDERER=DX11`.
 - Login succeeds but world fails: check the advertised world address, world port and firewall. See [LAN configuration](server.md#lan-connections).
 - Changes appear missing: confirm which `runtime/rapture.sqlite` is being used. Extracting a new folder creates a different independent runtime. Preserve your old runtime when updating.

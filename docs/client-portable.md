@@ -38,20 +38,11 @@ development seed and the offline mount-definition migration tool.
 
 The [GitHub combined binary portable](https://github.com/Spelunkern/Shaiya-GX/releases/latest/download/gx-portable-linux-windows.tar.gz)
 has the same `Client/` and `Server/` layout, with fonts, server maps and the development seed.
-Starting with gx-v0.1.29, the server packages include 75 SVMAP files and
-a refreshed test database from the development installation. On a fresh
-start GX Server copies the seed into its writable runtime. Existing
-installations keep their runtime database when upgraded.
-Supply loose client data matching the binary release. Original client
-resources are not included in the source repository or GitHub binary archives.
-
-[GitHub releases](https://github.com/Spelunkern/Shaiya-GX/releases/latest) provide updated packages with external fonts for Linux and Windows, with `SHA256SUMS.txt`. To update, close the client, extract the appropriate package and replace that OS's executable. Merge the included `data/fonts/` into your existing `data/`. Retain the accompanying notices and licenses. The GitHub client packages include fonts, authored mount bindings and licenses, but no original game artwork/audio/maps or server database; GX Server is already included in the complete Drive package.
-
-Both executables can share the same folder and `data/` directory. Keep the included licenses and notices when redistributing. Start GX Server separately, then open the executable for your OS. The client defaults to login address 127.0.0.1:31000; use `-login IP:PORT` and `-world-port PORT` for another server. Fonts are external resources in `data/fonts/`, including lazy Unicode and colour-emoji fallbacks. Preserve that directory and its license files with the data pack. Vorbis decoding is built in. No launcher, Go installation or media tools are needed.
-
-Current source builds use Vulkan 1.3 on Linux and Windows. They ignore the
-legacy `RENDERER` entry in `CONFIG.INI`. For Direct3D 11 on Windows, build
-the [DX11 compatibility branch](https://github.com/Spelunkern/Shaiya-GX/tree/dx11-compatibility).
+Current builds use `AUTO` by default. Linux tries Vulkan 1.3, then OpenGL
+3.3 Core if Vulkan cannot start. Windows tries Vulkan, Direct3D 11, then OpenGL.
+To force one API, set `RENDERER=VULKAN`, `RENDERER=OPENGL` or, on Windows,
+`RENDERER=DX11` under `[GX]` in `CONFIG.INI`. Use `-renderer opengl` for
+a single launch. Explicit modes require the chosen API.
 The active API appears below the metrics.
 The executable includes its shaders. Linux also needs ALSA and X11/Wayland runtime libraries. The published Linux build targets Ubuntu 24.04 (glibc 2.39); a local build may have different requirements. If extraction loses execute permissions, run `chmod +x 'Shaiya GX'`.
 

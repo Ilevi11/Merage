@@ -122,17 +122,17 @@ func TestMobRetargetsOnlyVisibleCombatParticipants(t *testing.T) {
 		t.Fatal("mob retained invisible target")
 	}
 	m.AggroTarget = 0
-	m.retargetByAggro(players)
+	m.retargetByAggro(time.Now(), players)
 	if m.AggroTarget != 2 {
 		t.Fatal("mob did not choose participating visible attacker")
 	}
 	players[1].Invisible = true
 	m.AggroTarget = 0
-	m.retargetByAggro(players)
+	m.retargetByAggro(time.Now(), players)
 	if m.AggroTarget != 0 {
 		t.Fatal("mob chose an uninvolved bystander")
 	}
-	if m.targetWeakest(players) != nil {
+	if m.targetWeakest(time.Now(), players) != nil {
 		t.Fatal("weakest targeting bypassed concealment")
 	}
 }
@@ -181,7 +181,7 @@ func TestConcealmentRemovesAndReintroducesStationaryUsers(t *testing.T) {
 func TestMobLosingHiddenTargetReturnsHomeWithoutAggroingBystander(t *testing.T) {
 	const mapID = 60080
 	sh := shard(mapID)
-	m := NewStaticMob(&db.MobDef{MaxHP: 100, Country: 2, AI: 1, ChaseRange: 100}, 1, 100, 100, nil, 0)
+	m := NewStaticMob(&db.MobDef{MaxHP: 100, Country: 2, AI: 1, ChaseRange: 100, ChaseStep: 2}, 1, 100, 100, nil, 0)
 	m.PosX = 140
 	m.AggroTarget = 1
 	m.aggro = map[uint32]int64{1: 100}

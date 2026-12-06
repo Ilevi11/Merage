@@ -94,3 +94,43 @@ func TestRejectedSkillCooldownReturnsNativeNotice(t *testing.T) {
 		t.Fatal("silent cooldown rejection")
 	}
 }
+
+func TestReturningMobAcceptsBasicAndSkillAttacksAsMisses(t *testing.T) {
+	fixture, defs := lapisSession(t)
+	id, md := lapisMob(t, fixture, defs)
+	fixture.char.PosX, fixture.char.PosZ = 1, 1
+	s, packets := gmWireSession(t, *fixture.char, false)
+	s.items = fixture.items
+	s.player = RegisterPlayer(*s.char, nil, false, s.faction, s.out, s.logger)
+	t.Cleanup(s.player.Unregister)
+
+	sh := shard(s.char.MapID)
+	sh.mu.Lock()
+	for i := range sh.entities.Mobs {
+		if m := &sh.entities.Mobs[i]; m.ID == id {
+			m.beginReturnHome()
+		}
+	}
+	sh.mu.Unlock()
+
+	if !s.autoAttackSwing(id) || s.nextBasicAttackAt.IsZero() {
+		t.Fatal("returning mob cancelled the basic attack")
+	}
+	basic, err := proto.DecodeAttackResult(waitWorldPacket(t, packets, 0x0503))
+	if err != nil || basic.Target != id || basic.Result != attackResultMiss || basic.HP != 0 {
+		t.Fatalf("basic attack result = %+v, %v", basic, err)
+	}
+
+	def := &db.SkillDef{TypeEffect: typeEffectAttack, TypeDetail: detailAttack, SuccessType: 1, SuccessValue: 100}
+	if !s.skillHit(id, def, db.CharacterSkill{SkillID: 137, Level: 1}, true) {
+		t.Fatal("returning mob rejected the skill strike")
+	}
+	skill, err := proto.DecodeSkillResult(waitWorldPacket(t, packets, proto.SkillUse))
+	if err != nil || skill.Target != id || skill.Result != attackResultMiss {
+		t.Fatalf("skill attack result = %+v, %v", skill, err)
+	}
+	mob, _ := MobByID(s.char.MapID, id)
+	if !mob.returningHome || mob.CurrentHP != md.MaxHP || mob.AggroTarget != 0 || len(mob.aggro) != 0 {
+		t.Fatal("attack affected a returning mob")
+	}
+}

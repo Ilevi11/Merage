@@ -32,9 +32,11 @@ The script builds `build/client/Shaiya GX.exe`, the client utilities in
 
 ## Graphics and runtime requirements
 
-The client requires Vulkan 1.3 with dynamic rendering and synchronization2 on
-Linux and Windows. The [DX11 compatibility branch](https://github.com/Spelunkern/Shaiya-GX/tree/dx11-compatibility) provides Direct3D 11
-for Windows.
+Auto mode tries Vulkan 1.3 with dynamic rendering and synchronization2 first.
+On Windows, Direct3D 11 feature level 11_0 is the next fallback. OpenGL 3.3
+Core is the final fallback on both platforms. Set `RENDERER=OPENGL` under
+`[GX]` in `CONFIG.INI` or use `-renderer opengl` for one launch.
+Windows also supports `RENDERER=DX11` and `-renderer dx11`.
 
 The client embeds its SPIR-V shaders. Regenerate them after shader changes with
 `go generate ./internal/render/shaders` and `glslc` on PATH.
@@ -42,8 +44,8 @@ The client embeds its SPIR-V shaders. Regenerate them after shader changes with
 Run `'./build/client/Shaiya GX' -vk-check` on Linux or
 `& '.\build\client\Shaiya GX.exe' -vk-check` in PowerShell to verify device
 startup and sprite rendering without game artwork. Add `-vk-validation`
-when the Khronos validation layer is installed. Older `API`, `GRAPHICS_API` and
-`RENDERER` entries are ignored when loading `CONFIG.INI` and omitted
+when the Khronos validation layer is installed. Older `API` and
+`GRAPHICS_API` entries are ignored when loading `CONFIG.INI` and omitted
 when saving it.
 
 GX Server's terminal console, login and world services are built with CGO=0.
@@ -98,7 +100,7 @@ Rebuilding does not take a new snapshot from a personal runtime. Refresh deliber
 
 ## Prepare a private client folder (Linux)
 
-`python3 tools/package.py --source /path/to/converted/data --output /path/to/play-folder` builds a private Vulkan client with the executable and adjacent `data/` directory. It installs the versioned external fonts into `data/fonts/`; no launcher or development tools are needed. `--update` updates the Vulkan client and preserves the installed game data and refreshes the external font resources. Start GX Server separately, then run the client directly. Windows uses the same converted data directory and its own `Shaiya GX.exe`; the Linux binary does not run on Windows. Keep source documentation/licenses in the repository and game archives out of Git.
+`python3 tools/package.py --source /path/to/converted/data --output /path/to/play-folder` builds a private client with the executable and adjacent `data/` directory. It installs the versioned external fonts into `data/fonts/`; no launcher or development tools are needed. `--update` updates the client and preserves the installed game data and refreshes the external font resources. Start GX Server separately, then run the client directly. Windows uses the same converted data directory and its own `Shaiya GX.exe`; the Linux binary does not run on Windows. Keep source documentation/licenses in the repository and game archives out of Git.
 
 ## External typography and UTF-8
 

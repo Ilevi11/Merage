@@ -12,6 +12,10 @@ type effectPassState struct {
 // Material changes keep their original order; no depth is written.
 func (s *Scene3D) BeginEffects() {
 	s.Begin()
+	if s.UsesDX11() {
+		s.effectPass.active = s.dx11EffectQueue != nil
+		return
+	}
 	if s.UsesVulkan() {
 		s.effectPass.active = s.vulkanFrame.Device().SupportsEffectBatches()
 		if s.effectPass.active {
@@ -28,6 +32,12 @@ func (s *Scene3D) BeginEffects() {
 }
 
 func (s *Scene3D) EndEffects() {
+	if s.UsesDX11() {
+		s.flushDX11Effects()
+		s.effectPass = effectPassState{}
+		s.End()
+		return
+	}
 	if s.UsesVulkan() {
 		s.flushVulkanEffects()
 		s.effectPass = effectPassState{}
@@ -103,6 +113,16 @@ func (s *Scene3D) drawEffectBatch(m *Mesh, t *Texture, worlds []M4, colors [][4]
 			return
 		}
 	}
+	if s.UsesDX11() {
+		if s.queueDX11Effects(m, t, worlds, colors, source, destination, !clamp) {
+			return
+		}
+		s.submitDX11Instances(m, t, worlds, colors, dx11ModelStyle{
+			tint: [4]float32{1, 1, 1, 1}, alphaRef: -1, effect: true,
+			effectSource: source, effectDestination: destination, effectRepeat: !clamp,
+		})
+		return
+	}
 	if s.UsesVulkan() {
 		if s.queueVulkanPackedEffect(m, t, worlds, colors, src, dst, !clamp, nil) {
 			return
@@ -145,6 +165,11 @@ func (s *Scene3D) DrawGroundItems(m *Mesh, t *Texture, worlds []M4, colors [][4]
 	if len(worlds) == 0 {
 		return
 	}
+	if s.UsesDX11() {
+		s.submitDX11Instances(m, t, worlds, colors,
+			dx11ModelStyle{tint: [4]float32{1, 1, 1, 1}, alphaRef: .5})
+		return
+	}
 	if s.UsesVulkan() {
 		style := vulkanSceneStyle{mode: 8, alphaRef: .5}
 		style.textures[0] = t
@@ -174,7 +199,7 @@ func (s *Scene3D) DrawGroundItems(m *Mesh, t *Texture, worlds []M4, colors [][4]
 
 // DrawEffectMesh shares one GPU stream across every 3DE particle and cast.
 func (s *Scene3D) DrawEffectMesh(vertices []Vertex, indices []uint32, t *Texture, world M4, color [4]float32, source, destination int32) {
-	if s.UsesVulkan() {
+	if s.UsesDX11() || s.UsesVulkan() {
 		s.DrawEffectMeshBatch(vertices, indices, t, []M4{world}, [][4]float32{color}, source, destination)
 		return
 	}
@@ -190,6 +215,23 @@ func (s *Scene3D) DrawEffectMesh(vertices []Vertex, indices []uint32, t *Texture
 // particles, preserving their order and individual transforms and colors.
 func (s *Scene3D) DrawEffectMeshBatch(vertices []Vertex, indices []uint32, t *Texture, worlds []M4, colors [][4]float32, source, destination int32) {
 	if len(worlds) == 0 || len(worlds) != len(colors) {
+		return
+	}
+	if s.UsesDX11() {
+		if s.dx11Error != nil || t == nil || len(vertices) == 0 || len(indices) == 0 {
+			return
+		}
+		mesh, err := s.dx11Mesh(vertices, indices)
+		if err != nil {
+			s.dx11Error = err
+			return
+		}
+		defer mesh.Delete()
+		s.flushDX11Effects()
+		active := s.effectPass.active
+		s.effectPass.active = false
+		s.DrawEffectBatch(mesh, t, worlds, colors, source, destination)
+		s.effectPass.active = active
 		return
 	}
 	if s.UsesVulkan() {
@@ -262,6 +304,16 @@ func (s *Scene3D) drawEffect(m *Mesh, t *Texture, world M4, color [4]float32, so
 	if !ok || t == nil || m == nil || m.Count == 0 || (!checked && s.meshOccluded(m, world)) {
 		return
 	}
+	if s.UsesDX11() {
+		if s.queueDX11Effects(m, t, []M4{world}, [][4]float32{color}, source, destination, !clamp) {
+			return
+		}
+		s.submitDX11Model(m, t, world, dx11ModelStyle{
+			tint: color, alphaRef: -1, effect: true,
+			effectSource: source, effectDestination: destination, effectRepeat: !clamp,
+		})
+		return
+	}
 	if s.UsesVulkan() {
 		s.drawVulkanEffect(m, t, world, color, src, dst, clamp)
 		return
@@ -279,5 +331,22 @@ func (s *Scene3D) drawEffect(m *Mesh, t *Texture, world M4, color [4]float32, so
 	m.Draw()
 	if !s.effectPass.active {
 		t.SetWrap(false)
+	}
+}
+
+func (s *Scene3D) queueDX11Effects(mesh *Mesh, texture *Texture, worlds []M4, colors [][4]float32, source, destination int32, repeat bool) bool {
+	if !s.effectPass.active || s.dx11Error != nil {
+		return false
+	}
+	if s.dx11EffectQueue(s, mesh, texture, worlds, colors, source, destination, repeat) {
+		return true
+	}
+	s.flushDX11Effects()
+	return false
+}
+
+func (s *Scene3D) flushDX11Effects() {
+	if s.effectPass.active {
+		s.dx11EffectFlush(s)
 	}
 }

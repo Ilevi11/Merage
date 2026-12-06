@@ -171,9 +171,10 @@ func TestNativeGuildQuestButtonsAgainstRapture(t *testing.T) {
 	}
 	pump(func() bool { _, ok := st.Quests[1]; return !ok })
 	click(646+6*35+2, 768-54+2)
-	if !a.guild.open || a.questLog.open {
-		t.Fatal("Guild button opened the wrong window")
+	if !a.guild.open || !a.questLog.open {
+		t.Fatal("Guild button did not open the guild beside the journal")
 	}
+	a.toggleQuestLog() // the rest works on the guild window alone
 	a.updateGuild(&platform.Input{}, 1024, 768)
 	x, y = a.guildUI.Origin(1024, 768)
 	row := -1

@@ -75,21 +75,13 @@ func StartSweeps(ctx context.Context, log *logx.Logger, onFatal ...context.Cance
 	add("relics", 250*time.Millisecond, func(now time.Time) { TickRelics(now, log) })
 	add("instances", instanceSweepTick, func(now time.Time) { TickInstances(now, log) })
 	add("combat", mobNavigationTick, func(now time.Time) {
-		players := AllPlayers()
-		if len(players) == 0 {
-			tick := MobCombatTick{}
-			runMobAICommands(&tick)
-			dispatchMoves(tick.Moves)
-			return
-		}
-		snaps := snapshotCombatPlayers(players)
-		tick := TickMobCombat(snaps, 256)
+		tick := tickMobCombat(now, snapshotCombatPlayers(AllPlayers()), 256)
 		dispatchMoves(tick.Moves)
 		for _, a := range tick.Attacks {
 			queueMobAttack(a)
 		}
 		for _, r := range tick.Restores {
-			sendView(r.MapID, r.X, r.Z, r.Packet, "0x0610 mob hp restore")
+			sendView(r.MapID, r.X, r.Z, r.Packet, "mob state update")
 		}
 	})
 	started := time.Now()
@@ -151,9 +143,12 @@ func snapshotCombatPlayers(players []*ConnectedPlayer) []PlayerCombatSnapshot {
 	snaps := make([]PlayerCombatSnapshot, 0, len(players))
 	for _, p := range players {
 		snapshot := p.Snapshot()
+		if p.MapID() != snapshot.MapID {
+			continue
+		}
 		x, z := snapshot.PosX, snapshot.PosZ
 		c, _ := p.viewCell()
-		snaps = append(snaps, PlayerCombatSnapshot{CharacterID: p.CharacterID, MapID: p.MapID(), PosX: x, PosY: snapshot.PosY, PosZ: z, Alive: p.IsAlive(), Faction: p.Faction(), Cell: c, HP: snapshot.CurrentHP, Invisible: p.noMobTarget.Load() || p.immune.Load(), GMUndetected: p.immune.Load() || !p.GMVisible()})
+		snaps = append(snaps, PlayerCombatSnapshot{CharacterID: p.CharacterID, MapID: snapshot.MapID, PosX: x, PosY: snapshot.PosY, PosZ: z, Alive: p.IsAlive(), Faction: p.Faction(), Cell: c, HP: snapshot.CurrentHP, Invisible: p.noMobTarget.Load() || p.immune.Load(), GMUndetected: p.immune.Load() || !p.GMVisible()})
 	}
 	return snaps
 }
@@ -163,10 +158,10 @@ func snapshotCombatPlayers(players []*ConnectedPlayer) []PlayerCombatSnapshot {
 // player within ApplyRange.
 func queueMobAttack(a MobAttackAction) {
 	target := FindPlayerByID(a.TargetCharacterID)
-	if target == nil || target.noMobTarget.Load() || target.immune.Load() {
+	if target == nil || target.MapID() != a.MapID || target.noMobTarget.Load() || target.immune.Load() {
 		return
 	}
-	first := pendingDamage{MobGlobalID: a.MobGlobalID, MobID: a.MobID, Attack: a.Attack, Slot: a.Slot, First: true, SkillID: a.SkillID}
+	first := pendingDamage{MapID: a.MapID, fromMobAttack: true, MobGlobalID: a.MobGlobalID, MobID: a.MobID, Attack: a.Attack, Slot: a.Slot, First: true, SkillID: a.SkillID}
 	def := db.MustDefs().Mobs[a.MobID]
 	skillID := a.SkillID
 	if skillID == 0 && def != nil {
@@ -185,7 +180,7 @@ func queueMobAttack(a MobAttackAction) {
 	if sk.TargetType == targetTypeEnemiesNearTarget {
 		x, z = target.PositionXZ()
 	}
-	recipients := PlayersNear(target.MapID(), x, z, float32(sk.ApplyRange))
+	recipients := PlayersNear(a.MapID, x, z, float32(sk.ApplyRange))
 	var primary *ConnectedPlayer
 	for _, p := range recipients {
 		if p.IsAlive() && !p.immune.Load() && (primary == nil || p == target) {

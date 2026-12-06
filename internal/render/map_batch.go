@@ -18,6 +18,7 @@ const (
 // MapBatch retains immutable geometry and placements for one map. Each camera
 // uploads only its ordered draw commands, materials and placement IDs.
 type MapBatch struct {
+	dx11Geometry    interface{ Close() }
 	packed          packedMap
 	packedEquipment bool
 	Transforms      []M4
@@ -244,7 +245,7 @@ func (r *mapDrawRun) textureSlots(diffuse, light *Texture) (uint64, uint64, bool
 
 func (s *Scene3D) mapPrograms() *mapPipeline {
 	p := &s.mapPipeline
-	if s.UsesVulkan() {
+	if s.UsesDX11() || s.UsesVulkan() {
 		return p
 	}
 	if p.initialized {
@@ -296,7 +297,13 @@ func (b *MapBatch) Draw(s *Scene3D) {
 	s.vulkanRaster.MapMaterial = s.UsesVulkan() && !s.Shadow
 	defer func() { s.vulkanRaster.MapMaterial = mapMaterial }()
 	p := s.mapPrograms()
-	if s.UsesVulkan() && !s.Shadow && len(b.draws) >= 4 && s.vulkanFrame.Device().MapBatchLimit() > 0 {
+	if s.UsesDX11() {
+		if s.dx11MapBatch == nil || s.Shadow {
+			b.drawSerial(s, b.draws)
+		} else if s.dx11Error == nil {
+			s.dx11Error = s.dx11MapBatch(s, b, false)
+		}
+	} else if s.UsesVulkan() && !s.Shadow && len(b.draws) >= 4 && s.vulkanFrame.Device().MapBatchLimit() > 0 {
 		b.drawVulkan(s, false)
 	} else if !b.drawPacked(s, false) {
 		if s.Shadow || (p.draw == 0 && p.bound == 0) || len(b.draws) < 4 || !b.prepare(p.draw != 0, p.materialAttribute) {
@@ -325,7 +332,15 @@ func (b *MapBatch) DrawTranslucent(s *Scene3D) {
 	s.vulkanRaster.MapMaterial = s.UsesVulkan()
 	defer func() { s.vulkanRaster.MapMaterial = mapMaterial }()
 	p := s.mapPrograms()
-	if s.UsesVulkan() && len(b.draws) >= 2 && s.vulkanFrame.Device().MapBatchLimit() > 0 {
+	if s.UsesDX11() {
+		if s.dx11MapBatch == nil {
+			for _, draw := range b.draws {
+				b.drawSerialTranslucentOne(s, draw)
+			}
+		} else if s.dx11Error == nil {
+			s.dx11Error = s.dx11MapBatch(s, b, true)
+		}
+	} else if s.UsesVulkan() && len(b.draws) >= 2 && s.vulkanFrame.Device().MapBatchLimit() > 0 {
 		b.drawVulkan(s, true)
 	} else if !b.drawPacked(s, true) {
 		if (p.draw == 0 && p.bound == 0) || len(b.draws) < 2 || !b.prepareMode(p.draw != 0, p.materialAttribute, true) {
@@ -513,6 +528,9 @@ func (b *MapBatch) releaseGeometry() {
 }
 
 func (b *MapBatch) Delete() {
+	if b.dx11Geometry != nil {
+		b.dx11Geometry.Close()
+	}
 	b.packed.close()
 	b.vulkanGeometry.Close()
 	if b.vulkanStream != nil {

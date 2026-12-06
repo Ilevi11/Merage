@@ -55,14 +55,16 @@ type pendingTeleport struct {
 }
 
 type pendingDamage struct {
-	Guard       *npcGuardStrike
-	SkillID     uint16
-	MobGlobalID uint32
-	MobID       uint16
-	Attack      uint32
-	Slot        uint8
-	First       bool // the skill's selected target
-	StartsCast  bool // one area recipient carries the cast animation
+	MapID         uint16
+	fromMobAttack bool
+	Guard         *npcGuardStrike
+	SkillID       uint16
+	MobGlobalID   uint32
+	MobID         uint16
+	Attack        uint32
+	Slot          uint8
+	First         bool // the skill's selected target
+	StartsCast    bool // one area recipient carries the cast animation
 }
 
 // ConnectedPlayer is a player in the world, reachable from any session for

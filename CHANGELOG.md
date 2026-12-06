@@ -4,10 +4,14 @@ This log records delivered changes and data-package updates. Client data is host
 
 ## Unreleased
 
+- Restore OpenGL 3.3 Core as a startup fallback and renderer option on Linux and Windows.
+- Restore Direct3D 11 in the Windows client as a Vulkan startup fallback and as a renderer option in `CONFIG.INI`.
+- Basic attacks and skills resolve as misses against returning monsters. Monsters restore full HP immediately when they finish returning.
+- Retarget monsters to the highest eligible aggro when their target leaves. Protect returning monsters until the encounter resets, including on empty maps.
+
 - Keep characters in the world for ten seconds after their connection closes, including outside combat.
 - Repair consumable spell links in existing runtimes, including continual potions and ice cream. Restore the advertised bonuses for level 3 stat remedies.
 
-- Use Vulkan 1.3 for packaged clients on Linux and Windows. Preserve Direct3D 11, its startup fallback and its renderer setting in the [DX11 compatibility branch](https://github.com/Spelunkern/Shaiya-GX/tree/dx11-compatibility).
 
 ## gx-v0.1.30
 

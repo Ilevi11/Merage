@@ -40,6 +40,7 @@ type Config struct {
 	RememberLayout     bool
 	ParityCapture      bool
 	VulkanFrame        *vulkan.Frame
+	DX11               *DX11Config
 	WorldMips          img.MipReference
 	Volume             float64
 	LoginAddr          string
@@ -212,6 +213,10 @@ type App struct {
 	bottom                              *ui.BottomBar
 	subActionsUI                        *ui.SubActions
 	subActionsOpen                      bool
+	personalOrder                       [stackedWindows]uint8 // stacked windows bottom to top, see personalStack
+	personalOrderSet                    bool
+	menuDrawn                           bool        // the options window was drawn in the window stack this frame
+	hudView                             ui.HUDState // this frame's status and target frames, drawn in stack order
 	font                                *ui.Font
 	tooltipComparison                   tooltipContent
 	tooltipFont                         *ui.Font
@@ -339,7 +344,20 @@ func New(cfg Config, arc *archive.Archive) (*App, error) {
 	a := &App{cfg: cfg, arc: arc, cache: map[string]*render.Texture{},
 		assets: scene.NewAssets(arc), worlds: map[string]*scene.World{}}
 	initialized := false
-	if cfg.VulkanFrame != nil {
+	if cfg.DX11 != nil {
+		dx := cfg.DX11
+		a.uploadUI = dx.UploadUI
+		a.assets = dx.Assets(arc)
+		a.scene3d, a.skinner, a.sprites = dx.Scene, dx.Skinner, dx.Sprites
+		a.deviceAPI = "Direct3D 11"
+		a.performance.adapter = systemInfoItem{vendorIcon(dx.Adapter), dx.Adapter}
+		defer func() {
+			if !initialized {
+				a.cfg.RememberLayout = false
+				a.Close()
+			}
+		}()
+	} else if cfg.VulkanFrame != nil {
 		device := cfg.VulkanFrame.Device()
 		a.uploadUI = func(source img.Texture) (*render.Texture, error) {
 			return render.UploadVulkanSprite(device, source)
@@ -365,7 +383,7 @@ func New(cfg Config, arc *archive.Archive) (*App, error) {
 		a.assets.SeedPreviewEffects(1)
 	}
 	var err error
-	if cfg.VulkanFrame == nil {
+	if cfg.DX11 == nil && cfg.VulkanFrame == nil {
 		if a.scene3d, err = render.NewScene3D(); err != nil {
 			return nil, err
 		}
@@ -450,7 +468,7 @@ func New(cfg Config, arc *archive.Archive) (*App, error) {
 	}
 	if cfg.VulkanFrame != nil {
 		a.aaSamples = cfg.VulkanFrame.SupportedMSAASamples()
-	} else {
+	} else if cfg.DX11 == nil {
 		a.aaSamples = render.SupportedMSAASamples()
 	}
 	if a.relogMessage, err = ui.NewMessage(a); err != nil {
@@ -866,7 +884,7 @@ func (a *App) applySceneGlow() {
 func (a *App) drawFrame(w, h int) error {
 	a.sprites.InvalidateNameDepth()
 	native := a.scene3d.UsesVulkan()
-	openGL := !native
+	openGL := !native && !a.scene3d.UsesDX11()
 	if openGL {
 		restoreAlpha := render.KeepSceneAlphaOpaque()
 		defer restoreAlpha()
@@ -875,7 +893,9 @@ func (a *App) drawFrame(w, h int) error {
 		}
 		a.performance.meter.Begin()
 	}
-	a.performance.sample(a.frameDT)
+	if !a.scene3d.UsesDX11() {
+		a.performance.sample(a.frameDT)
+	}
 	render.ResetDrawCalls()
 	started := time.Now()
 	defer func() {
@@ -891,14 +911,28 @@ func (a *App) drawFrame(w, h int) error {
 	var msaa *render.MSAATarget
 	var scaled *render.ScaledTarget
 	sw, sh := w, h
+	dx11Offscreen := false
 	if native {
 		sw, sh = a.cfg.VulkanFrame.SceneSize()
-	} else {
+	} else if openGL {
 		scaled = a.beginSceneScale(w, h)
 		if scaled != nil {
 			sw, sh = scaledSize(w, h, a.clientSettings().Details)
 		}
 		msaa = a.beginSceneAntialias(sw, sh)
+	} else {
+		settings := a.clientSettings()
+		sw, sh = scaledSize(w, h, settings.Details)
+		samples := 1
+		if settings.AntiAliasing {
+			samples = a.cfg.DX11.SceneSamples
+		}
+		dx11Offscreen = sw != w || sh != h || samples > 1
+		if dx11Offscreen {
+			if err := a.cfg.DX11.BeginScene(sw, sh, samples); err != nil {
+				return err
+			}
+		}
 	}
 	if a.screen == screenLogin || a.screen == screenServers {
 		if ls := a.loginBackdrop(); ls != nil {
@@ -924,12 +958,19 @@ func (a *App) drawFrame(w, h int) error {
 			scaled.Resolve()
 		}
 	}
+	if dx11Offscreen {
+		if err := a.cfg.DX11.EndScene(); err != nil {
+			return err
+		}
+	}
 	if a.loading.active {
 		a.drawMapLoading(w, h)
 		return nil
 	}
 	if openGL {
 		a.applySceneGlow()
+	} else if a.scene3d.UsesDX11() {
+		a.scene3d.ApplyDX11Glow(a.clientSettings().Glow)
 	}
 	if a.editorPreview {
 		render.SetUIScale(1)

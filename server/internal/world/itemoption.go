@@ -117,7 +117,7 @@ func (s *Session) gemCastsOnMob(mobID uint32, skills []*db.SkillDef) {
 	s.itemAttacking = true
 	defer func() { s.itemAttacking = false }()
 	for _, sk := range skills {
-		if m, ok := MobByID(s.char.MapID, mobID); !ok || m.CurrentHP == 0 {
+		if m, ok := MobByID(s.char.MapID, mobID); !ok || !m.attackable() {
 			return
 		}
 		s.skillHit(mobID, sk, gemCharSkill(sk), true)

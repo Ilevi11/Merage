@@ -111,7 +111,7 @@ func (n *MapNpc) findGuardTarget(now time.Time, s *mapShard, players []PlayerCom
 	}
 	for i := range s.entities.Mobs {
 		m := &s.entities.Mobs[i]
-		if m.CurrentHP == 0 || (country != 2 && m.def != nil && m.def.Country == country) {
+		if !m.attackable() || (country != 2 && m.def != nil && m.def.Country == country) {
 			continue
 		}
 		pos := m.positionAt(now)

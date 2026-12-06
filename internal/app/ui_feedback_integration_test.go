@@ -108,6 +108,7 @@ func TestNativeUIFeedbackGL(t *testing.T) {
 		a.sprites.Begin(1024, 768)
 		a.drawInventory(1024, 768)
 		a.drawSkills(1024, 768)
+		a.drawActionBar(1024, 768) // the bars are their own windows
 		a.drawBuffs(1024, 768)
 		a.sprites.End()
 		if e := gl.GetError(); e != gl.NO_ERROR {

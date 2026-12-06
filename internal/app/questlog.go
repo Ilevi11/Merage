@@ -57,12 +57,12 @@ func (a *App) toggleQuestLog() {
 	if !v.open {
 		return
 	}
-	a.guild.open = false
 	if err := a.loadQuests(); err != nil {
 		v.open = false
 		a.questMessageID(12150)
 		return
 	}
+	a.raisePersonal(personalQuest)
 }
 
 func (a *App) updateQuestLog(in *platform.Input, w, h int) bool {

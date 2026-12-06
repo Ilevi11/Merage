@@ -407,16 +407,12 @@ func TestTargetFrameStaysWithoutTarget(t *testing.T) {
 	a := inputApp()
 	a.hud, _ = ui.NewHUD(inputTextures{})
 	tx, ty := a.hud.TargetOrigin(1024, 768)
-	press := func() bool {
-		return a.updateHUDPointer(&platform.Input{MouseX: tx + 10, MouseY: ty + 20, Pressed: true, MouseDown: true}, 1024, 768)
+	a.state.Target = 0
+	if !a.targetFrameShown() || a.topPersonalAt(tx+10, ty+20, 1024, 768) != layerTarget {
+		t.Fatal("the empty target frame disappeared from the window stack")
 	}
-	a.state.Target = 0 // the target died or was dropped
-	if !a.targetFrameShown() || !press() {
-		t.Fatal("the empty target frame disappeared")
-	}
-	a.state.Entities[42] = &game.Entity{ID: 42, Kind: game.KindNpc, NpcType: 1}
-	a.state.Target = 42
-	if !a.targetFrameShown() || !press() {
-		t.Fatal("an NPC target hid the frame")
+	a.worldControls(&platform.Input{MouseX: tx + 10, MouseY: ty + 20, Pressed: true, MouseDown: true}, 1024, 768)
+	if a.windowDrag.position != &a.hud.TargetPosition {
+		t.Fatal("the empty target frame cannot be dragged")
 	}
 }
