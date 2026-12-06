@@ -591,6 +591,10 @@ func (a *App) stepWorld(in *platform.Input, dt float64, lastStep bool) {
 			}
 		}
 	}
+	if v.evading && !compelled && evadeHandsBack(v.evadeAction, intent) {
+		// The evasion clip plays on to its end while the character runs.
+		v.evading = false
+	}
 	if v.evading {
 		dir = v.evadeDirection
 		back, forward = v.evadeAction == 13, false
