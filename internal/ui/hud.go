@@ -115,8 +115,8 @@ func (h *HUD) DrawPlayer(s *render.Sprites, f *Font, state HUDState) {
 // DrawTarget draws the target frame (native window 0x50a2e0).
 func (h *HUD) DrawTarget(s *render.Sprites, f *Font, state HUDState) {
 	tx, ty := h.TargetOrigin(state.ViewportW, state.ViewportH)
+	s.DrawImage(h.target, float32(tx), float32(ty+8))
 	if state.TargetName != "" {
-		s.DrawImage(h.target, float32(tx), float32(ty+8))
 		tint := state.TargetColor
 		if tint[3] == 0 {
 			tint = white

@@ -454,15 +454,11 @@ func (a *App) followPlayer(e *game.Entity) bool {
 	return a.updateActionApproach(&platform.Input{})
 }
 
-// targetFrameShown is whether the target frame is on screen: the original draws
-// it for monsters, players and yourself, never for an NPC.
+// targetFrameShown is whether the target frame is on screen. Game.exe draws
+// the frame (window 0x50a2e0, draw 0x50b6a0) all the time in the world; only
+// the name, element and HP inside it need a target (0x2201967), so killing or
+// dropping the target empties the frame without hiding it. Only combat targets
+// and the local character supply its contents.
 func (a *App) targetFrameShown() bool {
-	if a.state == nil || a.state.Target == 0 {
-		return false
-	}
-	if a.state.Target == a.state.SelfID {
-		return true
-	}
-	e := a.state.Entities[a.state.Target]
-	return e != nil && e.Kind != game.KindNpc
+	return a.state != nil
 }
