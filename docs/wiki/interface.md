@@ -602,7 +602,8 @@ the arrows at the numbered end of each bar to change its page. The +/− buttons
 on the first and second bars show or hide the next bar. The third bar starts
 hidden and opens on page three. The number row controls the primary bar, the
 keypad controls the visible secondary bar, and **Ctrl + 1–0** controls the
-visible third bar. The native icon overlay placement comes from EP5.4
+visible third bar. Either mouse button uses a consumable or swaps equipment
+from an action-bar slot. The native icon overlay placement comes from EP5.4
 `0x4df520`, `0x4e0160`, and `0x4a1810`.
 
 The Revolver bar displays the previous, current and next actions in a sequence.

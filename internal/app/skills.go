@@ -312,6 +312,11 @@ func (a *App) updateActions(in *platform.Input, w, h int) bool {
 		pointer.Wheel = 0
 	}
 	click, captured := a.actionBar.Update(&pointer, w, h)
+	if click < 0 && pointer.RightPressed && a.actionBar.Hover >= 0 {
+		if q, _ := a.shortcutAt(a.actionBar.Hover); q != nil && q.Bag <= 5 && q.Number < 24 {
+			click = a.actionBar.Hover
+		}
+	}
 	handled := captured
 	for _, index := range in.Actions {
 		if slot := a.actionBar.VisibleIndex(index); slot >= 0 {
