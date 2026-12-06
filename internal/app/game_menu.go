@@ -35,6 +35,16 @@ func (a *App) openGameMenu() {
 	a.raisePersonal(personalOptions)
 }
 
+// toggleCharacterOptions is the Options button of the character window: it
+// opens the options window and, pressed again while it is open, closes it.
+func (a *App) toggleCharacterOptions(in *platform.Input) {
+	if a.menuOpen {
+		a.closeGameMenu(in)
+		return
+	}
+	a.openGameMenu()
+}
+
 func (a *App) closeGameMenu(in *platform.Input) {
 	in.NotifyWindowClosed()
 	a.gameMenu.DiscardPage()
