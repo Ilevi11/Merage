@@ -69,7 +69,7 @@ func (a *App) mallPreviewTarget(base scene.Appearance) (scene.Appearance, int) {
 
 func (a *App) drawMallPreview(w, h int) {
 	slot, ok := a.selfSlot()
-	if !ok || a.assets == nil || a.mallUI.GiftOpen {
+	if !ok || a.assets == nil {
 		return
 	}
 	base := a.appearance(&slot)
