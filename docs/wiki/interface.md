@@ -586,6 +586,10 @@ lapisia, material and rune positions follow those panels. Changing operation
 clears stale selections without sending requests. Repair actions and durability
 information are removed.
 
+In Link Lapis, click compatible equipment, a hammer or a lapis in the inventory
+to place it in the corresponding slot. Dropping a lapis on any socket stages it
+for the first free socket. An equipment piece cannot link another copy of a
+lapis it already contains.
 
 Item Mall reads native `Cash.SData`; the server uses SQL ProductList. Purchases,
 gifts and claims use the original workflow without a catalog hash handshake.

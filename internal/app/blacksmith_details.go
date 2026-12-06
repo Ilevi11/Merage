@@ -37,12 +37,9 @@ func (a *App) blacksmithHoveredItem(mx, my int) (proto.InventoryItem, bool, bool
 	}
 	if a.blacksmithUI.Mode == ui.ForgeLapis && v.selected[0] {
 		if it, ok := a.state.Inventory[v.keys[0]]; ok {
-			_, inactive := a.itemElementState(a.forgeDefinition(it), &it)
-			for i, id := range it.Gems {
-				sx, sy := 270+i*39, 206
-				if id != 0 && mx >= sx && mx < sx+32 && my >= sy && my < sy+32 {
-					return proto.InventoryItem{Type: 30, TypeID: id, Count: 1}, true, inactive[i]
-				}
+			if i := ui.LapisSocketAt(mx, my); i >= 0 && it.Gems[i] != 0 {
+				_, inactive := a.itemElementState(a.forgeDefinition(it), &it)
+				return proto.InventoryItem{Type: 30, TypeID: it.Gems[i], Count: 1}, true, inactive[i]
 			}
 		}
 	}

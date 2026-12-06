@@ -103,7 +103,7 @@ func (v *Blacksmith) Slot(slot int) (int, int) {
 		case 0:
 			return 367, 93
 		case 1:
-			return 270 + min(5, max(0, v.GemSlot))*39, 206
+			return LapisSocket(min(5, max(0, v.GemSlot)))
 		case 3:
 			return 367, 288
 		}
@@ -129,6 +129,18 @@ func (v *Blacksmith) Slot(slot int) (int, int) {
 	}
 	return -100, -100
 }
+func LapisSocket(index int) (int, int) { return 270 + index*39, 206 }
+
+func LapisSocketAt(x, y int) int {
+	for i := 0; i < 6; i++ {
+		sx, sy := LapisSocket(i)
+		if x >= sx && x < sx+32 && y >= sy && y < sy+32 {
+			return i
+		}
+	}
+	return -1
+}
+
 func BlacksmithHit(x, y int) int { return (&Blacksmith{}).Hit(x, y) }
 func (v *Blacksmith) Hit(x, y int) int {
 	for slot := 0; slot < 4; slot++ {

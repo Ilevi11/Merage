@@ -1,9 +1,9 @@
 package app
 
 import (
-	"github.com/Spelunkern/Shaiya-GX/internal/data/sdata"
 	"testing"
 
+	"github.com/Spelunkern/Shaiya-GX/internal/data/sdata"
 	"github.com/Spelunkern/Shaiya-GX/internal/game"
 	"github.com/Spelunkern/Shaiya-GX/internal/platform"
 	"github.com/Spelunkern/Shaiya-GX/internal/proto"
@@ -160,6 +160,77 @@ func TestBlacksmithCloseResetsToMenuForSameNPC(t *testing.T) {
 		a.updateBlacksmith(&platform.Input{}, 1024, 768)
 		if a.blacksmithUI.Mode != ui.ForgeMenu || a.blacksmith.selected != [4]bool{} {
 			t.Fatalf("%s reopened same blacksmith on stale page/selection: mode=%d selected=%v", closeAction, a.blacksmithUI.Mode, a.blacksmith.selected)
+		}
+	}
+}
+
+func TestBlacksmithLapisClickAndDropOnAnySocket(t *testing.T) {
+	const w, h = 1024, 768
+	a := inputApp()
+	a.items = map[sdata.ItemKey]*sdata.Item{
+		{Type: 1, TypeID: 1}:   {Type: 1, TypeID: 1, Slot: 3},
+		{Type: 30, TypeID: 1}:  {Type: 30, TypeID: 1, Slot: 1, MinLevel: 1},
+		{Type: 30, TypeID: 2}:  {Type: 30, TypeID: 2, Slot: 1, MinLevel: 1},
+		{Type: 100, TypeID: 1}: {Type: 100, TypeID: 1, Special: 36},
+	}
+	a.blacksmithUI, _ = ui.NewBlacksmith(inputTextures{})
+	a.shop.npcID = 42
+	a.state.Entities[42] = &game.Entity{ID: 42, Kind: game.KindNpc, NpcType: 3}
+	a.updateBlacksmith(&platform.Input{}, w, h)
+	equipment, linked, lapis, hammer := [2]uint8{1, 22}, [2]uint8{1, 21}, [2]uint8{1, 20}, [2]uint8{1, 19}
+	items := map[[2]uint8]proto.InventoryItem{
+		equipment: {Bag: 1, Slot: 22, Type: 1, TypeID: 1, Count: 1, Gems: [6]uint8{1}},
+		linked:    {Bag: 1, Slot: 21, Type: 30, TypeID: 1, Count: 2},
+		lapis:     {Bag: 1, Slot: 20, Type: 30, TypeID: 2, Count: 2},
+		hammer:    {Bag: 1, Slot: 19, Type: 100, TypeID: 1, Count: 1},
+	}
+	for key, it := range items {
+		a.state.Inventory[key] = it
+	}
+	inventoryPoint := func(key [2]uint8) (int, int) {
+		ix, iy := a.inventoryUI.Origin(w, h)
+		sx, sy, _, _ := ui.InventoryCell(key[0], key[1])
+		return ix + sx + 2, iy + sy + 2
+	}
+	press := func(x, y int) {
+		a.worldControls(&platform.Input{MouseX: x, MouseY: y, Pressed: true, MouseDown: true}, w, h)
+	}
+	release := func(x, y int) {
+		a.worldControls(&platform.Input{MouseX: x, MouseY: y, Clicked: true}, w, h)
+	}
+	click := func(key [2]uint8) {
+		x, y := inventoryPoint(key)
+		press(x, y)
+		release(x, y)
+	}
+	click(equipment)
+	if a.blacksmith.selected[0] {
+		t.Fatal("equipment was staged from the blacksmith menu")
+	}
+	a.blacksmithUI.Mode = ui.ForgeLapis
+	click(equipment)
+	click(hammer)
+	click(linked)
+	if !a.blacksmith.selected[0] || !a.blacksmith.selected[3] || a.blacksmith.selected[1] {
+		t.Fatalf("equipment, hammer or duplicate lapis handled incorrectly: %v", a.blacksmith.selected)
+	}
+	click(lapis)
+	if !a.blacksmithReady() || a.blacksmith.keys[1] != lapis {
+		t.Fatal("compatible lapis did not stage on click")
+	}
+	for _, socket := range []int{0, 1, 2, 5} {
+		a.blacksmith.selected[1] = false
+		bx, by := a.blacksmithUI.Origin(w, h)
+		sx, sy := ui.LapisSocket(socket)
+		press(inventoryPoint(lapis))
+		release(bx+sx+2, by+sy+2)
+		if !a.blacksmithReady() || a.blacksmith.keys[1] != lapis {
+			t.Fatalf("drop on socket %d did not stage the lapis for the first free socket", socket)
+		}
+	}
+	for key, before := range items {
+		if a.state.Inventory[key] != before {
+			t.Fatalf("staging changed inventory item %v", key)
 		}
 	}
 }

@@ -330,7 +330,9 @@ func (a *App) updateWindowDrag(in *platform.Input, w, h int) bool {
 	if a.blacksmithOpen() {
 		x, y := a.blacksmithUI.Origin(w, h)
 		bw, bh := a.blacksmithUI.Size()
-		if startFrame(&a.blacksmithUI.Position, x, y, bw, bh, frameFree(a.blacksmithUI, x, y, func(rx, ry int) bool { return a.blacksmithUI.Hit(rx, ry) >= 0 })) {
+		if startFrame(&a.blacksmithUI.Position, x, y, bw, bh, frameFree(a.blacksmithUI, x, y, func(rx, ry int) bool {
+			return a.blacksmithUI.Hit(rx, ry) >= 0 || a.blacksmithUI.Mode == ui.ForgeLapis && ui.LapisSocketAt(rx, ry) >= 0
+		})) {
 			return true
 		}
 		if pointInside(in, x, y, bw, bh) {

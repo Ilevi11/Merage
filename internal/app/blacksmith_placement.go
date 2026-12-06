@@ -58,6 +58,21 @@ func (a *App) gemPlacementFailure(item, lap proto.InventoryItem) int {
 	}
 	return 0
 }
+func (a *App) selectBlacksmithLapisItem(key [2]uint8, it proto.InventoryItem) {
+	if !a.blacksmithOpen() || a.blacksmithUI.Mode != ui.ForgeLapis {
+		return
+	}
+	a.syncBlacksmithItems()
+	switch {
+	case it.Type == 30:
+		a.placeBlacksmithItem(1, key, it)
+	case itemtype.Real(it.Type) == 26:
+		a.placeBlacksmithItem(3, key, it)
+	default:
+		a.placeBlacksmithItem(0, key, it)
+	}
+}
+
 func (a *App) placeBlacksmithItem(slot int, key [2]uint8, it proto.InventoryItem) bool {
 	v := &a.blacksmith
 	accepted := false
