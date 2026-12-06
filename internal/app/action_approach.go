@@ -213,11 +213,17 @@ func (a *App) updateActionApproach(in *platform.Input) bool {
 // chasing (0x43bfa0): bare hands 1.0; otherwise weapon range plus the mob's
 // Size minus 0.3, or plus 0.5 against players.
 func (a *App) attackReachTo(e *game.Entity) float32 {
-	weapon := a.state.Inventory[[2]uint8{0, 5}]
-	def := a.itemsItem(weapon.Type, weapon.TypeID)
 	if a.followOnly(e) {
 		return 1.5
 	}
+	return a.weaponReachTo(e)
+}
+
+// weaponReachTo is the basic attack reach without the same-faction follow
+// rule, which the original skips while a skill is queued (0x43fd04).
+func (a *App) weaponReachTo(e *game.Entity) float32 {
+	weapon := a.state.Inventory[[2]uint8{0, 5}]
+	def := a.itemsItem(weapon.Type, weapon.TypeID)
 	if def == nil {
 		return 1
 	}

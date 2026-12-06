@@ -35,3 +35,10 @@ a teammate) are not known to the client.
 Update: the world now acts on the left press too. A press no panel owns reaches
 selection, engage and ground travel at once as a click, and its release is
 swallowed. Both buttons down (mouse-run) and a held item/skill drag do not click.
+
+Skills: when a skill is queued (`DAT_0071d024`), the chase stops at the larger
+of the basic attack reach and the skill's AttackRange (record `+0x38`, file
+byte 47), at `0x43fc76` for players and `0x440753` for monsters. The mob Size
+and the server's 2.3 body allowance are not added to the skill range, and the
+same-faction 1.5 follow rule is skipped. GX approaches the same way; its own
+launch check still uses the server's wider reach.

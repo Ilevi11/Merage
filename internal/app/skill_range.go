@@ -37,10 +37,13 @@ func (a *App) skillRequestReach(d sdata.Skill, target uint32) bool {
 	return true
 }
 
-// Approach on the horizontal plane while reserving reach for target height.
+// skillApproachReach is where the original chase stops to cast a queued
+// skill (0x43fc76, 0x440753): the larger of the basic attack reach and the
+// skill's AttackRange (record +0x38). The target's Size and the server's body
+// allowance are not added, so the caster walks in as close as for a swing.
+// Reach is horizontal (skillrange.Within).
 func (a *App) skillApproachReach(d sdata.Skill, e *game.Entity) float32 {
-	// Reach is horizontal (skillrange.Within).
-	return max(.5, a.skillLaunchReach(d, e))
+	return max(a.weaponReachTo(e), float32(d.AttackRange))
 }
 
 func (a *App) skillTargetPosition(e *game.Entity) render.V3 {

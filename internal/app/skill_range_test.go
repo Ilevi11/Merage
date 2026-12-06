@@ -54,3 +54,20 @@ func TestStationaryMobUnknownWireHeightUsesRenderedGround(t *testing.T) {
 		t.Fatal("reach depended on height")
 	}
 }
+
+// The original stops a skill chase at max(basic reach, AttackRange), with no
+// mob Size or body allowance added on top of the skill range.
+func TestSkillApproachStopsAtNativeReach(t *testing.T) {
+	a := inputApp()
+	mob := &game.Entity{Kind: game.KindMob}
+	if got := a.skillApproachReach(sdata.Skill{AttackRange: 10}, mob); got != 10 {
+		t.Fatal("skill range", got)
+	}
+	// A short skill still casts from the basic attack reach (bare hands 1).
+	if got := a.skillApproachReach(sdata.Skill{AttackRange: 0}, mob); got != 1 {
+		t.Fatal("basic reach floor", got)
+	}
+	if got := a.skillLaunchReach(sdata.Skill{AttackRange: 10}, mob); got <= 10 {
+		t.Fatal("launch check must keep the server's allowance", got)
+	}
+}
