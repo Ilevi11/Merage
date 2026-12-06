@@ -89,7 +89,7 @@ func (a *App) approachEvolutionCast(packet []byte, target uint32, reach uint8, d
 	if a.deferAirAction(target, packet) {
 		return true
 	}
-	v.approachTarget, v.approachSkill, v.approachNPC, v.approachLoot = 0, nil, false, false
+	v.approachTarget, v.approachSkill, v.approachInteract, v.approachLoot = 0, nil, false, false
 	v.travel, v.autoRun = false, false
 	e := a.state.Entities[target]
 	if e == nil || target == 0 || target == a.state.SelfID {

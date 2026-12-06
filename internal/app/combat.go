@@ -80,6 +80,10 @@ func (a *App) updateCombat(in *platform.Input, w, h int) {
 	if in.Clicked || in.HasKey(platform.KeyTarget) || in.HasKey(platform.KeyPreviousTarget) {
 		selected := a.state.Target
 		target := a.pickMob(in, w, h)
+		if in.Clicked && target != 0 && a.interactPersonalMarket(target) {
+			in.Clicked = false
+			return
+		}
 		if in.Clicked && target == 0 {
 			if npc := a.pickNPC(in, w, h); npc != 0 {
 				if selected == npc {
@@ -199,7 +203,7 @@ func (a *App) attackTarget() bool {
 		return true
 	}
 	a.wv.approachTarget, a.wv.approachSkill = 0, nil
-	a.wv.approachNPC = false
+	a.wv.approachInteract = false
 	a.wv.travel, a.wv.autoRun = false, false
 	if follow {
 		return a.followPlayer(e)
@@ -260,7 +264,7 @@ func (a *App) criticalShakes(r proto.AttackResult) bool {
 // again whenever it leaves and re-enters reach.
 func (a *App) keepChasing(id uint32) {
 	v := a.wv
-	v.approachTarget, v.approachLoot, v.approachNPC = id, false, false
+	v.approachTarget, v.approachLoot, v.approachInteract = id, false, false
 	v.approachSkill = nil
 	v.engagedID, v.engagedAt = id, a.clock
 	v.attackSent = true
@@ -280,7 +284,7 @@ func (a *App) abandonAttack() bool {
 		}
 	}
 	v.attackSent, v.engagedID = false, 0
-	if v.approachTarget != 0 && !v.approachLoot && !v.approachNPC {
+	if v.approachTarget != 0 && !v.approachLoot && !v.approachInteract {
 		v.approachTarget, v.approachSkill = 0, nil
 	}
 	return true
@@ -444,7 +448,7 @@ func (a *App) followOnly(e *game.Entity) bool {
 // them. Purely client side: no attack, target or heading packet is sent.
 func (a *App) followPlayer(e *game.Entity) bool {
 	v := a.wv
-	v.approachTarget, v.approachLoot, v.approachNPC, v.approachSkill = e.ID, false, false, nil
+	v.approachTarget, v.approachLoot, v.approachInteract, v.approachSkill = e.ID, false, false, nil
 	delta := render.V3{e.X - v.pos[0], 0, e.Z - v.pos[2]}
 	if delta.Len() <= a.attackReachTo(e) {
 		v.engagedID, v.engagedAt = e.ID, a.clock

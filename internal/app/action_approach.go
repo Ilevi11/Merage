@@ -42,7 +42,7 @@ func (a *App) autoAttackNearest() bool {
 	}
 	a.wv.autoRun = false
 	a.wv.approachSkill = nil
-	a.wv.approachNPC = false
+	a.wv.approachInteract = false
 	a.wv.approachTarget, a.wv.approachLoot = target, false
 	return a.updateActionApproach(&platform.Input{})
 }
@@ -50,7 +50,7 @@ func (a *App) autoAttackNearest() bool {
 func (a *App) approachLoot(id uint32) bool {
 	a.wv.autoRun = false
 	a.wv.approachSkill = nil
-	a.wv.approachNPC = false
+	a.wv.approachInteract = false
 	a.wv.approachTarget, a.wv.approachLoot = id, true
 	return a.updateActionApproach(&platform.Input{})
 }
@@ -78,14 +78,20 @@ func (a *App) updateActionApproach(in *platform.Input) bool {
 	// Airborne: keep chasing, but the attack or skill waits for the landing.
 	airborne := false
 	reach := float32(1.5)
-	if v.approachNPC {
+	if v.approachInteract {
 		e := a.state.Entities[v.approachTarget]
-		if e == nil || e.Kind != game.KindNpc {
+		switch {
+		case e != nil && e.Kind == game.KindNpc:
+			goal = a.visualEntityPosition(e)
+			reach = 2
+		case a.personalMarketSeller(v.approachTarget) != nil:
+			goal = render.V3{e.X, e.Y, e.Z}
+			// Stop a little inside the server's market range.
+			reach = proto.MyShopReach - 1
+		default:
 			v.approachTarget, v.travel = 0, false
 			return true
 		}
-		goal = a.visualEntityPosition(e)
-		reach = 2
 	} else if v.approachLoot {
 		item, ok := a.state.GroundItems[v.approachTarget]
 		if !ok {
@@ -141,7 +147,7 @@ func (a *App) updateActionApproach(in *platform.Input) bool {
 		return true
 	}
 
-	if v.approachNPC {
+	if v.approachInteract && a.state.Entities[v.approachTarget].Kind == game.KindNpc {
 		e := a.state.Entities[v.approachTarget]
 		dx, dz := e.X-v.pos[0], e.Z-v.pos[2]
 		if dx*dx+dz*dz >= 9.5*9.5 {
@@ -151,11 +157,11 @@ func (a *App) updateActionApproach(in *platform.Input) bool {
 	}
 	// An attack clicked during the previous swing's movement pause stays
 	// queued at the target until it can actually be requested.
-	if !v.approachNPC && !v.approachLoot && len(v.approachSkill) == 0 && a.clock < v.attackMoveUntil {
+	if !v.approachInteract && !v.approachLoot && len(v.approachSkill) == 0 && a.clock < v.attackMoveUntil {
 		v.travel = false
 		return true
 	}
-	plain := !v.approachNPC && !v.approachLoot && len(v.approachSkill) == 0
+	plain := !v.approachInteract && !v.approachLoot && len(v.approachSkill) == 0
 	if plain && v.engagedID == v.approachTarget {
 		// Already attacking: keep following (0x43bfa0 state 3 stays active
 		// while the target lives) and swing again only after it left reach.
@@ -168,9 +174,13 @@ func (a *App) updateActionApproach(in *platform.Input) bool {
 	}
 	id, loot := v.approachTarget, v.approachLoot
 	v.approachTarget, v.travel = 0, false
-	if v.approachNPC {
-		v.approachNPC = false
-		a.openNPC(id)
+	if v.approachInteract {
+		v.approachInteract = false
+		if a.state.Entities[id].Kind == game.KindNpc {
+			a.openNPC(id)
+		} else {
+			a.viewPersonalMarket(id)
+		}
 		return a.state != nil
 	}
 	if loot {
@@ -251,7 +261,7 @@ func (a *App) approachSkillPacket(packet []byte) bool {
 	// A new command replaces any queued approach, including when the new
 	// spell is already in range. Otherwise the old spell could fire later.
 	a.wv.approachTarget, a.wv.approachSkill = 0, nil
-	a.wv.approachNPC = false
+	a.wv.approachInteract = false
 	a.wv.autoRun = false
 	if !a.skillKeepsTravel(packet) {
 		a.wv.travel = false

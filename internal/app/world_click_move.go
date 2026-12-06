@@ -16,6 +16,10 @@ func (a *App) moveToGround(in *platform.Input, width, height int) {
 		return
 	}
 	if p, hit := v.world.RayClick(origin, direction, clickMoveDistance); hit {
+		if seller := a.personalMarketAt(p); seller != 0 && a.interactPersonalMarket(seller) {
+			in.Clicked = false
+			return
+		}
 		if !a.abandonAttack() {
 			return
 		}

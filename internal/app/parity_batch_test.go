@@ -97,7 +97,7 @@ func TestInteractionApproachesBesideAllNPCsAndLoot(t *testing.T) {
 	a := inputApp()
 	for kind := uint8(1); kind <= 13; kind++ {
 		a.state.Entities[42] = &game.Entity{Kind: game.KindNpc, NpcType: kind, X: 8}
-		a.wv.approachTarget, a.wv.approachNPC = 42, true
+		a.wv.approachTarget, a.wv.approachInteract = 42, true
 		a.updateActionApproach(&platform.Input{})
 		if !a.wv.travel || a.wv.destination[0] < 6 || a.wv.destination[0] > 7 {
 			t.Fatal("NPC did not approach beside actor", kind, a.wv.destination)

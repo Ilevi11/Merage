@@ -151,7 +151,7 @@ func (a *App) openNPC(id uint32) {
 	if dx*dx+dz*dz > 2*2 || serverX*serverX+serverZ*serverZ >= 9.5*9.5 {
 		if dx*dx+dz*dz < 150*150 {
 			a.wv.autoRun = false
-			a.wv.approachTarget, a.wv.approachNPC, a.wv.approachLoot = id, true, false
+			a.wv.approachTarget, a.wv.approachInteract, a.wv.approachLoot = id, true, false
 			a.wv.approachSkill = nil
 			a.updateActionApproach(&platform.Input{})
 		}
@@ -159,7 +159,7 @@ func (a *App) openNPC(id uint32) {
 	}
 	a.loadNPCs()
 	a.wv.approachTarget, a.wv.approachSkill = 0, nil
-	a.wv.approachNPC, a.wv.travel, a.wv.autoRun = false, false, false
+	a.wv.approachInteract, a.wv.travel, a.wv.autoRun = false, false, false
 	if err := a.world.Send(proto.NpcTalkPacket(id)); err != nil {
 		a.backToLoginID(12184)
 		return

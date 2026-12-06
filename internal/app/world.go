@@ -109,7 +109,7 @@ type worldView struct {
 	approachSkill               []byte
 	approachLearned             proto.LearnedSkill
 	approachLoot                bool
-	approachNPC                 bool
+	approachInteract            bool
 	destination                 render.V3
 	travelEffect                *scene.Effect
 	firstPerson                 bool

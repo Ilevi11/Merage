@@ -167,7 +167,7 @@ func TestGatekeeperCrossMapAgainstRapture(t *testing.T) {
 		return false
 	})
 	a.openNPC(id)
-	if graphics && a.wv.approachNPC {
+	if graphics && a.wv.approachInteract {
 		if a.shop.npcID != 0 {
 			t.Fatal("portal conversation opened before approach finished")
 		}
