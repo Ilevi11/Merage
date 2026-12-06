@@ -78,6 +78,7 @@ func (a *App) updateCharacters(in *platform.Input, w, h int, dt float64) {
 		}
 		if action != ui.CharStart {
 			a.offerCharacterRename()
+			a.offerCharacterRestore()
 		}
 		switch action {
 		case ui.CharOptions:

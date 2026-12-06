@@ -108,8 +108,28 @@ func (a *App) confirmedAccount(p []byte) {
 		return
 	}
 	if op == proto.DeleteCharacter {
+		// 0x46bcea..0x46bd87: the preview is dropped and nothing stays selected.
+		if a.chars != nil {
+			a.chars.ClearSelection()
+		}
+		a.actor = nil
 		a.accountMessage.Open(a.tr(10092), false)
 	} else if op == proto.RestoreCharacter {
 		a.accountMessage.Open(a.tr(10094), false)
 	}
+}
+
+// offerCharacterRestore follows 0x46b020 (0x46b111..0x46b186): clicking a
+// character waiting for deletion opens the restore confirmation (message
+// 10093) at once; OK sends the restore request.
+func (a *App) offerCharacterRestore() {
+	sel := a.chars.SlotClicked
+	if sel < 0 || sel >= len(a.chars.Chars) || a.chars.Chars[sel] == nil {
+		return
+	}
+	ch := a.chars.Chars[sel]
+	if !ch.PendingDelete || a.account.op != 0 || a.accountMessage.Visible {
+		return
+	}
+	a.confirmCharacterRemoval(*ch)
 }
