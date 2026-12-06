@@ -416,6 +416,9 @@ func (a *App) drawStacked(w, h int) {
 				a.hud.DrawPlayer(a.sprites, a.font, a.hudView)
 			}
 		case layerTarget:
+			if !a.targetFrameShown() {
+				continue
+			}
 			if a.hud != nil {
 				a.hud.DrawTarget(a.sprites, a.font, a.hudView)
 			}

@@ -484,7 +484,9 @@ Merchant sales that would exceed the 4,000,000,000 gold cap are refused with
 SysMsg 467. Sale and drop quantity fields accept digits from the number row
 and numeric keypad.
 Player portrait clicks still select self, while a drag moves its frame. The whole
-target frame and minimap surface/information plate can be dragged; minimap buttons
+target frame and minimap surface/information plate can be dragged. Selecting
+an NPC hides the target frame. Approaching an actor or dropped item clears the
+previous ground destination marker. Minimap buttons
 and wheel zoom retain their functions. The original clock plate is preserved unchanged; only its text displays
 `dd/mm/yyyy hh:mm:ss`, fitted to its existing interior with the same white text and shadow as the portrait resource values.
 

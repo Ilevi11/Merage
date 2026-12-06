@@ -129,6 +129,7 @@ func (a *App) updateActionApproach(in *platform.Input) bool {
 	delta[1] = 0
 	if delta.Len() > reach {
 		v.travel = true
+		v.travelEffect = nil // This destination replaces any ground-click command.
 		v.destination = goal.Sub(delta.Norm().Scale(reach * .97))
 		if v.engagedID == v.approachTarget {
 			v.engagedID = 0 // the target left reach: the chase attacks again on arrival
