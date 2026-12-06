@@ -91,8 +91,6 @@ type worldView struct {
 	movementRemainder           [2]float64
 	facing                      render.V3 // logical heading; diagonals must not feed back into this
 	visualFacing                render.V3 // rendered diagonal heading, zero means logical heading
-	drawnFacing                 render.V3 // the model's heading, eased toward the logical one; zero until first drawn
-	turnSpeed                   float32   // movement speed the drawn model turns with
 	combatHeading               render.V3 // heading to restore after facing an attack target
 	diagonalHeading             render.V3 // W+Q/W+E heading latched when the combo began (0x43bfa0, 0x71d08c)
 	eye                         render.V3 // desired eye; follows the position delta
@@ -460,7 +458,6 @@ func (a *App) stepWorld(in *platform.Input, dt float64, lastStep bool) {
 	if a.state.Self.Vehicle.State == proto.VehicleDriver && a.state.Self.Vehicle.Speed == 5 && speed > 0 {
 		speed = 8
 	}
-	v.turnSpeed = speed // the drawn model turns at half of it (0x43c2e6..0x43c403)
 	if a.state.Self.Vehicle.State == proto.VehiclePassenger {
 		forward, back, strafe = false, false, 0
 		intent.turn = 0
@@ -1153,7 +1150,6 @@ func (a *App) prepareSelfForDraw() {
 		if v.visualFacing.Len() > 0 {
 			heading = v.visualFacing
 		}
-		heading = v.easeDrawnFacing(heading, v.turnSpeed*.5*float32(a.frameDT))
 		if a.state.Self.Mounted && a.state.Self.Vehicle.State != proto.VehiclePassenger {
 			if slot, ok := a.selfSlot(); ok {
 				if !v.selfMountLoaded || v.selfMountShape != a.state.Self.MountShape || v.selfMountRace != slot.Race {
