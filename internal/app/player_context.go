@@ -250,7 +250,7 @@ func (a *App) updatePlayerContext(in *platform.Input, w, h int) bool {
 		}
 		return panelPointer(in, c.x, c.y, c.width, c.height)
 	}
-	if !in.RightPressed || a.wv == nil || a.wv.mapView.full {
+	if !in.RightPressed || a.wv == nil || a.fullMapAt(in.MouseX, in.MouseY, w, h) {
 		return false
 	}
 	// The party windows are stacked windows themselves; their rows open the menu.
@@ -261,12 +261,6 @@ func (a *App) updatePlayerContext(in *platform.Input, w, h int) bool {
 	}
 	if a.actionBar != nil && a.actionBar.SlotAt(in.MouseX, in.MouseY, w, h) >= 0 {
 		return false
-	}
-	if a.minimap != nil && !a.wv.mapView.compactHidden {
-		x, y := a.minimap.Origin(w, h)
-		if pointInside(in, x, y, 196, 197) {
-			return false
-		}
 	}
 	id := uint32(0)
 	hx, hy := 8, 8

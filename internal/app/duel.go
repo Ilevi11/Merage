@@ -204,7 +204,7 @@ func (a *App) updateDuelDrag(in *platform.Input, w, h int) bool {
 		return false
 	}
 	// Wager and trade are drawn below the stack.
-	if (a.wv != nil && a.wv.mapView.full) || a.topPersonalAt(in.MouseX, in.MouseY, w, h) >= 0 {
+	if a.fullMapAt(in.MouseX, in.MouseY, w, h) || a.topPersonalAt(in.MouseX, in.MouseY, w, h) >= 0 {
 		return false
 	}
 	x, y := a.duelUI.Origin(w, h)

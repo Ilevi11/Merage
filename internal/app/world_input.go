@@ -238,6 +238,9 @@ func (a *App) worldControls(in *platform.Input, w, h int) platform.Input {
 		}
 		input := *in
 		owned, stacked := personalSlots[index]
+		if a.wv.mapView.full && ownsLayer(owned, layerMinimap) {
+			continue // The full map already received this frame's input above the stack.
+		}
 		if stacked && v.uiLeft != index+1 && stackTop >= 0 && !ownsLayer(owned, stackTop) {
 			// A stacked window or screen piece (or the inspect window below
 			// them) under a frontmost one does not see the pointer there.

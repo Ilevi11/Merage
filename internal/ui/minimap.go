@@ -350,15 +350,31 @@ func (m *Minimap) FullRect(w, h int) (int, int, float32) {
 	return x, y, scale
 }
 
+// Contains tests the compact map, its information plate and its controls.
+func (m *Minimap) Contains(mx, my, w, h int) bool {
+	x, y := m.Origin(w, h)
+	mx, my = mx-x, my-y
+	return m.compactButtonAt(mx, my) || compactMinimapBodyAt(mx, my)
+}
+
 func (m *Minimap) DragHandleAt(mx, my, w, h int) bool {
 	x, y := m.Origin(w, h)
+	mx, my = mx-x, my-y
+	return !m.compactButtonAt(mx, my) && compactMinimapBodyAt(mx, my)
+}
+
+func (m *Minimap) compactButtonAt(x, y int) bool {
 	for _, b := range m.buttons {
-		if mx >= x+b.OffX && mx < x+b.OffX+b.HitW && my >= y+b.OffY && my < y+b.OffY+b.HitH {
-			return false
+		if x >= b.OffX && x < b.OffX+b.HitW && y >= b.OffY && y < b.OffY+b.HitH {
+			return true
 		}
 	}
-	dx, dy := mx-x-84, my-y-84
-	return dx*dx+dy*dy <= 76*76 || mx >= x+9 && mx < x+159 && my >= y+157 && my < y+197 || mx >= x+35 && mx < x+110 && my >= y && my < y+20
+	return false
+}
+
+func compactMinimapBodyAt(x, y int) bool {
+	dx, dy := x-84, y-84
+	return dx*dx+dy*dy <= 76*76 || x >= 9 && x < 159 && y >= 157 && y < 197
 }
 
 func (m *Minimap) DrawWorldMarker(s render.QuadDrawer, x, y, scale, alpha float32) {

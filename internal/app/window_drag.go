@@ -90,7 +90,9 @@ func (a *App) updateWindowDrag(in *platform.Input, w, h int) bool {
 	}
 	if a.minimap != nil && a.wv.mapView.full {
 		x, y, scale := a.minimap.FullRect(w, h)
-		return start(&a.minimap.FullPosition, x, y, int(544*scale), int(579*scale), 8, int(450*scale))
+		if pointInside(in, x, y, int(544*scale), int(579*scale)) {
+			return start(&a.minimap.FullPosition, x, y, int(544*scale), int(579*scale), 8, int(450*scale))
+		}
 	}
 	if a.teleportStone.open && a.recordedPoints != nil {
 		x, y := a.recordedPoints.Origin(w, h)

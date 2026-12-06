@@ -93,7 +93,7 @@ func (a *App) pointerCursor(w, h int) (int, bool) {
 	if a.skills.drag.active || a.inventory.dragging || a.wv.localActionDrag.active {
 		return 4, false
 	}
-	if a.menuBlocksPointer(a.lastMouseX, a.lastMouseY, w, h) || a.wv.mapView.full {
+	if a.menuBlocksPointer(a.lastMouseX, a.lastMouseY, w, h) {
 		return 0, false
 	}
 	if a.chatUI != nil && a.chatUI.Resizing() {

@@ -207,6 +207,14 @@ func (a *App) loadMapImage(v *mapView) {
 	}
 }
 
+func (a *App) fullMapAt(mx, my, w, h int) bool {
+	if a.minimap == nil || a.wv == nil || !a.wv.mapView.full {
+		return false
+	}
+	x, y, scale := a.minimap.FullRect(w, h)
+	return mx >= x && mx < x+int(544*scale) && my >= y && my < y+int(579*scale)
+}
+
 func (a *App) updateMinimap(in *platform.Input, w, h int) bool {
 	if a.minimap == nil {
 		return false
@@ -308,7 +316,8 @@ func (a *App) updateMinimap(in *platform.Input, w, h int) bool {
 			}
 		}
 	}
-	if action.Zoom != 0 || in.Wheel != 0 && panelPointer(in, x, y, ui.MinimapWidth, ui.MinimapHeight) {
+	over := a.minimap.Contains(in.MouseX, in.MouseY, w, h)
+	if action.Zoom != 0 || over && in.Wheel != 0 {
 		// Held buttons move the zoom by one unit per second (0x4c6550);
 		// the wheel keeps its tenth-sized steps.
 		dt := float32(min(max(a.frameDT, 0), .25))
@@ -318,7 +327,7 @@ func (a *App) updateMinimap(in *platform.Input, w, h int) bool {
 		}
 		v.smallZoom = min(1.5, max(.5, v.smallZoom-step))
 	}
-	return panelPointer(in, x, y, ui.MinimapWidth, ui.MinimapHeight)
+	return over && panelPointer(in, x, y, ui.MinimapWidth, ui.MinimapHeight)
 }
 
 func (a *App) drawMinimap(w, h int, full bool) {

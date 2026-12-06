@@ -8,6 +8,7 @@ import (
 	"github.com/Spelunkern/Shaiya-GX/internal/game"
 	"github.com/Spelunkern/Shaiya-GX/internal/platform"
 	"github.com/Spelunkern/Shaiya-GX/internal/proto"
+	"github.com/Spelunkern/Shaiya-GX/internal/session"
 	"github.com/Spelunkern/Shaiya-GX/internal/ui"
 )
 
@@ -157,5 +158,34 @@ func TestMinimapObjectivesHideCompletedAndDeadMobs(t *testing.T) {
 	marks := a.questMapMarkers(100, nil)
 	if len(marks) != 1 || marks[0].Kind != ui.MapQuestObjective || marks[0].U != .5 {
 		t.Fatal("objective markers", marks)
+	}
+}
+
+func TestMinimapLetsExposedSkillBarReceiveClicks(t *testing.T) {
+	const w, h = 1024, 768
+	for _, mode := range []string{"compact", "full"} {
+		t.Run(mode, func(t *testing.T) {
+			a := inputApp()
+			a.world = &session.World{}
+			a.minimap, _ = ui.NewMinimap(inputTextures{})
+			a.wv.localActions[0] = 2 // Toggle walking when the slot is clicked.
+			a.wv.mapView.full = mode == "full"
+			if !a.wv.mapView.full {
+				a.minimap.Position.Move(400, 100, w, h, ui.MinimapWidth, ui.MinimapHeight)
+				mx, my := a.minimap.Origin(w, h)
+				bw, bh := a.actionBar.Size(0)
+				a.actionBar.Position[0].Move(mx+150, my+175, w, h, bw, bh)
+				a.focusPersonal(layerMinimap)
+			} else {
+				bw, bh := a.actionBar.Size(0)
+				a.actionBar.Position[0].Move(20, 480, w, h, bw, bh)
+			}
+			x, y := a.actionBar.SlotOrigin(0, w, h)
+			a.worldControls(&platform.Input{MouseX: x + 3, MouseY: y + 3, Pressed: true, MouseDown: true}, w, h)
+			a.worldControls(&platform.Input{MouseX: x + 3, MouseY: y + 3, Clicked: true}, w, h)
+			if !a.wv.walking {
+				t.Fatal("minimap captured a click on the exposed bar")
+			}
+		})
 	}
 }

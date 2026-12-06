@@ -128,7 +128,7 @@ func (a *App) updateBlacksmithDrag(in *platform.Input, w, h int) bool {
 	if !a.blacksmithOpen() || !a.inventory.dragging || !a.inventory.selected || !in.Clicked || a.shop.pending || a.inventory.pending {
 		return false
 	}
-	if a.wv != nil && a.wv.mapView.full {
+	if a.fullMapAt(in.MouseX, in.MouseY, w, h) {
 		return false
 	}
 	if a.inventory.open && a.inventoryUI != nil {

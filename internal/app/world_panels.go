@@ -311,6 +311,12 @@ func (a *App) topPersonalAt(x, y, w, h int) int {
 		if f.position == nil {
 			continue
 		}
+		if id == layerMinimap {
+			if a.minimap.Contains(x, y, w, h) {
+				return int(id)
+			}
+			continue
+		}
 		fx, fy := f.origin(w, h)
 		if x >= fx && x < fx+f.width && y >= fy && y < fy+f.height {
 			return int(id)

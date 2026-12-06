@@ -61,7 +61,7 @@ func (a *App) saveShortcut(index int, source *proto.QuickSlot, local uint8, from
 // Panels are above the bars. Hidden bars never accept a click or a drop
 // through a visible window; modal owners are handled by worldControls first.
 func (a *App) barCovered(in *platform.Input, w, h int) bool {
-	if a.wv != nil && a.wv.mapView.full {
+	if a.fullMapAt(in.MouseX, in.MouseY, w, h) {
 		return true
 	}
 	// The stacked windows cover what is behind them, unless a screen piece
