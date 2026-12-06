@@ -308,7 +308,7 @@ func (a *App) confirmAuction() {
 		start, _ := strconv.ParseUint(v.fields[1], 10, 32)
 		buy, _ := strconv.ParseUint(v.fields[2], 10, 32)
 		source, ok := a.state.Inventory[[2]uint8{v.source.Bag, v.source.Slot}]
-		if !ok || source != v.source || count == 0 || count > uint64(source.Count) || start < 500 || start > 3800000000 || buy <= start || buy > 4000000000 {
+		if !ok || source != v.source || count == 0 || count > uint64(source.Count) || start < 500 || start > 3800000000 || buy <= start || buy > proto.MoneyCap {
 			v.say(strings.ReplaceAll(a.msg.Get(7100), `\n`, " "))
 			return
 		}

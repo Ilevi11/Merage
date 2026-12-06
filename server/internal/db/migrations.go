@@ -268,6 +268,11 @@ var migrations = []migration{
 		WHERE UserID IN ('normal1','normal2','normal3','normal4','normal5') AND AdminLevel=0;
 	`},
 	{49, "reconcile_consumable_spells", reconcileConsumableSpellsMigration},
+	{50, "cap_character_gold", `-- Money stores a uint32 as a signed 32-bit bit pattern.
+		-- 4,000,000,000 is -294,967,296 in that representation.
+		UPDATE PS_GameData_Chars SET Money=-294967296
+		WHERE Money BETWEEN -294967295 AND -1 OR Money>4000000000;
+	`},
 }
 
 // Base user_version=1 remains compatible with the distributed development seed.

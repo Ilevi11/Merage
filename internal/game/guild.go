@@ -139,7 +139,7 @@ func (s *State) applyGuild(p []byte) error {
 		if err != nil {
 			return err
 		}
-		s.Details.Money = v.Money
+		s.Details.Money = min(v.Money, proto.MoneyCap)
 		g.HouseResult = v.Result
 		g.HouseBought = g.HouseBought || v.Result == 0 || v.Result == 1
 		g.HouseSerial++

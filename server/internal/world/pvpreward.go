@@ -68,8 +68,9 @@ func claimPvPReward(ch db.Character, death bool) (db.Character, uint32, bool) {
 	}
 	if death {
 		ch.DeadLevel = stage
-		ch.Money = uint32(min(uint64(ch.Money)+uint64(money), uint64(^uint32(0))))
-		return ch, money, true
+		before := min(ch.Money, db.MoneyCap)
+		ch.Money = uint32(min(uint64(before)+uint64(money), db.MoneyCap))
+		return ch, ch.Money - before, true
 	}
 	ch.KillLevel = stage
 	ch.StatPoint += points // Native stat pool is a u16.

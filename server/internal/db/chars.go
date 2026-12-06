@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/Spelunkern/Shaiya-GX/internal/proto"
 	"github.com/Spelunkern/Shaiya-GX/server/internal/config"
 )
 
@@ -50,8 +51,8 @@ type NewCharacter struct {
 // DeleteWindow is how long a deleted character stays restorable.
 const DeleteWindow = 2 * time.Hour
 
-// MoneyCap keeps gold within the signed Money column's bit pattern.
-const MoneyCap = 4_000_000_000
+// MoneyCap is the maximum character gold balance.
+const MoneyCap = proto.MoneyCap
 
 // BaseStatCap is the configured character base-stat limit, within the signed
 // smallint character columns and SaveCharacter parameters.

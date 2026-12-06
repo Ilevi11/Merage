@@ -82,6 +82,9 @@ Starting a newly extracted package without copying a runtime creates a new world
 
 ## Renaming and migration
 
+The character gold limit is 4,000,000,000. The SQLite upgrade caps existing
+character balances above that amount when the server opens the runtime.
+
 Rapture's source is now `server/` in the GX module. Commands and binaries use `gx_*`, and the advertised server name is GX Server. The legacy `Rapture_LoginLog` table and `rapture.sqlite` filenames intentionally remain, preserving compatibility. Existing clients still use the same login/world endpoints.
 
 

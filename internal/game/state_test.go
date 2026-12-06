@@ -779,3 +779,23 @@ func TestSelectedMobElementUpdatesAndClears(t *testing.T) {
 		}
 	}
 }
+
+func TestCharacterGoldBalanceStopsAtFourBillion(t *testing.T) {
+	s := New()
+	w := proto.NewWriter(proto.SetMoney)
+	w.U32(3_999_999_995)
+	if _, err := s.Apply(w.Bytes()); err != nil || s.Details.Money != 3_999_999_995 {
+		t.Fatalf("balance just below cap = %d, err=%v", s.Details.Money, err)
+	}
+	w = proto.NewWriter(proto.PvPRewardDeath)
+	w.U8(1)
+	w.U32(10)
+	if _, err := s.Apply(w.Bytes()); err != nil || s.Details.Money != 4_000_000_000 {
+		t.Fatalf("balance after reward = %d, err=%v", s.Details.Money, err)
+	}
+	w = proto.NewWriter(proto.SetMoney)
+	w.U32(4_000_000_001)
+	if _, err := s.Apply(w.Bytes()); err != nil || s.Details.Money != 4_000_000_000 {
+		t.Fatalf("balance from legacy update = %d, err=%v", s.Details.Money, err)
+	}
+}

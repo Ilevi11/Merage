@@ -107,11 +107,7 @@ func (a *App) confirmedPersonalMarket(op proto.Opcode) {
 				a.personalMarketUI.CancelHeld()
 			}
 		case proto.MyShopBeginWrongMap:
-			id := 459
-			if a.state.Faction.Faction == 1 {
-				id = 460
-			}
-			a.personalMarketNotice(id, nil)
+			a.personalMarketNotice(12403, nil)
 		default:
 			a.personalMarketNotice(12162, nil)
 		}

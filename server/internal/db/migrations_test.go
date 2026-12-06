@@ -224,3 +224,30 @@ func TestRetireEP5TestSkillsPreservesOtherRanksAndNPCs(t *testing.T) {
 		}
 	}
 }
+
+func TestMoneyCapMigrationPreservesBalancesThroughFourBillion(t *testing.T) {
+	pool, err := sql.Open("sqlite", ":memory:")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer pool.Close()
+	if _, err := pool.Exec("CREATE TABLE PS_GameData_Chars (CharID INTEGER PRIMARY KEY, Money INTEGER)"); err != nil {
+		t.Fatal(err)
+	}
+	for i, balance := range []uint32{0, 2_147_483_648, 3_999_999_999, 4_000_000_000, 4_000_000_001, 4_294_967_295} {
+		if _, err := pool.Exec("INSERT INTO PS_GameData_Chars VALUES (?, ?)", i, int32(balance)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	step := migrations[49]
+	step.Version = 1
+	if err := migrate(t.Context(), pool, []migration{step}); err != nil {
+		t.Fatal(err)
+	}
+	for i, want := range []uint32{0, 2_147_483_648, 3_999_999_999, 4_000_000_000, 4_000_000_000, 4_000_000_000} {
+		var stored int32
+		if err := pool.QueryRow("SELECT Money FROM PS_GameData_Chars WHERE CharID=?", i).Scan(&stored); err != nil || uint32(stored) != want {
+			t.Fatalf("balance %d = %d, want %d (%v)", i, uint32(stored), want, err)
+		}
+	}
+}

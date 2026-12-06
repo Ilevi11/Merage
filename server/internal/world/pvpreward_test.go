@@ -59,8 +59,10 @@ func TestPvPRewardStagesCannotBeReplayedOrSkipped(t *testing.T) {
 			t.Fatal("ineligible character received reward")
 		}
 	}
-	ch := db.Character{Mode: 1, Level: 16, Deaths: 1, Money: ^uint32(0) - 10}
-	if next, _, ok := claimPvPReward(ch, true); !ok || next.Money != ^uint32(0) {
-		t.Fatal("death reward gold overflow")
+	for _, remaining := range []uint32{0, 1, 10} {
+		ch := db.Character{Mode: 1, Level: 16, Deaths: 1, Money: db.MoneyCap - remaining}
+		if next, paid, ok := claimPvPReward(ch, true); !ok || next.Money != db.MoneyCap || paid != remaining {
+			t.Fatalf("death reward at %d gold: balance=%d paid=%d accepted=%t", ch.Money, next.Money, paid, ok)
+		}
 	}
 }

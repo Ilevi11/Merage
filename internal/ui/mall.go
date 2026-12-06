@@ -374,7 +374,6 @@ func (m *Mall) DrawGifts(s render.QuadDrawer, f *Font, w, h int, stored map[uint
 			f.Draw(s, fmt.Sprint(n), x+dx+12, y+dy+19, white, 20)
 		}
 	}
-	f.Draw(s, "Right-click to claim", x+14, y+282, [4]float32{.8, .8, .8, 1}, 240)
 	m.giftClose.OriginX, m.giftClose.OriginY = x, y
 	m.giftClose.Draw(s)
 }

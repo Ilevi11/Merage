@@ -504,3 +504,4 @@
 12400		"Windowed"
 12401		"Borderless"
 12402		"Fullscreen"
+12403		"Individual market can be set up in Capital city or Auction house."
