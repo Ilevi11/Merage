@@ -18,9 +18,11 @@ import (
 const relogSeconds = 5
 
 type relogState struct {
-	active, sent bool
-	intent       int
-	endsAt       float64
+	active, sent      bool
+	prepared          bool
+	dismountRequested bool
+	intent            int
+	endsAt            float64
 }
 
 func (a *App) startRelog(intent int) {
@@ -28,11 +30,35 @@ func (a *App) startRelog(intent int) {
 		return
 	}
 	a.relog = relogState{active: true, intent: intent}
-	if !a.state.Self.Dead && !a.state.Self.Sitting && !a.wv.sitPending {
-		if !a.requestPosture(proto.MotionSitDown) {
+	a.prepareRelog()
+}
+
+// World only confirms a sit once the character is off the mount.
+func (a *App) prepareRelog() {
+	self := &a.state.Self
+	if !self.Dead {
+		if a.vehicle.pending {
+			return
+		}
+		if self.Mounted || self.Vehicle.State == proto.VehicleCasting {
+			if a.relog.dismountRequested || a.state.CompulsionSource != 0 {
+				a.cancelRelog()
+				return
+			}
+			a.requestVehicle()
+			if !a.vehicle.pending {
+				a.relog = relogState{}
+				return
+			}
+			a.relog.dismountRequested = true
+			return
+		}
+		if !self.Sitting && !a.wv.sitPending && !a.requestPosture(proto.MotionSitDown) {
 			a.relog = relogState{}
+			return
 		}
 	}
+	a.relog.prepared = true
 }
 
 func (a *App) relogText() string {
@@ -54,6 +80,12 @@ func (a *App) updateRelog(in *platform.Input, w, h int) bool {
 	r := &a.relog
 	if !r.active || a.state == nil || a.wv == nil {
 		return false
+	}
+	if !r.sent && !r.prepared {
+		a.prepareRelog()
+		if !r.prepared {
+			return false
+		}
 	}
 	seated := a.state.Self.Dead || a.state.Self.Sitting && !a.wv.sitPending
 	if !r.sent {
