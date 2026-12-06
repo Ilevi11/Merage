@@ -203,36 +203,9 @@ func (a *App) updateDuelDrag(in *platform.Input, w, h int) bool {
 	if a.duelUI == nil || a.state == nil || a.state.Duel.Phase != game.DuelWager || !a.inventory.dragging || !in.Clicked {
 		return false
 	}
-	if a.wv != nil && a.wv.mapView.full {
+	// Wager and trade are drawn below the stack.
+	if (a.wv != nil && a.wv.mapView.full) || a.topPersonalAt(in.MouseX, in.MouseY, w, h) >= 0 {
 		return false
-	}
-	if a.questLog.open && a.questUI != nil {
-		x, y := a.questUI.Origin(w, h)
-		if pointInside(in, x, y, ui.QuestWidth, ui.QuestHeight) {
-			return false
-		}
-	}
-	if a.inventory.open && a.inventoryUI != nil {
-		x, y := a.inventoryUI.Origin(w, h)
-		if pointInside(in, x, y, ui.InventoryWidth, ui.InventoryHeight) {
-			return false
-		}
-	}
-	if a.skills.open && a.skillBook != nil {
-		x, y := a.skillBook.Origin(w, h)
-		if pointInside(in, x, y, ui.SkillBookWidth, ui.SkillBookHeight) {
-			return false
-		}
-	}
-	if a.status.open && a.statusUI != nil {
-		x, y := a.statusUI.Origin(w, h)
-		width := ui.StatusWidth
-		if a.statusUI.Expanded {
-			width += 132
-		}
-		if pointInside(in, x, y, width, ui.StatusHeight) {
-			return false
-		}
 	}
 	x, y := a.duelUI.Origin(w, h)
 	slot, hit := ui.ExchangeHit(in.MouseX-x, in.MouseY-y)

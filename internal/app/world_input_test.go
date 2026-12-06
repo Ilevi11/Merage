@@ -572,3 +572,50 @@ func TestGuildWindowSharesFocusOrder(t *testing.T) {
 		t.Fatal("reopened guild is not on top", top)
 	}
 }
+
+func TestStackedWindowBlocksTradeAndWagerDrops(t *testing.T) {
+	for _, name := range []string{"exchange", "duel"} {
+		t.Run(name, func(t *testing.T) {
+			const w, h = 1024, 768
+			a := inputApp()
+			a.guildUI, _ = ui.NewGuildPanel(inputTextures{})
+			var panel *ui.ExchangePanel
+			var drop func(*platform.Input, int, int) bool
+			var quantity func() *exchangeQuantity
+			if name == "exchange" {
+				a.exchangeUI, _ = ui.NewExchangePanel(inputTextures{})
+				a.state.Exchange.Active = true
+				panel, drop = a.exchangeUI, a.updateExchangeDrag
+				quantity = func() *exchangeQuantity { return a.exchange.quantity }
+			} else {
+				a.duelUI, _ = ui.NewDuelPanel(inputTextures{})
+				a.state.Duel.Phase = game.DuelWager
+				panel, drop = a.duelUI, a.updateDuelDrag
+				quantity = func() *exchangeQuantity { return a.duel.quantity }
+			}
+
+			source := [2]uint8{1, 1}
+			a.inventory.source, a.inventory.dragging = source, true
+			a.state.Inventory[source] = proto.InventoryItem{Type: 25, Count: 2}
+			x, y := panel.Origin(w, h)
+			sx, sy, _ := ui.ExchangeCell(0, 0)
+			in := &platform.Input{MouseX: x + sx + 5, MouseY: y + sy + 5, Clicked: true}
+			a.guild.open = true
+			a.guildUI.Position.Move(in.MouseX-10, in.MouseY-10, w, h, ui.GuildWidth, ui.GuildHeight)
+			if top := a.topPersonalAt(in.MouseX, in.MouseY, w, h); top != personalGuild {
+				t.Fatalf("guild does not cover the drop point, top = %d", top)
+			}
+			if drop(in, w, h) || !a.inventory.dragging || quantity() != nil {
+				t.Fatal("covered drop was captured by the offer behind the guild")
+			}
+
+			a.guild.open = false
+			if !drop(in, w, h) || a.inventory.dragging {
+				t.Fatal("uncovered drop did not reach the offer")
+			}
+			if q := quantity(); q == nil || q.source != source || q.slot != 0 {
+				t.Fatalf("drop did not open quantity selection for the offer: %+v", q)
+			}
+		})
+	}
+}
