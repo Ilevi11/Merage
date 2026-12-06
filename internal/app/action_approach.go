@@ -74,6 +74,12 @@ func (a *App) updateActionApproach(in *platform.Input) bool {
 		v.approachTarget, v.travel = 0, false
 		return true
 	}
+	plain := !v.approachInteract && !v.approachLoot && len(v.approachSkill) == 0
+	if plain && v.attackSent && (a.skills.queuedSkill != nil ||
+		a.skills.lastSkillID != 0 && !a.combatActionReady()) {
+		v.travel = false
+		return true
+	}
 	var goal render.V3
 	// Airborne: keep chasing, but the attack or skill waits for the landing.
 	airborne := false
@@ -137,7 +143,7 @@ func (a *App) updateActionApproach(in *platform.Input) bool {
 		v.travel = true
 		v.travelEffect = nil // This destination replaces any ground-click command.
 		v.destination = goal.Sub(delta.Norm().Scale(reach * .97))
-		if v.engagedID == v.approachTarget {
+		if plain && v.engagedID == v.approachTarget {
 			v.engagedID = 0 // the target left reach: the chase attacks again on arrival
 		}
 		return true
@@ -161,7 +167,6 @@ func (a *App) updateActionApproach(in *platform.Input) bool {
 		v.travel = false
 		return true
 	}
-	plain := !v.approachInteract && !v.approachLoot && len(v.approachSkill) == 0
 	if plain && v.engagedID == v.approachTarget {
 		// Already attacking: keep following (0x43bfa0 state 3 stays active
 		// while the target lives) and swing again only after it left reach.
@@ -194,6 +199,11 @@ func (a *App) updateActionApproach(in *platform.Input) bool {
 	if len(v.approachSkill) > 0 {
 		packet := v.approachSkill
 		v.approachSkill = nil
+		if v.attackSent && v.engagedID == id {
+			// Walking into spell range may have stopped the server's repeat.
+			// Restore pursuit and submit a fresh basic request after recovery.
+			v.approachTarget, v.engagedID = id, 0
+		}
 		if proto.Op(packet) == proto.GXEvolutionCast {
 			if def, ok := a.evolutionCastDefinition(packet); ok && a.validSkillTarget(def, id) && a.skillResourcesAvailable(def) {
 				return a.sendEvolutionCast(packet, id)
@@ -260,8 +270,15 @@ func (a *App) approachSkillPacket(packet []byte) bool {
 	}
 	// A new command replaces any queued approach, including when the new
 	// spell is already in range. Otherwise the old spell could fire later.
-	a.wv.approachTarget, a.wv.approachSkill = 0, nil
-	a.wv.approachInteract = false
+	v := a.wv
+	selection := a.state.Target
+	keepAttack := v.attackSent && (v.engagedID == selection ||
+		v.approachTarget == selection && !v.approachInteract && !v.approachLoot && len(v.approachSkill) == 0)
+	v.approachTarget, v.approachSkill = 0, nil
+	v.approachInteract, v.approachLoot = false, false
+	if keepAttack {
+		v.approachTarget = selection
+	}
 	a.wv.autoRun = false
 	if !a.skillKeepsTravel(packet) {
 		a.wv.travel = false

@@ -222,7 +222,6 @@ func (s *Session) beginSkill(op packet.Opcode, k db.CharacterSkill, def *db.Skil
 		s.sendSkillMessage(k.SkillID, msgUnavailableEquipment)
 		return
 	}
-	s.autoAttack = false
 	if !s.skillActionReady(def, time.Now()) {
 		if evolution == 0 && s.holdSkillUse(def, op, p, time.Now()) {
 			return
@@ -338,7 +337,6 @@ func (s *Session) beginSkill(op packet.Opcode, k db.CharacterSkill, def *db.Skil
 		s.breakStealth()
 	}
 	s.breakMassAmbush()
-	s.send(packet.New(packet.AutoAttackStop).MustFinish(), "0x0212 auto attack stop (casting)")
 	w := packet.New(packet.SkillCastStarted)
 	w.U32(ch.ID)
 	w.U32(castTarget)
@@ -351,7 +349,6 @@ func (s *Session) beginSkill(op packet.Opcode, k db.CharacterSkill, def *db.Skil
 	now := time.Now()
 	s.lastActionAt = now
 	s.cast = &pendingCast{targetMobID: target, number: number, op: op, readyAt: now.Add(castTime), targetPos: pos, corpse: corpse, evolution: evolution}
-	s.autoAttack = false
 	s.syncPlayerSpeed(false)
 	s.log.Printf("GX Server World skill cast started skill_id=%d level=%d cast_time=%s", k.SkillID, k.Level, castTime)
 }
@@ -382,6 +379,9 @@ func (s *Session) startCooldown(k db.CharacterSkill, def *db.SkillDef, prepared 
 		if (def.ReadyTime == 0 || s.hasBuffDetail(detailDanceOfDeath)) && !def.MobSkill && def.TypeEffect != 0 {
 			s.clipFloor = skilltiming.ClipFloor(k.SkillID)
 		}
+	}
+	if due := now.Add(s.ownClip()); due.After(s.nextBasicAttackAt) {
+		s.nextBasicAttackAt = due
 	}
 	s.lastSkillID, s.lastSkillAt = k.SkillID, s.lastActionAt
 	s.commitAttackStop(now)

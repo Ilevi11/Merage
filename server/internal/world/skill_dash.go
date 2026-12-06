@@ -30,7 +30,6 @@ func (s *Session) beginStinger(def *db.SkillDef, destination [3]float32) bool {
 		return false
 	}
 	s.dash = &d
-	s.autoAttack = false
 	s.broadcastNear(buildSkillDash(d), "Stinger trajectory", true)
 	return true
 }

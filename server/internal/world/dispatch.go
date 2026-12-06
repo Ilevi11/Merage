@@ -253,9 +253,7 @@ func (s *Session) dispatch(op packet.Opcode, p []byte) error {
 		if len(p) >= 6 && s.char != nil && s.attackMovementAllowed() {
 			id, _ := packet.U32(p[2:])
 			s.autoAttack, s.autoAttackTarget, s.autoAttackUser = true, id, false
-			if !s.autoAttackSwing(id) {
-				s.autoAttack = false
-			}
+			s.tickAutoAttack()
 		}
 	case packet.CharacterUserAutoAttack:
 		// PacketPC 0x0502: only a hostile user starts the attack.
@@ -264,9 +262,7 @@ func (s *Session) dispatch(op packet.Opcode, p []byte) error {
 			id, _ := packet.U32(p[2:])
 			if s.hostileUser(id) != nil {
 				s.autoAttack, s.autoAttackTarget, s.autoAttackUser = true, id, true
-				if !s.userAttackSwing(id) {
-					s.autoAttack = false
-				}
+				s.tickAutoAttack()
 			}
 		}
 	case packet.SkillUse, packet.SkillUseNoTarget:

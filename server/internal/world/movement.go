@@ -197,6 +197,7 @@ func (s *Session) handleCharacterMove(p []byte) {
 		s.cancelMove()
 		s.cancelVehicleCast()
 	}
+	dashLandingUntil := s.movement.dashUntil
 	ok, reason := s.validatePlayerMovement(x, y, z, motion, direction, time.Now())
 	if !ok {
 		s.log.Printf("GX Server movement rejected: %s", reason)
@@ -206,6 +207,7 @@ func (s *Session) handleCharacterMove(p []byte) {
 	if reason == heightRecovery {
 		return
 	}
+	dashLanding := !dashLandingUntil.IsZero() && s.movement.dashUntil.IsZero()
 	// GX also sends idle and jump-height snapshots. Horizontal movement can
 	// interrupt preparation even with the jump flag set.
 	moved := ch.PosX != oldX || ch.PosZ != oldZ
@@ -222,7 +224,9 @@ func (s *Session) handleCharacterMove(p []byte) {
 	}
 	if moved {
 		s.movement.idleSince = time.Time{}
-		s.autoAttack = false
+		if !dashLanding {
+			s.autoAttack = false
+		}
 		s.endMyShop() // moving cancels the personal market
 	}
 	x, y, z = ch.PosX, ch.PosY, ch.PosZ

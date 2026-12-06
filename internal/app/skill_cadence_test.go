@@ -86,7 +86,8 @@ func TestBasicFeedbackAndLiveSpeedShareSkillRecovery(t *testing.T) {
 
 func TestSharedRecoveryBuffersOnlyLatestSkillAndMovementCancels(t *testing.T) {
 	a := inputApp()
-	a.state.SelfID = 1
+	a.state.SelfID, a.state.Target = 1, 2
+	a.keepChasing(a.state.Target)
 	a.state.Self.Speed = &proto.CharacterSpeed{Attack: 9}
 	a.clock = 10
 	a.markCombatAction()
@@ -100,6 +101,9 @@ func TestSharedRecoveryBuffersOnlyLatestSkillAndMovementCancels(t *testing.T) {
 	a.prepareSkillMovement(proto.UseSkillPacket(2, 1, true))
 	if a.skills.queuedSkill.key.ID != 91 || a.skills.lastActionAt != 10 {
 		t.Fatal("queue stacked or restarted recovery")
+	}
+	if a.wv.approachTarget != a.state.Target || !a.wv.attackSent {
+		t.Fatal("queueing a spell cleared the active pursuit")
 	}
 	a.updateQueuedSkill(&platform.Input{Down: "W"})
 	if a.skills.queuedSkill != nil {

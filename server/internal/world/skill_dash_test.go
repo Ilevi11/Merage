@@ -16,6 +16,7 @@ func TestStingerServerSweepDoesNotTrustClientPosition(t *testing.T) {
 	s.movement = p.movement
 	s.char.CurrentHP = 100
 	def := &db.SkillDef{SkillID: 56}
+	s.autoAttack = true
 	if !s.beginStinger(def, [3]float32{4, .05, 5}) || s.dash == nil {
 		t.Fatal("clear dash refused")
 	}
@@ -36,6 +37,13 @@ func TestStingerServerSweepDoesNotTrustClientPosition(t *testing.T) {
 	s.tickStinger()
 	if s.dash != nil || s.char.PosX < 3.95 || s.char.PosX > 4.05 {
 		t.Fatal("dash did not stop at destination", s.char.PosX)
+	}
+	if !s.autoAttack {
+		t.Fatal("dash cleared the auto-attack order")
+	}
+	s.handleCharacterMove(proto.MovePacket(0, 0, 4.5, s.char.PosY, s.char.PosZ))
+	if !s.autoAttack || s.char.PosX != 4.5 {
+		t.Fatal("dash landing cleared auto-attack or was not accepted")
 	}
 	s.attackMoveUntil = time.Time{}
 	if s.movement.credit != 0 {

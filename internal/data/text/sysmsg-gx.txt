@@ -319,7 +319,6 @@
 12185		"Unable to request purchase."
 12186		"Unable to request sale."
 12187		"Unable to save action bar."
-12188		"Unable to stop auto attack."
 12189		"Unable to cast queued skill."
 12190		"Unable to use skill."
 12191		"Unable to send social request."

@@ -25,7 +25,7 @@ func (s *Session) commitBasicAttack(now time.Time, tier uint8) {
 }
 
 func (s *Session) tickAutoAttack() {
-	if !s.autoAttack {
+	if !s.autoAttack || s.cast != nil || s.dash != nil || s.pendingSkill != nil {
 		return
 	}
 	swing := s.autoAttackSwing
@@ -135,7 +135,9 @@ func (s *Session) nextWake() time.Duration {
 			consider(s.lastActionAt.Add(interval))
 		}
 	}
-	if s.autoAttack && !s.nextBasicAttackAt.IsZero() {
+	if s.cast != nil {
+		consider(s.cast.readyAt)
+	} else if s.autoAttack && s.dash == nil && s.pendingSkill == nil && !s.nextBasicAttackAt.IsZero() {
 		consider(s.nextBasicAttackAt)
 	}
 	return wake
