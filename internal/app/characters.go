@@ -42,7 +42,7 @@ func (a *App) updateCharacters(in *platform.Input, w, h int, dt float64) {
 	}
 	if a.world == nil && !a.creating { // offscreen preview
 		if a.chars.Update(in, w, h, dt) == ui.CharOptions {
-			a.openGameMenu()
+			a.toggleCharacterOptions(in)
 		}
 		return
 	}
@@ -78,12 +78,11 @@ func (a *App) updateCharacters(in *platform.Input, w, h int, dt float64) {
 		}
 		if action != ui.CharStart {
 			a.offerCharacterRename()
+			a.offerCharacterRestore()
 		}
 		switch action {
 		case ui.CharOptions:
-			if !a.menuOpen {
-				a.openGameMenu()
-			}
+			a.toggleCharacterOptions(in)
 		case ui.CharStart:
 			if ch := a.chars.Chars[a.chars.Selected]; ch != nil {
 				a.sendAccountAction(proto.SelectCharacter, ch.ID)
