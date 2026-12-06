@@ -96,7 +96,7 @@ func (b *SkillBook) Update(in *platform.Input, w, h, category, offset, count int
 	if in.Pressed {
 		b.tabHeld = b.tabHover
 		b.rowHeld = -1
-		if row, ok := SkillBookHit(in.MouseX-x, in.MouseY-y); ok {
+		if row, ok := SkillBookIconHit(in.MouseX-x, in.MouseY-y); ok {
 			b.rowHeld = row
 		}
 	}
@@ -106,7 +106,7 @@ func (b *SkillBook) Update(in *platform.Input, w, h, category, offset, count int
 			a.Offset = 0
 		}
 		b.tabHeld = -1
-		if row, ok := SkillBookHit(in.MouseX-x, in.MouseY-y); ok && row == b.rowHeld {
+		if row, ok := SkillBookIconHit(in.MouseX-x, in.MouseY-y); ok && row == b.rowHeld {
 			a.Select = row
 		}
 		b.rowHeld = -1
@@ -196,7 +196,7 @@ func (b *SkillBook) Origin(w, h int) (int, int) {
 func (b *SkillBook) CancelHeld() { b.rowHeld = -1 }
 
 // FreeAt reports whether a press at the absolute point is empty background
-// that may start a window drag; rows, tabs, learn buttons and the scroll
+// that may start a window drag; icons, tabs, learn buttons and the scroll
 // column keep their own gestures.
 func (b *SkillBook) FreeAt(mx, my, w, h int) bool {
 	x, y := b.Origin(w, h)
