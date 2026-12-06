@@ -30,6 +30,19 @@ func SkillBookHit(x, y int) (int, bool) {
 	return 0, false
 }
 
+// SkillBookIconHit reports the row whose skill icon is under the point.
+// Game.exe picks a skill up only from its 32x32 icon (0x502604..0x502626,
+// bounds inclusive); the rest of the row is window background.
+func SkillBookIconHit(x, y int) (int, bool) {
+	for row := 0; row < SkillBookRows; row++ {
+		cx, cy, _ := SkillBookRow(row)
+		if x >= cx && x <= cx+32 && y >= cy && y <= cy+32 {
+			return row, true
+		}
+	}
+	return 0, false
+}
+
 type SkillBookAction struct {
 	Category, Offset int
 	Learn, Select    int
@@ -83,7 +96,7 @@ func (b *SkillBook) Update(in *platform.Input, w, h, category, offset, count int
 	if in.Pressed {
 		b.tabHeld = b.tabHover
 		b.rowHeld = -1
-		if row, ok := SkillBookHit(in.MouseX-x, in.MouseY-y); ok {
+		if row, ok := SkillBookIconHit(in.MouseX-x, in.MouseY-y); ok {
 			b.rowHeld = row
 		}
 	}
@@ -93,7 +106,7 @@ func (b *SkillBook) Update(in *platform.Input, w, h, category, offset, count int
 			a.Offset = 0
 		}
 		b.tabHeld = -1
-		if row, ok := SkillBookHit(in.MouseX-x, in.MouseY-y); ok && row == b.rowHeld {
+		if row, ok := SkillBookIconHit(in.MouseX-x, in.MouseY-y); ok && row == b.rowHeld {
 			a.Select = row
 		}
 		b.rowHeld = -1
@@ -183,12 +196,12 @@ func (b *SkillBook) Origin(w, h int) (int, int) {
 func (b *SkillBook) CancelHeld() { b.rowHeld = -1 }
 
 // FreeAt reports whether a press at the absolute point is empty background
-// that may start a window drag; rows, tabs, learn buttons and the scroll
+// that may start a window drag; icons, tabs, learn buttons and the scroll
 // column keep their own gestures.
 func (b *SkillBook) FreeAt(mx, my, w, h int) bool {
 	x, y := b.Origin(w, h)
 	rx, ry := mx-x, my-y
-	if _, ok := SkillBookHit(rx, ry); ok {
+	if _, ok := SkillBookIconHit(rx, ry); ok {
 		return false
 	}
 	if rx >= 0 && rx < 26 && ry >= 70 && ry < 318 || rx >= 302 && rx < 315 && ry >= 68 && ry < 466 {

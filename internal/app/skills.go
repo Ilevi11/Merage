@@ -226,7 +226,7 @@ func (a *App) updateSkills(in *platform.Input, w, h int) bool {
 	}
 	keys := a.visibleSkills()
 	if in.Pressed {
-		if row, ok := ui.SkillBookHit(in.MouseX-x, in.MouseY-y); ok && v.offset+row < len(keys) {
+		if row, ok := ui.SkillBookIconHit(in.MouseX-x, in.MouseY-y); ok && v.offset+row < len(keys) {
 			if k, ok := a.learnedSkill(keys[v.offset+row].ID); ok && skillDraggable(a.skillDefs[sdata.SkillKey{ID: k.ID, Level: k.Level}]) {
 				v.drag = shortcutDrag{tracking: true, x: in.MouseX, y: in.MouseY, from: -1, reference: proto.QuickSlot{Bag: 100, Number: uint16(k.Number)}, skill: k}
 			}
