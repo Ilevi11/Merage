@@ -49,3 +49,26 @@ func TestSkillBookRowsAndControls(t *testing.T) {
 		t.Fatal("close did not activate")
 	}
 }
+
+// Only the skill icon picks a skill up; the name and the rest of the row move
+// the window like its background (0x502604..0x502626).
+func TestSkillBookRowTextMovesTheWindow(t *testing.T) {
+	b, err := NewSkillBook(marketTextures{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	x, y := SkillBookOrigin(1024, 768)
+	rx, ry, _ := SkillBookRow(2)
+	if row, ok := SkillBookIconHit(rx+32, ry+32); !ok || row != 2 {
+		t.Fatal("the icon corner did not pick the skill", row, ok)
+	}
+	if b.FreeAt(x+rx+10, y+ry+10, 1024, 768) {
+		t.Fatal("a press on the icon would move the window")
+	}
+	if _, ok := SkillBookIconHit(rx+60, ry+10); ok {
+		t.Fatal("the skill name picked the skill up")
+	}
+	if !b.FreeAt(x+rx+60, y+ry+10, 1024, 768) {
+		t.Fatal("a press on the skill name does not move the window")
+	}
+}
