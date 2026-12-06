@@ -341,8 +341,8 @@ func (a *App) drawCombat(w, h int) {
 	if view.TargetKnown && s.Target != s.SelfID {
 		view.TargetHP.Current = a.visibleHealth(&a.wv.shownTarget, s.Target, view.TargetHP.Current, view.TargetHP.Max)
 	}
-	a.hud.Draw(a.sprites, a.font, view)
-	a.drawTargetEffects(w, h)
+	// The status and target frames are drawn in the window stack (drawStacked).
+	a.hudView = view
 	a.drawCastAndOxygen(w, h)
 	a.bottom.QuestOpen, a.bottom.GuildOpen = a.questLog.open, a.guild.open
 	a.bottom.Draw(a.sprites, a.font, a.white, w, h, view, a.inventory.open, a.skills.open, a.status.open, a.subActionsOpen)

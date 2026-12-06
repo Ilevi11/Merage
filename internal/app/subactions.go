@@ -9,6 +9,7 @@ func (a *App) toggleSubActions() {
 	a.playWindowSound()
 	a.subActionsOpen = !a.subActionsOpen
 	if a.subActionsOpen {
+		a.raisePersonal(personalSubActions)
 		a.skills.assign = nil
 	}
 }

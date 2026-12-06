@@ -64,7 +64,13 @@ func (a *App) barCovered(in *platform.Input, w, h int) bool {
 	if a.wv != nil && a.wv.mapView.full {
 		return true
 	}
-	if a.questTracker.open && a.questTrackerUI != nil {
+	// The stacked windows cover what is behind them, unless a screen piece
+	// was brought in front of them here.
+	stackTop := a.topPersonalAt(in.MouseX, in.MouseY, w, h)
+	if stackTop >= 0 && stackTop < layerHUD {
+		return true
+	}
+	if a.questTracker.open && a.questTrackerUI != nil && stackTop < layerHUD {
 		x, y := a.questTrackerUI.Origin(w, h)
 		if pointInside(in, x, y, ui.QuestTrackerWidth, ui.QuestTrackerHeight) {
 			return true
@@ -76,27 +82,9 @@ func (a *App) barCovered(in *platform.Input, w, h int) bool {
 			return true
 		}
 	}
-	if a.questLog.open && a.questUI != nil {
-		x, y := a.questUI.Origin(w, h)
-		if pointInside(in, x, y, ui.QuestWidth, ui.QuestHeight) {
-			return true
-		}
-	}
-	if a.guild.open && a.guildUI != nil {
-		x, y := a.guildUI.Origin(w, h)
-		if pointInside(in, x, y, ui.GuildWidth, ui.GuildHeight) {
-			return true
-		}
-	}
 	if a.mall.open && a.mallUI != nil {
 		x, y := a.mallUI.Origin(w, h)
 		if pointInside(in, x, y, ui.MallWidth, ui.MallHeight) {
-			return true
-		}
-	}
-	if a.subActionsOpen && a.subActionsUI != nil {
-		x, y := a.subActionsUI.Origin(w, h)
-		if pointInside(in, x, y, ui.SubActionWidth, ui.SubActionHeight) {
 			return true
 		}
 	}
@@ -155,31 +143,9 @@ func (a *App) barCovered(in *platform.Input, w, h int) bool {
 		}
 	}
 
-	if a.skills.open && a.skillBook != nil {
-		x, y := a.skillBook.Origin(w, h)
-		if pointInside(in, x, y, ui.SkillBookWidth, ui.SkillBookHeight) {
-			return true
-		}
-	}
-	if a.inspect.open && a.inspectUI != nil {
+	if a.inspect.open && a.inspectUI != nil && stackTop < layerHUD {
 		x, y := a.inspectUI.Origin(w, h)
 		if pointInside(in, x, y, ui.InspectWidth, ui.InspectHeight) {
-			return true
-		}
-	}
-	if a.inventory.open && a.inventoryUI != nil {
-		x, y := a.inventoryUI.Origin(w, h)
-		if pointInside(in, x, y, ui.InventoryWidth, ui.InventoryHeight) {
-			return true
-		}
-	}
-	if a.status.open && a.statusUI != nil {
-		x, y := a.statusUI.Origin(w, h)
-		bw := ui.StatusWidth
-		if a.statusUI.Expanded {
-			bw += 132
-		}
-		if pointInside(in, x, y, bw, ui.StatusHeight) {
 			return true
 		}
 	}

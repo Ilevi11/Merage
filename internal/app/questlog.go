@@ -63,6 +63,7 @@ func (a *App) toggleQuestLog() {
 		a.questMessageID(12150)
 		return
 	}
+	a.raisePersonal(personalQuest)
 }
 
 func (a *App) updateQuestLog(in *platform.Input, w, h int) bool {

@@ -213,6 +213,10 @@ type App struct {
 	bottom                              *ui.BottomBar
 	subActionsUI                        *ui.SubActions
 	subActionsOpen                      bool
+	personalOrder                       [stackedWindows]uint8 // stacked windows bottom to top, see personalStack
+	personalOrderSet                    bool
+	menuDrawn                           bool        // the options window was drawn in the window stack this frame
+	hudView                             ui.HUDState // this frame's status and target frames, drawn in stack order
 	font                                *ui.Font
 	tooltipComparison                   tooltipContent
 	tooltipFont                         *ui.Font
