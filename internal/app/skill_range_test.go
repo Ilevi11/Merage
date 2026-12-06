@@ -71,3 +71,24 @@ func TestSkillApproachStopsAtNativeReach(t *testing.T) {
 		t.Fatal("launch check must keep the server's allowance", got)
 	}
 }
+
+func TestLongWeaponDoesNotStopApproachOutsideSkillReach(t *testing.T) {
+	a := inputApp()
+	a.wv.pos = render.V3{}
+	a.items = map[sdata.ItemKey]*sdata.Item{{Type: 1, TypeID: 1}: {Range: 18}}
+	a.state.Inventory[[2]uint8{0, 5}] = proto.InventoryItem{Type: 1, TypeID: 1}
+	target := &game.Entity{ID: 77, Kind: game.KindUser, X: 12}
+	a.state.Target = target.ID
+	a.state.Entities[target.ID] = target
+	d := sdata.Skill{AttackRange: 5, Target: 3}
+	a.state.Skills[3] = proto.LearnedSkill{Number: 3, ID: 7, Level: 1}
+	a.skillDefs[sdata.SkillKey{ID: 7, Level: 1}] = d
+
+	if !a.approachSkillPacket(proto.UseSkillPacket(3, target.ID, false)) || !a.wv.travel {
+		t.Fatal("the attack reach prevented the short skill from approaching")
+	}
+	a.wv.pos = a.wv.destination
+	if !a.skillRequestReach(d, target.ID) {
+		t.Fatalf("approach stopped outside launch reach at %v", a.wv.pos)
+	}
+}

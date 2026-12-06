@@ -37,13 +37,12 @@ func (a *App) skillRequestReach(d sdata.Skill, target uint32) bool {
 	return true
 }
 
-// skillApproachReach is where the original chase stops to cast a queued
-// skill (0x43fc76, 0x440753): the larger of the basic attack reach and the
-// skill's AttackRange (record +0x38). The target's Size and the server's body
-// allowance are not added, so the caster walks in as close as for a swing.
-// Reach is horizontal (skillrange.Within).
+// skillApproachReach uses the native chase distance (0x43fc76, 0x440753),
+// bounded by the server's launch reach so a long weapon cannot stop a short
+// skill's approach before it can cast.
 func (a *App) skillApproachReach(d sdata.Skill, e *game.Entity) float32 {
-	return max(a.weaponReachTo(e), float32(d.AttackRange))
+	nativeReach := max(a.weaponReachTo(e), float32(d.AttackRange))
+	return min(nativeReach, a.skillLaunchReach(d, e))
 }
 
 func (a *App) skillTargetPosition(e *game.Entity) render.V3 {

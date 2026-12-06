@@ -40,5 +40,6 @@ Skills: when a skill is queued (`DAT_0071d024`), the chase stops at the larger
 of the basic attack reach and the skill's AttackRange (record `+0x38`, file
 byte 47), at `0x43fc76` for players and `0x440753` for monsters. The mob Size
 and the server's 2.3 body allowance are not added to the skill range, and the
-same-faction 1.5 follow rule is skipped. GX approaches the same way; its own
-launch check still uses the server's wider reach.
+same-faction 1.5 follow rule is skipped. GX uses that chase distance up to
+the server's launch reach. With a long weapon and a short skill, the character
+keeps approaching until the skill can be cast.
