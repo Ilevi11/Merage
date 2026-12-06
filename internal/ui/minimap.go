@@ -186,7 +186,7 @@ type MapMarker struct {
 
 // drawMarkers draws either the allies (party radar dots) or every other mark;
 // the allies go over the player's arrow, everything else under it.
-func (m *Minimap) drawMarkers(s render.QuadDrawer, markers []MapMarker, view UV, x, y, side, size float32, circular, allies bool) {
+func (m *Minimap) drawMarkers(s render.QuadDrawer, markers []MapMarker, view UV, x, y, side, size float32, allies bool) {
 	base := size
 	for _, mark := range markers {
 		if (mark.Kind == MapParty) != allies {
@@ -211,14 +211,18 @@ func (m *Minimap) drawMarkers(s render.QuadDrawer, markers []MapMarker, view UV,
 			}
 		}
 		px, py, ok := MapPoint(mark.U, mark.V, view)
-		if !ok || px*side < size/2 || py*side < size/2 || (1-px)*side < size/2 || (1-py)*side < size/2 {
+		if !ok {
 			continue
 		}
-		dx, dy := px-.5, py-.5
-		if circular && dx*dx+dy*dy > (.5-size/side/2)*(.5-size/side/2) {
+		left, top := px*side-size/2, py*side-size/2
+		if mark.Kind == MapQuestStart || mark.Kind == MapQuestEnd {
+			// Keep in-view NPC markers readable at the edge while panning or zooming.
+			limit := max(0, side-size)
+			left, top = min(limit, max(0, left)), min(limit, max(0, top))
+		} else if left < 0 || top < 0 || left+size > side || top+size > side {
 			continue
 		}
-		s.Draw(texture, x+px*side-size/2, y+py*side-size/2, size, size, 0, 0, 1, 1, white)
+		s.Draw(texture, x+left, y+top, size, size, 0, 0, 1, 1, white)
 	}
 }
 
@@ -308,11 +312,11 @@ func (m *Minimap) DrawFull(s *render.Sprites, f *Font, image, solid *render.Text
 	s.Draw(solid, mapX, mapY, side, side, 0, 0, 1, 1, [4]float32{.03, .04, .05, .98})
 	if image != nil {
 		s.Draw(image, mapX, mapY, side, side, view.U0, view.V0, view.U1, view.V1, white)
-		m.drawMarkers(s, markers, view, mapX, mapY, side, 12*scale, false, false)
+		m.drawMarkers(s, markers, view, mapX, mapY, side, 12*scale, false)
 		if px, py, ok := MapPoint(u, v, view); ok {
 			s.DrawRotated(m.arrow, mapX+px*side, mapY+py*side, 20*scale, 20*scale, heading, 0, 0, 1, 1, white)
 		}
-		m.drawMarkers(s, markers, view, mapX, mapY, side, 12*scale, false, true)
+		m.drawMarkers(s, markers, view, mapX, mapY, side, 12*scale, true)
 	} else {
 		f.Draw(s, Tr(12371), int(mapX+12), int(mapY+12), white, 0)
 	}
