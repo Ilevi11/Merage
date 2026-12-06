@@ -77,10 +77,18 @@ func (v *worldView) restoreMovementHeading() {
 	}
 }
 
-// backflipHandsBack reports whether held movement takes the character over
-// during the double-S backflip (action 13). In the original client W, Q or E
-// pressed during the flip start the run at once while the flip clip keeps
-// playing; S itself only belongs to the flip.
-func backflipHandsBack(action int, c movementControls) bool {
-	return action == 13 && (c.forward || c.side != 0)
+// evadeHandsBack reports whether held movement takes the character over
+// during an evasion. In the original client W, Q or E pressed during the
+// double-S backflip (action 13), and W during the double-Q/E side roll (14,
+// 15), start the run at once while the evasion clip keeps playing. S only
+// belongs to the backflip; during a roll the movement controller skips the
+// other side key while the evasion state (3) lasts (0x43e6db..0x43e6f2).
+func evadeHandsBack(action int, c movementControls) bool {
+	switch action {
+	case 13:
+		return c.forward || c.side != 0
+	case 14, 15:
+		return c.forward
+	}
+	return false
 }

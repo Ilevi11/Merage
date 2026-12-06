@@ -212,7 +212,7 @@ func TestOpposedStepsWalkRightInPlace(t *testing.T) {
 	}
 }
 
-func TestMovementTakesOverTheBackflip(t *testing.T) {
+func TestMovementTakesOverEvasions(t *testing.T) {
 	for _, tc := range []struct {
 		down   string
 		action int
@@ -223,11 +223,17 @@ func TestMovementTakesOverTheBackflip(t *testing.T) {
 		{"E", 13, true},
 		{"", 13, false},
 		{"S", 13, false},
-		{"WQ", 14, false}, // the side evasions are not changed here
+		{"W", 14, true}, // the side rolls hand over to W
+		{"W", 15, true},
+		{"WE", 14, true},
+		{"E", 14, false}, // but not to a side key
+		{"Q", 15, false},
+		{"", 15, false},
+		{"W", 11, false},
 	} {
 		c := characterControls(&platform.Input{Down: tc.down}, false)
-		if got := backflipHandsBack(tc.action, c); got != tc.want {
-			t.Fatal("backflip hand-back", tc.down, tc.action, got)
+		if got := evadeHandsBack(tc.action, c); got != tc.want {
+			t.Fatal("evasion hand-back", tc.down, tc.action, got)
 		}
 	}
 }
