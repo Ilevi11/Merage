@@ -151,7 +151,7 @@ func (a *App) revolverLayout(w, h int) ui.RevolverLayout {
 }
 
 func (a *App) revolverDrop(in *platform.Input, w, h int, slot revolverSlot) bool {
-	if a.barCovered(in, w, h) || a.actionBar.Contains(in.MouseX, in.MouseY, w, h) {
+	if a.revolverCovered(in, w, h) {
 		return false
 	}
 	v := a.revolverState()
@@ -301,7 +301,7 @@ func (a *App) updateRevolver(in *platform.Input, w, h int) bool {
 			}
 		}
 	}
-	covered := a.barCovered(in, w, h) || a.actionBar.Contains(in.MouseX, in.MouseY, w, h)
+	covered := a.revolverCovered(in, w, h)
 	if in.Pressed && inside && !covered {
 		v.held, v.startX, v.startY = hit, in.MouseX, in.MouseY
 		v.moving, v.dragging = false, false
@@ -422,7 +422,7 @@ func (a *App) drawRevolver(w, h int) {
 	layout := a.revolverLayout(w, h)
 	layout.Draw(a.sprites, a.font, art, a.white, slots, v.Page, v.selected, v.count())
 	in := &platform.Input{MouseX: a.lastMouseX, MouseY: a.lastMouseY}
-	if a.barCovered(in, w, h) || a.actionBar.Contains(in.MouseX, in.MouseY, w, h) {
+	if a.revolverCovered(in, w, h) {
 		return
 	}
 	for i := range v.count() {
@@ -478,4 +478,13 @@ func (a *App) dispatchShortcut(p []byte) bool {
 		a.inventory.deadline = a.clock + 10
 	}
 	return true
+}
+
+// revolverCovered reports whether a window, or a skill bar in front of the
+// revolver, takes the pointer from it.
+func (a *App) revolverCovered(in *platform.Input, w, h int) bool {
+	if a.barCovered(in, w, h) {
+		return true
+	}
+	return a.actionBar.Contains(in.MouseX, in.MouseY, w, h) && a.topPersonalAt(in.MouseX, in.MouseY, w, h) != layerRevolver
 }

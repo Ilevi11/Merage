@@ -214,7 +214,7 @@ func TestOpposedStepsWalkRightInPlace(t *testing.T) {
 
 // The drawn character turns toward a new heading over several frames
 // (0x43c2e6..0x43c4b6) instead of snapping to it: at the base speed of 5 the
-// step is 2.5 per second.
+// angular step is 2.5 radians per second.
 func TestDrawnFacingEasesTowardHeading(t *testing.T) {
 	v := &worldView{}
 	north, east := render.V3{0, 0, 1}, render.V3{1, 0, 0}
@@ -234,5 +234,49 @@ func TestDrawnFacingEasesTowardHeading(t *testing.T) {
 	}
 	if got != east {
 		t.Fatal("a quarter turn did not finish within a second", angle(got))
+	}
+}
+
+func TestMovementTakesOverEvasions(t *testing.T) {
+	for _, tc := range []struct {
+		down   string
+		action int
+		want   bool
+	}{
+		{"WQ", 13, true},
+		{"W", 13, true},
+		{"E", 13, true},
+		{"", 13, false},
+		{"S", 13, false},
+		{"W", 14, true}, // the side rolls hand over to W
+		{"W", 15, true},
+		{"WE", 14, true},
+		{"E", 14, false}, // but not to a side key
+		{"Q", 15, false},
+		{"", 15, false},
+		{"W", 11, false},
+	} {
+		c := characterControls(&platform.Input{Down: tc.down}, false)
+		if got := evadeHandsBack(tc.action, c); got != tc.want {
+			t.Fatal("evasion hand-back", tc.down, tc.action, got)
+		}
+	}
+}
+
+func TestDrawnFacingEasesThroughHalfTurn(t *testing.T) {
+	v := &worldView{}
+	north, south := render.V3{0, 0, 1}, render.V3{0, 0, -1}
+	v.easeDrawnFacing(north, 2.5/60)
+	const step = 2.5 / 60
+	for frame := 1; frame <= 76; frame++ {
+		got := v.easeDrawnFacing(south, step)
+		angle := math.Atan2(float64(got[0]), float64(got[2]))
+		want := min(float64(frame)*step, math.Pi)
+		if math.Abs(angle-want) > 1e-5 {
+			t.Fatalf("frame %d: heading %.5f rad, want %.5f", frame, angle, want)
+		}
+	}
+	if v.drawnFacing != south {
+		t.Fatalf("half turn ended at %v, want %v", v.drawnFacing, south)
 	}
 }

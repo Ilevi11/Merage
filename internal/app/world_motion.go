@@ -414,13 +414,8 @@ func (v *worldView) settleOnGround(dt float32) bool {
 	return changed
 }
 
-// easeDrawnFacing turns the drawn model toward the wanted heading the way the
-// local player's controller does (0x43c2e6..0x43c4b6): each frame the drawn
-// direction moves step along the straight line to the wanted one, and snaps
-// once it is within that step (plus 0.005). The step is half the movement
-// speed per second (base 5, adjusted by the speed level, 7 or 8 mounted), so
-// backing up with S while the camera turns swings the character round
-// smoothly instead of snapping it to face away from the camera.
+// easeDrawnFacing rotates only the drawn model along the shortest arc.
+// At base movement speed 5 the visual turn advances at 2.5 radians per second.
 func (v *worldView) easeDrawnFacing(want render.V3, step float32) render.V3 {
 	want[1] = 0
 	if want.Len() == 0 {
@@ -431,15 +426,25 @@ func (v *worldView) easeDrawnFacing(want render.V3, step float32) render.V3 {
 		v.drawnFacing = want
 		return want
 	}
-	delta := want.Sub(v.drawnFacing)
-	if dist := delta.Len(); dist-.005 > step {
-		v.drawnFacing = v.drawnFacing.Add(delta.Scale(step / dist))
-	} else {
-		v.drawnFacing = want
+
+	facing := v.drawnFacing
+	cross := facing[2]*want[0] - facing[0]*want[2]
+	dot := facing[0]*want[0] + facing[2]*want[2]
+	angle := math.Atan2(float64(cross), float64(dot))
+	if dot < 0 && math.Abs(float64(cross)) < 1e-6 {
+		// Either arc is equally short for opposite headings. Pick one consistently.
+		angle = math.Pi
 	}
-	v.drawnFacing[1] = 0
-	if v.drawnFacing.Len() < 1e-6 {
+	limit := float64(max(step, 0))
+	if math.Abs(angle) <= limit {
+		v.drawnFacing = want
 		return want
 	}
-	return v.drawnFacing.Norm()
+	sin, cos := math.Sincos(math.Copysign(limit, angle))
+	v.drawnFacing = render.V3{
+		facing[0]*float32(cos) + facing[2]*float32(sin),
+		0,
+		facing[2]*float32(cos) - facing[0]*float32(sin),
+	}.Norm()
+	return v.drawnFacing
 }

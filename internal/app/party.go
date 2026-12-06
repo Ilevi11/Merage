@@ -127,7 +127,7 @@ func (a *App) updatePartyPointer(in *platform.Input, w, h int) bool {
 	if len(p.Members) == 0 {
 		return false
 	}
-	id, captured := a.partyUI.Update(in, w, h, p.Members)
+	id, captured := a.partyUI.Update(a.stackInput(in, personalParty, w, h), w, h, p.Members)
 	if id != 0 {
 		a.state.Target = id
 	}
@@ -147,7 +147,7 @@ func (a *App) updateUnion(in *platform.Input, w, h int) bool {
 	if a.unionConfigOpen() {
 		a.syncUnionDraft()
 		controls := a.party.creating || p.Leader == a.state.SelfID
-		id, action, c := a.partyUI.UpdateRaid(in, w, h, slots, controls)
+		id, action, c := a.partyUI.UpdateRaid(a.stackInput(in, personalUnion, w, h), w, h, slots, controls)
 		captured = c
 		if id != 0 {
 			a.state.Target = id
@@ -169,7 +169,7 @@ func (a *App) updateUnion(in *platform.Input, w, h int) bool {
 	}
 	if p.Raid {
 		if a.raidGridShown() {
-			id, c := a.partyUI.UpdateRaidGrid(in, w, h, slots)
+			id, c := a.partyUI.UpdateRaidGrid(a.stackInput(in, personalRaidGrid, w, h), w, h, slots)
 			if id != 0 {
 				a.state.Target = id
 			}
@@ -180,7 +180,7 @@ func (a *App) updateUnion(in *platform.Input, w, h int) bool {
 				return true
 			}
 		}
-		id, c := a.partyUI.UpdateRaidCompact(in, w, h, a.state.SelfID, slots)
+		id, c := a.partyUI.UpdateRaidCompact(a.stackInput(in, personalParty, w, h), w, h, a.state.SelfID, slots)
 		if id != 0 {
 			a.state.Target = id
 		}
@@ -190,7 +190,7 @@ func (a *App) updateUnion(in *platform.Input, w, h int) bool {
 		return captured || c
 	}
 	// Creating: the ordinary party list keeps working underneath.
-	id, c := a.partyUI.Update(in, w, h, p.Members)
+	id, c := a.partyUI.Update(a.stackInput(in, personalParty, w, h), w, h, p.Members)
 	if id != 0 {
 		a.state.Target = id
 	}
@@ -244,6 +244,19 @@ func (a *App) drawParty(w, h int) {
 	if a.partyUI == nil {
 		return
 	}
+	a.prepareMemberBuffs()
+	defer a.drawMemberBuffTooltip()
+	for _, part := range [...]uint8{personalParty, personalRaidGrid, personalUnion} {
+		a.drawPartyPart(part, w, h)
+	}
+}
+
+// drawPartyPart draws one of the party windows in its place in the window
+// stack: the party (or raid side) list, the raid grid or the union window.
+func (a *App) drawPartyPart(part uint8, w, h int) {
+	if a.partyUI == nil {
+		return
+	}
 	// Self resources are delivered separately from remote party pool updates.
 	members := append([]proto.PartyMember(nil), a.state.Party.Members...)
 	for i := range members {
@@ -251,26 +264,26 @@ func (a *App) drawParty(w, h int) {
 			members[i] = a.state.SelfPartyMember()
 		}
 	}
-	a.prepareMemberBuffs()
-	defer a.drawMemberBuffTooltip()
-	if a.state.Party.Raid {
-		a.partyUI.DrawRaidCompact(a.sprites, a.font, w, h, a.state.SelfID, members, a.state.Party.RaidSlots, a.state.Party.Leader, a.state.Target)
+	p := &a.state.Party
+	switch part {
+	case personalParty:
+		if p.Raid {
+			a.partyUI.DrawRaidCompact(a.sprites, a.font, w, h, a.state.SelfID, members, p.RaidSlots, p.Leader, a.state.Target)
+		} else {
+			a.partyUI.Draw(a.sprites, a.font, w, h, members, p.Leader, a.state.Target)
+		}
+	case personalRaidGrid:
 		if a.raidGridShown() {
 			moveSlot := -1
 			if a.party.moving {
 				moveSlot = a.party.moveSlot
 			}
-			a.partyUI.DrawRaidGrid(a.sprites, a.font, w, h, members, a.state.Party.RaidSlots, a.state.Party.Leader, a.state.Party.RaidSubLeader, a.state.Target, moveSlot)
+			a.partyUI.DrawRaidGrid(a.sprites, a.font, w, h, members, p.RaidSlots, p.Leader, p.RaidSubLeader, a.state.Target, moveSlot)
 		}
+	case personalUnion:
 		if a.unionConfigOpen() {
 			a.syncUnionDraft()
-			a.partyUI.DrawRaid(a.sprites, a.font, w, h, members, a.state.Party.RaidSlots, a.state.Party.Leader, a.state.Target)
-		}
-	} else {
-		a.partyUI.Draw(a.sprites, a.font, w, h, members, a.state.Party.Leader, a.state.Target)
-		if a.unionConfigOpen() {
-			a.syncUnionDraft()
-			a.partyUI.DrawRaid(a.sprites, a.font, w, h, members, a.unionSlots(), a.state.Party.Leader, a.state.Target)
+			a.partyUI.DrawRaid(a.sprites, a.font, w, h, members, a.unionSlots(), p.Leader, a.state.Target)
 		}
 	}
 }

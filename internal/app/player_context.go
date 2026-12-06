@@ -253,7 +253,10 @@ func (a *App) updatePlayerContext(in *platform.Input, w, h int) bool {
 	if !in.RightPressed || a.wv == nil || a.wv.mapView.full {
 		return false
 	}
-	if a.barCovered(in, w, h) || a.chatUI != nil && a.chatUI.Contains(in.MouseX, in.MouseY, h) {
+	// The party windows are stacked windows themselves; their rows open the menu.
+	top := a.topPersonalAt(in.MouseX, in.MouseY, w, h)
+	partyFront := top == personalParty || top == personalRaidGrid || top == personalUnion
+	if !partyFront && a.barCovered(in, w, h) || a.chatUI != nil && a.chatUI.Contains(in.MouseX, in.MouseY, h) {
 		return false
 	}
 	if a.actionBar != nil && a.actionBar.SlotAt(in.MouseX, in.MouseY, w, h) >= 0 {

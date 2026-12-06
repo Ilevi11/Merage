@@ -246,65 +246,76 @@ func (b *ActionBar) Update(in *platform.Input, w, h int) (int, bool) {
 }
 func (b *ActionBar) Draw(s *render.Sprites, f *Font, blank *render.Texture, w, h int, slots [TotalActionSlots]ActionSlot, heldKeys uint32) {
 	for bar := 0; bar < ActionBars; bar++ {
-		first := b.VisibleIndex(bar * ActionSlots)
-		if first < 0 {
+		b.DrawBar(bar, s, f, blank, w, h, slots, heldKeys)
+	}
+}
+
+// Visible reports whether a bar is shown.
+func (b *ActionBar) Visible(bar int) bool {
+	return bar >= 0 && bar < ActionBars && b.VisibleIndex(bar*ActionSlots) >= 0
+}
+
+// DrawBar draws one bar; each bar is a window of its own in Game.exe's
+// window order (0x188 and 0x18c).
+func (b *ActionBar) DrawBar(bar int, s *render.Sprites, f *Font, blank *render.Texture, w, h int, slots [TotalActionSlots]ActionSlot, heldKeys uint32) {
+	first := b.VisibleIndex(bar * ActionSlots)
+	if first < 0 {
+		return
+	}
+	x, y := b.Origin(bar, w, h)
+	bw, bh := b.Size(bar)
+	orientation := 0
+	if b.Position[bar].Vertical {
+		orientation = 1
+	}
+	tex := b.frames[orientation]
+	if tex != nil {
+		s.Draw(tex, float32(x), float32(y), float32(bw), float32(bh), 0, 0, float32(bw)/float32(tex.W), float32(bh)/float32(tex.H), white)
+	}
+	nx, ny := x+10, y+21
+	cx, cy, tx, ty := x+426, y+27, x+426, y+8
+	if orientation == 1 {
+		nx, ny = x+22, y+9
+		cx, cy, tx, ty = x+10, y+426, x+32, y+426
+	}
+	f.Draw(s, fmt.Sprint(first/ActionSlots+1), nx, ny, white, 18)
+	if b.change != nil {
+		v := float32(1-orientation) * .5
+		s.Draw(b.change, float32(cx), float32(cy), 16, 16, 0, v, 16.0/float32(b.change.W), v+16.0/float32(b.change.H), white)
+	}
+	if bar < ActionBars-1 {
+		showingNext := b.VisibleIndex((bar+1)*ActionSlots) >= 0
+		if b.plus != nil {
+			v := float32(0)
+			if showingNext {
+				v = .5
+			}
+			s.Draw(b.plus, float32(tx), float32(ty), 32, 32, 0, v, 1, v+.5, white)
+		} else {
+			label := "+"
+			if showingNext {
+				label = "−"
+			}
+			f.DrawOutlined(s, label, tx+2, ty, white)
+		}
+	}
+	for cell := 0; cell < ActionSlots; cell++ {
+		index := first + cell
+		slot := slots[index]
+		if slot.Icon == nil {
 			continue
 		}
-		x, y := b.Origin(bar, w, h)
-		bw, bh := b.Size(bar)
-		orientation := 0
-		if b.Position[bar].Vertical {
-			orientation = 1
+		cx, cy := b.cellOrigin(bar, cell, w, h)
+		u := slot.UV
+		s.Draw(slot.Icon, float32(cx), float32(cy), 32, 32, u.U0, u.V0, u.U1, u.V1, white)
+		slot.Badge.Draw(s, cx, cy, 32, white)
+		DrawSkillLevel(s, f, cx, cy, slot.Level)
+		if slot.Count > 0 {
+			f.DrawOutlined(s, fmt.Sprint(slot.Count), cx+12, cy+15, white)
 		}
-		tex := b.frames[orientation]
-		if tex != nil {
-			s.Draw(tex, float32(x), float32(y), float32(bw), float32(bh), 0, 0, float32(bw)/float32(tex.W), float32(bh)/float32(tex.H), white)
-		}
-		nx, ny := x+10, y+21
-		cx, cy, tx, ty := x+426, y+27, x+426, y+8
-		if orientation == 1 {
-			nx, ny = x+22, y+9
-			cx, cy, tx, ty = x+10, y+426, x+32, y+426
-		}
-		f.Draw(s, fmt.Sprint(first/ActionSlots+1), nx, ny, white, 18)
-		if b.change != nil {
-			v := float32(1-orientation) * .5
-			s.Draw(b.change, float32(cx), float32(cy), 16, 16, 0, v, 16.0/float32(b.change.W), v+16.0/float32(b.change.H), white)
-		}
-		if bar < ActionBars-1 {
-			showingNext := b.VisibleIndex((bar+1)*ActionSlots) >= 0
-			if b.plus != nil {
-				v := float32(0)
-				if showingNext {
-					v = .5
-				}
-				s.Draw(b.plus, float32(tx), float32(ty), 32, 32, 0, v, 1, v+.5, white)
-			} else {
-				label := "+"
-				if showingNext {
-					label = "−"
-				}
-				f.DrawOutlined(s, label, tx+2, ty, white)
-			}
-		}
-		for cell := 0; cell < ActionSlots; cell++ {
-			index := first + cell
-			slot := slots[index]
-			if slot.Icon == nil {
-				continue
-			}
-			cx, cy := b.cellOrigin(bar, cell, w, h)
-			u := slot.UV
-			s.Draw(slot.Icon, float32(cx), float32(cy), 32, 32, u.U0, u.V0, u.U1, u.V1, white)
-			slot.Badge.Draw(s, cx, cy, 32, white)
-			DrawSkillLevel(s, f, cx, cy, slot.Level)
-			if slot.Count > 0 {
-				f.DrawOutlined(s, fmt.Sprint(slot.Count), cx+12, cy+15, white)
-			}
-			drawShortcutCooldown(s, f, blank, cx, cy, slot.Cooldown, slot.CooldownDuration)
-			if slot.Pressed || b.held == index || heldKeys&(1<<(bar*ActionSlots+cell)) != 0 {
-				s.Draw(blank, float32(cx), float32(cy), 32, 32, 0, 0, 1, 1, [4]float32{1, 1, 1, 80.0 / 255})
-			}
+		drawShortcutCooldown(s, f, blank, cx, cy, slot.Cooldown, slot.CooldownDuration)
+		if slot.Pressed || b.held == index || heldKeys&(1<<(bar*ActionSlots+cell)) != 0 {
+			s.Draw(blank, float32(cx), float32(cy), 32, 32, 0, 0, 1, 1, [4]float32{1, 1, 1, 80.0 / 255})
 		}
 	}
 }

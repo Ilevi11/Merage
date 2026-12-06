@@ -10,6 +10,7 @@ import (
 	"github.com/Spelunkern/Shaiya-GX/internal/proto"
 	"github.com/Spelunkern/Shaiya-GX/internal/render"
 	"github.com/Spelunkern/Shaiya-GX/internal/scene"
+	"github.com/Spelunkern/Shaiya-GX/internal/ui"
 )
 
 func TestPickupRejectionsReachSystemChat(t *testing.T) {
@@ -397,5 +398,21 @@ func TestMagicSkillCriticalShakes(t *testing.T) {
 	normal.Result = 0
 	if a.skillCriticalShakes(normal, sdata.Skill{Effect: 1}, false) {
 		t.Fatal("normal spell hit shook")
+	}
+}
+
+// Game.exe always draws the target frame (0x50b6a0); losing the target only
+// empties it, so the frame keeps its place and still takes the pointer.
+func TestTargetFrameStaysWithoutTarget(t *testing.T) {
+	a := inputApp()
+	a.hud, _ = ui.NewHUD(inputTextures{})
+	tx, ty := a.hud.TargetOrigin(1024, 768)
+	a.state.Target = 0
+	if !a.targetFrameShown() || a.topPersonalAt(tx+10, ty+20, 1024, 768) != layerTarget {
+		t.Fatal("the empty target frame disappeared from the window stack")
+	}
+	a.worldControls(&platform.Input{MouseX: tx + 10, MouseY: ty + 20, Pressed: true, MouseDown: true}, 1024, 768)
+	if a.windowDrag.position != &a.hud.TargetPosition {
+		t.Fatal("the empty target frame cannot be dragged")
 	}
 }

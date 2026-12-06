@@ -422,33 +422,18 @@ func (a *App) drawCharacters(w, h int) {
 		a.drawChatBubbles(w, h)
 		a.drawPersonalMarketSigns(w, h)
 		a.drawMapLabels(w, h)
-		a.drawMinimap(w, h, false)
 		a.drawBuffs(w, h)
 		a.drawBuffTooltip(w, h)
-		a.drawParty(w, h)
 		a.drawChat(w, h)
-		a.drawQuickPotions(w, h)
 		a.drawEvolutionBar(w, h)
-		a.drawRevolver(w, h)
 		a.drawQuestTracker(w, h)
 		a.drawShop(w, h)
 		a.drawExchange(w, h)
 		a.drawDuel(w, h)
 		a.drawGuildDuel(w, h)
 		a.drawGuildRanking(w, h)
-		a.drawInventory(w, h)
 		a.drawInspect(w, h)
-		a.drawSkills(w, h)
-		if a.subActionsOpen && a.subActionsUI != nil {
-			walking, autoRun := false, false
-			if a.wv != nil {
-				walking, autoRun = a.wv.walking, a.wv.autoRun
-			}
-			a.subActionsUI.Draw(a.sprites, w, h, walking, autoRun)
-		}
-		a.drawStatus(w, h)
-		a.drawQuestLog(w, h)
-		a.drawGuild(w, h)
+		a.drawStacked(w, h)
 		a.drawPersonalMarket(w, h)
 		a.drawMall(w, h)
 		a.drawPlayerContext(w, h)
@@ -510,9 +495,12 @@ func (a *App) drawCharacters(w, h int) {
 		}
 	}
 	if a.menuOpen && a.gameMenu != nil {
-		a.gameMenu.Draw(a.sprites, a.font, w, h, a.white)
+		if !a.menuDrawn { // outside the world it stays above everything
+			a.gameMenu.Draw(a.sprites, a.font, w, h, a.white)
+		}
 		a.menuConfirm.Draw(a.sprites, a.font, w, h)
 	}
+	a.menuDrawn = false
 	if a.relogMessage != nil {
 		a.relogMessage.Draw(a.sprites, a.font, w, h)
 	}
