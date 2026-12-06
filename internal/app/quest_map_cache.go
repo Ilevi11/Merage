@@ -124,22 +124,36 @@ func (a *App) questMapMarkers(mapSize float32, markers []ui.MapMarker) []ui.MapM
 		sortMapMarkers(markers)
 		return markers
 	}
-	c := a.cachedQuestMarkers(mapSize, time.Now())
+	now := time.Now()
+	c := a.cachedQuestMarkers(mapSize, now)
+	start := len(markers)
 	markers = append(markers, c.markers...)
-	if a.state.MapQuestMobsReady {
+	npcsReady, mobsReady := a.state.MapQuestNPCsReady, a.state.MapQuestMobsReady
+	if npcsReady && mobsReady {
 		return markers
 	}
-	// Older worlds still mark nearby live monsters.
-	start := len(markers)
+	// Each catalog independently replaces the corresponding nearby markers.
 	for _, e := range a.state.Entities {
-		if e.Kind != game.KindMob || e.Dead || !c.objectives[e.TypeID] {
+		var kind ui.MapMarkerKind
+		switch {
+		case e.Kind == game.KindNpc && !npcsReady:
+			var show bool
+			kind, show = a.npcQuestMapKindAt(e, now)
+			if !show {
+				continue
+			}
+		case e.Kind == game.KindMob && !mobsReady && !e.Dead && c.objectives[e.TypeID]:
+			kind = ui.MapQuestObjective
+		default:
 			continue
 		}
 		if u, v, ok := ui.MapPosition(e.X, e.Z, mapSize); ok {
-			markers = append(markers, ui.MapMarker{U: u, V: v, Kind: ui.MapQuestObjective})
+			markers = append(markers, ui.MapMarker{U: u, V: v, Kind: kind})
 		}
 	}
-	sortMapMarkers(markers[start:])
+	if len(markers) > start+len(c.markers) {
+		sortMapMarkers(markers[start:])
+	}
 	return markers
 }
 

@@ -95,12 +95,30 @@ func TestQuestMapInventoryDependenciesAndLevel(t *testing.T) {
 	if got := a.questMapMarkers(1000, nil); len(got) != 0 {
 		t.Fatal("quest ignores minimum level")
 	}
-	slot := a.state.Slots[0]
-	slot.Level = 20
-	a.state.Slots[0] = slot
-	a.state.QuestMapRevision++
-	if got := a.questMapMarkers(1000, nil); len(got) != 1 {
-		t.Fatal("level-up did not unlock map mission")
+	levelUp := func(id uint32, level uint16, op proto.Opcode) {
+		t.Helper()
+		w := proto.NewWriter(op)
+		w.U32(id)
+		w.U16(level)
+		w.U16(0)
+		w.U16(0)
+		w.U32(0)
+		w.U32(0)
+		if _, err := a.state.Apply(w.Bytes()); err != nil {
+			t.Fatal(err)
+		}
+	}
+	levelUp(99, 20, proto.LevelUpOther)
+	if got := a.questMapMarkers(1000, nil); len(got) != 0 {
+		t.Fatal("another character's level-up unlocked our marker")
+	}
+	levelUp(a.state.SelfID, 20, proto.LevelUpSelf)
+	if got := a.questMapMarkers(1000, nil); len(got) != 1 || got[0].Kind != ui.MapQuestStart {
+		t.Fatal("level-up did not unlock map mission", got)
+	}
+	levelUp(a.state.SelfID, 61, proto.LevelUpSelf)
+	if got := a.questMapMarkers(1000, nil); len(got) != 0 {
+		t.Fatal("marker remained after passing the quest's maximum level", got)
 	}
 }
 
@@ -213,4 +231,48 @@ func TestQuestMobMarkersUseMapCatalogAndConfirmedQuestLifecycle(t *testing.T) {
 	if got := a.questMapMarkers(1000, nil); len(got) != 1 || got[0].U != .7 {
 		t.Fatal("new map markers missing", got)
 	}
+}
+
+func TestQuestMapKeepsNearbyNPCsUntilTheirCatalogArrives(t *testing.T) {
+	a := questCatalogApp()
+	a.state.MapQuestNPCs, a.state.MapQuestNPCsReady = nil, false
+	a.state.Entities[5] = &game.Entity{Kind: game.KindNpc, NpcType: 8, TypeID: 2, X: 80, Z: 85}
+	a.state.Quests[2] = proto.ActiveQuest{ID: 2}
+	a.questDefs = append(a.questDefs, sdata.Quest{EndType: 2, MobIDs: [2]uint16{99}, MobCounts: [2]uint8{1}})
+
+	apply := func(w *proto.Writer) {
+		t.Helper()
+		if _, err := a.state.Apply(w.Bytes()); err != nil {
+			t.Fatal(err)
+		}
+	}
+	mobs := proto.NewWriter(proto.GXQuestMobs)
+	mobs.U16(1)
+	mobs.U8(proto.QuestNPCBegin | proto.QuestNPCEnd)
+	mobs.U16(1)
+	mobs.U16(99)
+	mobs.F32(700)
+	mobs.F32(650)
+	apply(mobs)
+
+	check := func(npcU float32) {
+		t.Helper()
+		got := a.questMapMarkers(1000, nil)
+		if len(got) != 2 || got[0].Kind != ui.MapQuestStart || got[0].U != npcU ||
+			got[1].Kind != ui.MapQuestObjective || got[1].U != .7 {
+			t.Fatalf("expected the quest NPC at %v and the catalog mob, got %v", npcU, got)
+		}
+	}
+	check(.08)
+
+	npcs := proto.NewWriter(proto.GXQuestNPCs)
+	npcs.U16(1)
+	npcs.U8(proto.QuestNPCBegin | proto.QuestNPCEnd)
+	npcs.U16(1)
+	npcs.U8(8)
+	npcs.U16(2)
+	npcs.F32(900)
+	npcs.F32(850)
+	apply(npcs)
+	check(.9)
 }
