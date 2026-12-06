@@ -379,6 +379,17 @@ func (a *App) updatePersonalMarketModal(in *platform.Input, w, h int) bool {
 			a.personalMarketNotice(413, nil)
 			return true
 		}
+		limit := personalMarketBuyLimit(entry.Item.Count, entry.Price, a.state.Details.Money)
+		if limit == 0 || v.confirming && int(d.item.Count) > limit {
+			notice := 12165
+			if entry.Item.Count == 0 || v.confirming && d.item.Count > entry.Item.Count {
+				notice = 413
+			}
+			v.dialog, v.confirming = marketDialog{}, false
+			a.marketConfirm.Visible = false
+			a.personalMarketNotice(notice, nil)
+			return true
+		}
 		if v.confirming {
 			result := a.marketConfirm.Update(in, w, h)
 			if result == ui.MessageNone {
@@ -391,6 +402,7 @@ func (a *App) updatePersonalMarketModal(in *platform.Input, w, h int) bool {
 			}
 			return true
 		}
+		a.quantityUI.SetLimit(limit)
 		count := a.quantityUI.Update(in)
 		if count == 0 {
 			return true
@@ -460,10 +472,15 @@ func (a *App) updatePersonalMarketBuyer(in *platform.Input, w, h int) bool {
 		ix, iy := a.inventoryUI.Origin(w, h)
 		if a.inventory.open && pointInside(in, ix, iy, ui.InventoryWidth, ui.InventoryHeight) && b.Present[cell] {
 			entry := b.Items[cell]
+			limit := personalMarketBuyLimit(entry.Item.Count, entry.Price, a.state.Details.Money)
+			if limit == 0 {
+				a.personalMarketNotice(12165, nil)
+				return true
+			}
 			v.selected = cell
 			v.dialog = marketDialog{op: proto.MyShopBuy, index: entry.Index, price: entry.Price, item: entry.Item, seller: b.Seller}
 			if entry.Item.Count > 1 {
-				a.quantityUI.OpenWithValue(in.MouseX, in.MouseY, w, h, int(entry.Item.Count), 1)
+				a.quantityUI.OpenWithValue(in.MouseX, in.MouseY, w, h, limit, 1)
 			} else {
 				a.confirmPersonalMarketPurchase()
 			}
@@ -473,14 +490,20 @@ func (a *App) updatePersonalMarketBuyer(in *platform.Input, w, h int) bool {
 	return capture || v.held >= 0
 }
 
-// confirmPersonalMarketPurchase opens SysMsg 839 for the chosen units.
+func personalMarketBuyLimit(stock uint16, price, balance uint32) int {
+	if price == 0 {
+		return 0
+	}
+	return int(min(uint32(stock), min(balance, proto.MoneyCap)/price))
+}
+
+// confirmPersonalMarketPurchase shows the total for the selected units.
 func (a *App) confirmPersonalMarketPurchase() {
 	v := &a.personalMarket
 	d := v.dialog
 	name := a.personalMarketItemName(d.item)
-	total := uint64(d.price) * uint64(d.item.Count)
-	text := strings.ReplaceAll(a.msg.Get(839), `\n`, "\n")
-	text = strings.NewReplacer("<i>", name, "<b>", ui.GoldText(uint32(min(total, uint64(^uint32(0)))))).Replace(text)
+	total := ui.GoldAmountText(uint64(d.price) * uint64(d.item.Count))
+	text := a.msg.Format(12406, map[string]string{"v": fmt.Sprint(d.item.Count), "i": name, "b": total})
 	v.confirming = true
-	a.marketConfirm.OpenMarkup(text, true, a.font)
+	a.marketConfirm.OpenMarkup(strings.ReplaceAll(text, `\n`, "\n"), true, a.font)
 }

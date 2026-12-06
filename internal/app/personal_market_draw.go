@@ -60,7 +60,7 @@ func (a *App) drawPersonalMarket(w, h int) {
 			a.font.Draw(a.sprites, text, x+cx+31-a.font.Width(text), y+cy+18, white, 32)
 		}
 		if hover == i && !v.modal() && !a.inventory.dragging {
-			price := fmt.Sprintf("Market:5219|%d|%d|", def.BuyPrice, uint64(prices[i])*uint64(it.Count))
+			price := fmt.Sprintf("Market:%d", prices[i])
 			a.drawItemDetails(def, &it, it.Count, x+ui.PersonalMarketWidth+5, y+cy, w, h, price)
 		}
 	}
@@ -80,6 +80,13 @@ func (a *App) drawPersonalMarketModal(w, h int) {
 		}
 		q := a.quantityUI
 		q.Draw(a.sprites, a.font)
+		d := a.personalMarket.dialog
+		count := q.Value()
+		total := ui.GoldAmountText(uint64(d.price) * uint64(count))
+		label := a.msg.Format(12407, map[string]string{"v": strconv.Itoa(count), "b": total})
+		width := a.font.Width(label)
+		scale := min(float32(1), float32(ui.QuantityWidth-16)/float32(max(1, width)))
+		a.font.DrawScaled(a.sprites, label, float32(q.X)+(ui.QuantityWidth-float32(width)*scale)*.5, float32(q.Y+52), scale, white, 0)
 	case proto.MyShopAdd, proto.MyShopPrice:
 		a.tooltip = nil
 		m := a.marketPrice
@@ -161,12 +168,12 @@ func (a *App) drawPersonalMarketBuyer(w, h int) {
 			a.font.Draw(a.sprites, text, x+cx+31-a.font.Width(text), y+cy+18, white, 32)
 		}
 		if hover == i && v.held < 0 && !v.modal() {
-			total := uint64(b.Items[i].Price) * uint64(it.Count)
+			unit := b.Items[i].Price
 			short := ""
-			if uint64(a.state.Details.Money) < total {
+			if a.state.Details.Money < unit {
 				short = "short"
 			}
-			price := fmt.Sprintf("Market:5220|%d|%d|%s", def.BuyPrice, total, short)
+			price := fmt.Sprintf("Market:%d|%s", unit, short)
 			a.drawItemDetails(def, &it, it.Count, x+ui.PersonalMarketWidth+5, y+cy, w, h, price)
 		}
 	}

@@ -62,6 +62,17 @@ func (q *Quantity) commit() {
 	q.editing = false
 }
 
+// SetLimit updates the available quantity while the dialog is open.
+func (q *Quantity) SetLimit(limit int) {
+	q.limit = max(1, min(limit, itemstack.Max))
+	if q.value > q.limit {
+		q.value = q.limit
+		if !q.editing {
+			q.draft = strconv.Itoa(q.value)
+		}
+	}
+}
+
 func (q *Quantity) Value() int {
 	n, err := strconv.Atoi(q.draft)
 	if err != nil {

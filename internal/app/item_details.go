@@ -306,20 +306,18 @@ func itemDetailLinesWithBonuses(def *sdata.Item, instance *proto.InventoryItem, 
 	}
 
 	if rest, ok := strings.CutPrefix(price, "Market:"); ok {
-		// 0x4a3950 modes 3 (seller) and 4 (buyer): the standard price in grey,
-		// then the selling or purchasing price of the stack in the gold tier
-		// colour (0x4cb530), red when the buyer cannot afford it.
-		parts := strings.Split(rest, "|")
-		if len(parts) == 4 {
-			base, _ := strconv.ParseUint(parts[1], 10, 32)
-			total, _ := strconv.ParseUint(parts[2], 10, 32)
-			id, _ := strconv.Atoi(parts[0])
-			add(label(5218)+" : "+ui.GoldText(uint32(base)), [4]float32{128.0 / 255, 128.0 / 255, 128.0 / 255, 1})
-			color := auctionRGB(ui.GoldRGB(uint32(total)))
-			if parts[3] == "short" {
-				color = [4]float32{1, 0, 0, 1}
+		amount, affordability, _ := strings.Cut(rest, "|")
+		if unit, err := strconv.ParseUint(amount, 10, 32); err == nil {
+			add(label(5218)+" : "+ui.GoldText(def.BuyPrice), [4]float32{128.0 / 255, 128.0 / 255, 128.0 / 255, 1})
+			unitColor := auctionRGB(ui.GoldRGB(uint32(unit)))
+			if affordability == "short" {
+				unitColor = [4]float32{1, 0, 0, 1}
 			}
-			add(label(id)+" : "+ui.GoldText(uint32(total)), color)
+			add(label(12404)+" : "+ui.GoldAmountText(unit), unitColor)
+			if count > 1 {
+				total := unit * uint64(count)
+				add(fmt.Sprintf("%s (%d) : %s", label(12405), count, ui.GoldAmountText(total)), white)
+			}
 		}
 	} else if rest, ok := strings.CutPrefix(price, "HouseBuy:"); ok {
 		// 0x4a3950: inside a guild house a merchant tooltip shows the reduced

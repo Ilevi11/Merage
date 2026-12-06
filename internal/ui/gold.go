@@ -4,8 +4,13 @@ import "strconv"
 
 // GoldText follows 0x4ce790 -> 0x4cb420: decimal digits grouped in threes.
 func GoldText(value uint32) string {
-	digits := strconv.FormatUint(uint64(value), 10)
-	var grouped [13]byte // maximum uint32 is 4,294,967,295
+	return GoldAmountText(uint64(value))
+}
+
+// GoldAmountText also formats listing totals that exceed a character balance.
+func GoldAmountText(value uint64) string {
+	digits := strconv.FormatUint(value, 10)
+	var grouped [26]byte // 20 digits and 6 separators for the largest uint64.
 	end := len(grouped)
 	for i := len(digits) - 1; i >= 0; i-- {
 		end--

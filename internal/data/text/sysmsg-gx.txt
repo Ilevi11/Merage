@@ -505,3 +505,7 @@
 12401		"Borderless"
 12402		"Fullscreen"
 12403		"Individual market can be set up in Capital city or Auction house."
+12404		"Price per unit"
+12405		"Stack total"
+12406		"Buy <v> × <i>?\nTotal to pay: {c3}<b>{/c} gold"
+12407		"Total (<v>): <b>"
