@@ -76,6 +76,16 @@ func TestLoadingAndCharacterOptionsGL(t *testing.T) {
 	if !a.menuOpen {
 		t.Fatal("character Options button did not open game menu")
 	}
+	a.Update(&platform.Input{MouseX: x, MouseY: y, Pressed: true, MouseDown: true}, 1024, 768, .016)
+	a.Update(&platform.Input{MouseX: x, MouseY: y, Clicked: true}, 1024, 768, .016)
+	if a.menuOpen {
+		t.Fatal("pressing the character Options button again did not close the game menu")
+	}
+	a.Update(&platform.Input{MouseX: x, MouseY: y, Pressed: true, MouseDown: true}, 1024, 768, .016)
+	a.Update(&platform.Input{MouseX: x, MouseY: y, Clicked: true}, 1024, 768, .016)
+	if !a.menuOpen {
+		t.Fatal("character Options button did not reopen game menu")
+	}
 	mx, my := a.gameMenu.Origin(1024, 768)
 	for _, in := range []platform.Input{{MouseX: mx + 100, MouseY: my + 25, Pressed: true, MouseDown: true}, {MouseX: mx + 100, MouseY: my + 25, Clicked: true}} {
 		a.Update(&in, 1024, 768, .016)
