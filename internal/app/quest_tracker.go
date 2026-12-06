@@ -76,19 +76,17 @@ func (a *App) questMinutesLeft(def sdata.Quest, q proto.ActiveQuest) (int, bool)
 	return max(0, int(math.Ceil(seconds/60))), true
 }
 
-// questTrackerLines reproduces the objective rows of 0x4dc9b0.
+// questTrackerLines displays confirmed quest progress.
 func (a *App) questTrackerLines(def sdata.Quest, q proto.ActiveQuest) []string {
 	var lines []string
-	showGoal := def.ResultType != 0 || def.UserSelect != 0 // client quest bytes +0x64/+0x65
-	count := func(label string, have, need uint8) string {
-		if !showGoal {
-			return fmt.Sprintf("%s : %d", label, have)
-		}
-		return fmt.Sprintf("%s : %d/%d", label, min(have, need), need)
-	}
 	if def.EndType == 3 {
 		if def.PVPKills != 0 {
-			lines = append(lines, count(ui.Tr(438), q.Counters[0], def.PVPKills))
+			label, have, need := ui.Tr(438), q.Counters[0], def.PVPKills
+			if def.ResultType != 0 || def.UserSelect != 0 {
+				lines = append(lines, fmt.Sprintf("%s : %d/%d", label, min(have, need), need))
+			} else {
+				lines = append(lines, fmt.Sprintf("%s : %d", label, have))
+			}
 		}
 	} else {
 		for i, id := range def.MobIDs {
@@ -99,7 +97,7 @@ func (a *App) questTrackerLines(def sdata.Quest, q proto.ActiveQuest) []string {
 			line := ""
 			if a.assets != nil {
 				if m, err := a.assets.MonsterDefinition(id); err == nil && m.Name != "" {
-					line = count(m.Name+" "+ui.Tr(439), q.Counters[i], def.MobCounts[i])
+					line = fmt.Sprintf("%s %s : %d/%d", m.Name, ui.Tr(439), q.Counters[i], def.MobCounts[i])
 				}
 			}
 			lines = append(lines, line)

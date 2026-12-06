@@ -13,7 +13,8 @@ import (
 	"github.com/Spelunkern/Shaiya-GX/internal/scene"
 )
 
-func TestQuestProgressMessagesUseConfirmedCounters(t *testing.T) {
+func questMonsterArchive(t *testing.T) *archive.Archive {
+	t.Helper()
 	root := t.TempDir()
 	if err := os.Mkdir(filepath.Join(root, "Monster"), 0755); err != nil {
 		t.Fatal(err)
@@ -31,8 +32,12 @@ func TestQuestProgressMessagesUseConfirmedCounters(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer arc.Close()
+	t.Cleanup(func() { arc.Close() })
+	return arc
+}
 
+func TestQuestProgressMessagesUseConfirmedCounters(t *testing.T) {
+	arc := questMonsterArchive(t)
 	mobQuest := sdata.Quest{Name: "Patrol", EndType: 2, MobIDs: [2]uint16{1, 2}, MobCounts: [2]uint8{5, 3}}
 	pvpQuest := sdata.Quest{Name: "Defense", EndType: 3, PVPKills: 4}
 	for _, tc := range []struct {
