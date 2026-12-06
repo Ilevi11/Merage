@@ -37,10 +37,12 @@ func (a *App) skillRequestReach(d sdata.Skill, target uint32) bool {
 	return true
 }
 
-// Approach on the horizontal plane while reserving reach for target height.
+// skillApproachReach uses the native chase distance (0x43fc76, 0x440753),
+// bounded by the server's launch reach so a long weapon cannot stop a short
+// skill's approach before it can cast.
 func (a *App) skillApproachReach(d sdata.Skill, e *game.Entity) float32 {
-	// Reach is horizontal (skillrange.Within).
-	return max(.5, a.skillLaunchReach(d, e))
+	nativeReach := max(a.weaponReachTo(e), float32(d.AttackRange))
+	return min(nativeReach, a.skillLaunchReach(d, e))
 }
 
 func (a *App) skillTargetPosition(e *game.Entity) render.V3 {
