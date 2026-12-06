@@ -366,7 +366,7 @@ shadow captures and the water option in a rendered map.
 
 ## Local presentation adjustments after gx-v0.1.4
 
-The blue cast column grows from its bottom edge. Player guild captions are
+Player guild captions are
 centred 15px above character names. Player plates use the native standing or
 lowered height, with adjustments for race, creature forms and mounts. The raw guild
 name has no added brackets: members use `#E4E4E4`, and the guild master uses
