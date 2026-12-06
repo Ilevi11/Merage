@@ -58,19 +58,22 @@ func (a *App) gemPlacementFailure(item, lap proto.InventoryItem) int {
 	}
 	return 0
 }
-func (a *App) selectBlacksmithLapisItem(key [2]uint8, it proto.InventoryItem) {
+func (a *App) selectBlacksmithLapisItem(key [2]uint8, it proto.InventoryItem) bool {
 	if !a.blacksmithOpen() || a.blacksmithUI.Mode != ui.ForgeLapis {
-		return
+		return false
+	}
+	slot := 0
+	switch rt := itemtype.Real(it.Type); {
+	case it.Type == 30:
+		slot = 1
+	case rt == 26 && (a.isForgeHammer(it, 36) || a.isForgeHammer(it, 58)):
+		slot = 3
+	case rt < 1 || rt > 25:
+		return false
 	}
 	a.syncBlacksmithItems()
-	switch {
-	case it.Type == 30:
-		a.placeBlacksmithItem(1, key, it)
-	case itemtype.Real(it.Type) == 26:
-		a.placeBlacksmithItem(3, key, it)
-	default:
-		a.placeBlacksmithItem(0, key, it)
-	}
+	a.placeBlacksmithItem(slot, key, it)
+	return true
 }
 
 func (a *App) placeBlacksmithItem(slot int, key [2]uint8, it proto.InventoryItem) bool {

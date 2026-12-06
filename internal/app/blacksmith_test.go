@@ -164,7 +164,7 @@ func TestBlacksmithCloseResetsToMenuForSameNPC(t *testing.T) {
 	}
 }
 
-func TestBlacksmithLapisClickAndDropOnAnySocket(t *testing.T) {
+func TestBlacksmithLapisRightClickAndDropOnAnySocket(t *testing.T) {
 	const w, h = 1024, 768
 	a := inputApp()
 	a.items = map[sdata.ItemKey]*sdata.Item{
@@ -198,23 +198,25 @@ func TestBlacksmithLapisClickAndDropOnAnySocket(t *testing.T) {
 	release := func(x, y int) {
 		a.worldControls(&platform.Input{MouseX: x, MouseY: y, Clicked: true}, w, h)
 	}
-	click := func(key [2]uint8) {
+	rightClick := func(key [2]uint8) {
 		x, y := inventoryPoint(key)
-		press(x, y)
-		release(x, y)
-	}
-	click(equipment)
-	if a.blacksmith.selected[0] {
-		t.Fatal("equipment was staged from the blacksmith menu")
+		a.worldControls(&platform.Input{MouseX: x, MouseY: y, RightPressed: true, RightDown: true}, w, h)
+		a.worldControls(&platform.Input{MouseX: x, MouseY: y}, w, h)
 	}
 	a.blacksmithUI.Mode = ui.ForgeLapis
-	click(equipment)
-	click(hammer)
-	click(linked)
+	x, y := inventoryPoint(equipment)
+	press(x, y)
+	release(x, y)
+	if a.blacksmith.selected[0] {
+		t.Fatal("left click staged equipment")
+	}
+	rightClick(equipment)
+	rightClick(hammer)
+	rightClick(linked)
 	if !a.blacksmith.selected[0] || !a.blacksmith.selected[3] || a.blacksmith.selected[1] {
 		t.Fatalf("equipment, hammer or duplicate lapis handled incorrectly: %v", a.blacksmith.selected)
 	}
-	click(lapis)
+	rightClick(lapis)
 	if !a.blacksmithReady() || a.blacksmith.keys[1] != lapis {
 		t.Fatal("compatible lapis did not stage on click")
 	}
