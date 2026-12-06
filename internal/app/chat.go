@@ -6,6 +6,7 @@ import (
 	"github.com/Spelunkern/Shaiya-GX/internal/gm"
 	"slices"
 	"strings"
+	"unicode"
 
 	"github.com/Spelunkern/Shaiya-GX/internal/game"
 	"github.com/Spelunkern/Shaiya-GX/internal/platform"
@@ -163,18 +164,8 @@ func (a *App) updateChat(in *platform.Input) bool {
 			if channelCommand {
 				channel = selectedChannel
 			}
-			if !channelCommand && text != "" {
-				switch text[0] {
-				case '@':
-					channel = proto.ChannelParty
-					text = strings.TrimSpace(text[1:])
-				case '#':
-					channel = proto.ChannelGuild
-					text = strings.TrimSpace(text[1:])
-				case '$':
-					channel = proto.ChannelTrade
-					text = strings.TrimSpace(text[1:])
-				}
+			if !channelCommand {
+				channel, text = chatPrefix(channel, strings.TrimLeftFunc(a.chatInput.Text, unicode.IsSpace))
 			}
 			if text == "" && len(slots) == 0 {
 				a.chatOpen = false
@@ -243,6 +234,31 @@ func chatBody(text string, linked bool) string {
 		return " "
 	}
 	return text
+}
+
+// EP5.4 matches the two-byte Area prefix "~ ". Party, Guild and Trade also
+// accept the compact syntax previously documented by GX.
+func chatPrefix(channel uint8, text string) (uint8, string) {
+	if text == "" {
+		return channel, text
+	}
+	switch text[0] {
+	case '@':
+		channel = proto.ChannelParty
+	case '#':
+		channel = proto.ChannelGuild
+	case '$':
+		channel = proto.ChannelTrade
+	case '~':
+		body, ok := strings.CutPrefix(text, "~ ")
+		if !ok {
+			return channel, strings.TrimSpace(text)
+		}
+		return proto.ChannelArea, strings.TrimSpace(body)
+	default:
+		return channel, strings.TrimSpace(text)
+	}
+	return channel, strings.TrimSpace(text[1:])
 }
 
 func whisperCommand(text string, linked ...bool) ([]byte, bool) {

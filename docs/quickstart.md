@@ -109,7 +109,7 @@ Click a target once to select it. Click the selected target again to interact or
 
 Click-to-move can attach to a ladder. Attaching clears the previous destination and its marker. Use **W** and **S** to climb or descend.
 
-Inventory: left-click uses an item, right-click equips/replaces it, drag moves it. Supported window headers and action bars are draggable. Escape closes the active panel first. Chat uses `!name message` for whisper, `@message` for party, `#message` for guild and `$message` for trade. Settings are kept in the user's configuration directory; passwords are not saved by the graphical client.
+Inventory: left-click uses an item, right-click equips/replaces it, drag moves it. Supported window headers and action bars are draggable. Escape closes the active panel first. Chat uses `! name message` for Whisper, `@ message` for Party, `# message` for Guild, `$ message` for Trade and `~ message` for Area. Settings are kept in the user's configuration directory; passwords are not saved by the graphical client.
 
 ## If startup fails
 

@@ -120,6 +120,10 @@ camera controls work with either setting.
 
 Both chat histories remain visible. Press Enter to open the chat entry row. Auto-run and click-to-move continue while typing, and the chat panel handles clicks on its own controls.
 
+To send a single message to another channel, type `~ message` for Area,
+`@ message` for Party, `# message` for Guild, `$ message` for Trade or
+`! name message` for Whisper. Include the space after `~`.
+
 **Banned words Filter** in User Options masks matching text in received player chat and
 speech bubbles. Edit `data/Filter.INI` next to `sysmsg-uni.txt` and restart the
 client to load your rules. Add one `Word=` line per word or phrase under
