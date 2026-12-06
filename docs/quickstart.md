@@ -107,6 +107,8 @@ Sign in, select the server, choose/create your character and enter the world. GX
 
 Click a target once to select it. Click the selected target again to interact or attack. Choose **Keys** or **Extra Hotkey** in Options to change gameplay bindings.
 
+Click-to-move can attach to a ladder. Attaching clears the previous destination and its marker. Use **W** and **S** to climb or descend.
+
 Inventory: left-click uses an item, right-click equips/replaces it, drag moves it. Supported window headers and action bars are draggable. Escape closes the active panel first. Chat uses `!name message` for whisper, `@message` for party, `#message` for guild and `$message` for trade. Settings are kept in the user's configuration directory; passwords are not saved by the graphical client.
 
 ## If startup fails

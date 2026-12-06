@@ -486,7 +486,9 @@ func (a *App) stepWorld(in *platform.Input, dt float64, lastStep bool) {
 		delta := v.destination.Sub(v.pos)
 		delta[1] = 0
 		remaining = delta.Len()
-		if remaining < .005 {
+		// A cursor destination directly above or below the character can
+		// still attach to a ladder at the same horizontal position.
+		if remaining < .005 && math.Abs(float64(v.destination[1]-v.pos[1])) <= .5 {
 			v.travel = false
 		}
 		forward = v.travel
@@ -610,6 +612,10 @@ func (a *App) stepWorld(in *platform.Input, dt float64, lastStep bool) {
 	climbFrame, climbMoving := a.updateLadderMovement(in, forward, back, strafe, blocked, speed, dt)
 	if a.wv != v {
 		return
+	}
+	if v.travel && remaining < .005 {
+		v.travel = false
+		dir = render.V3{}
 	}
 	jumpPressed := in.HasKey(platform.KeySpace)
 	canJump := !climbFrame && !blocked && !swimming && !v.jumping && !v.evading && a.clock >= v.attackMoveUntil && speed > 0 && !a.state.Self.Dead && a.state.Self.Vehicle.State != proto.VehiclePassenger && v.world.PlayerSupported(v.pos)
