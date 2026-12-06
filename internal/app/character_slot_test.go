@@ -67,3 +67,22 @@ func TestRememberCharacterSlotAcrossLogins(t *testing.T) {
 		})
 	}
 }
+
+func TestFreshRosterSelectsAfterDeletion(t *testing.T) {
+	a := &App{state: game.New(), chars: &ui.CharSelect{Selected: -1}}
+	a.state.Slots[0] = proto.CharacterSlot{ID: 10, PendingDelete: true}
+	a.state.Slots[1] = proto.CharacterSlot{ID: 20}
+	a.refreshCharacterRoster()
+	a.chars.ClearSelection()
+
+	a.refreshCharacterRoster()
+	if a.chars.Selected != -1 {
+		t.Fatal("the same roster selected a character after deletion")
+	}
+	delete(a.state.Slots, 0)
+	a.restoreCharacterSlot = true
+	a.refreshCharacterRoster()
+	if a.chars.Selected != 1 {
+		t.Fatalf("new roster selected %d, want slot 1", a.chars.Selected)
+	}
+}

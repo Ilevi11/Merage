@@ -129,6 +129,12 @@ func (c *CharSelect) ClearSelection() {
 	c.Navigation.Reset()
 }
 
+// ResetSelection lets a newly entered roster select a character again.
+func (c *CharSelect) ResetSelection() {
+	c.Selected, c.cleared = -1, false
+	c.Navigation.Reset()
+}
+
 func (c *CharSelect) controls(w, h int) {
 	px, py := charPanelOrigin(w, h)
 	for _, b := range []*Button{c.Create, c.Delete, c.Option, c.Exit, c.Start} {
