@@ -292,7 +292,6 @@ func (a *App) toggleGuild() {
 	if a.guild.open {
 		a.raisePersonal(personalGuild)
 		a.guildUI.GradeOpen = true
-		a.questLog.open = false
 		a.guild.etinRequestedFor = 0
 	}
 	a.guild.rosterDirty = true

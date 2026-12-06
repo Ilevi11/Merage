@@ -156,3 +156,27 @@ func TestQuestResultUsesConfirmedVariantAndAmounts(t *testing.T) {
 		t.Fatal(got)
 	}
 }
+
+// Game.exe's window toggles (0x48cc80..0x48d2b0) only flip their own window,
+// so the quest journal and the guild window stay open together.
+func TestQuestJournalAndGuildStayOpenTogether(t *testing.T) {
+	a := inputApp()
+	a.questUI, _ = ui.NewQuestLog(inputTextures{})
+	a.questConfirm, _ = ui.NewMessage(inputTextures{})
+	a.guildUI, _ = ui.NewGuildPanel(inputTextures{})
+	a.questDataLoaded = true
+	a.questDefs = []sdata.Quest{}
+
+	a.toggleQuestLog()
+	a.toggleGuild()
+	if !a.questLog.open || !a.guild.open {
+		t.Fatal("opening the guild closed the quest journal")
+	}
+	a.toggleGuild()
+	a.toggleQuestLog()
+	a.toggleGuild()
+	a.toggleQuestLog()
+	if !a.questLog.open || !a.guild.open {
+		t.Fatal("opening the quest journal closed the guild")
+	}
+}
