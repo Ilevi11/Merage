@@ -314,6 +314,23 @@ func PickDailies(charID uint32, day int) [3]DailyKind {
 	return out
 }
 
+// RerollCost is the gold to swap one unfinished daily mission (once a day).
+func RerollCost(level uint16) uint32 { return uint32(level)*1000 + 10000 }
+
+// RerollKind picks a replacement for slot i that is not among the day's
+// missions.
+func RerollKind(cur [3]DailyKind, i int, charID uint32, day int) DailyKind {
+	seed := uint64(charID)*7919 + uint64(day)*104729 + uint64(i)*31
+	for n := 0; n < 64; n++ {
+		seed = seed*6364136223846793005 + 1442695040888963407
+		k := Dailies[(seed>>33)%uint64(len(Dailies))].Kind
+		if k != cur[0] && k != cur[1] && k != cur[2] {
+			return k
+		}
+	}
+	return cur[i]
+}
+
 // DailyReward pays one finished daily mission.
 func DailyReward(level uint16) Reward {
 	return Reward{Money: uint32(level)*400 + 5000, XP: DailyXP}
@@ -415,6 +432,7 @@ type Snapshot struct {
 	Week                        int
 	WeeklyHave                  [3]uint32
 	WeeklyDone                  [3]bool
+	Rerolled                    bool
 }
 
 func b2u(b bool) uint64 {
@@ -435,6 +453,7 @@ func (s Snapshot) Encode() string {
 	for i := 0; i < 3; i++ {
 		v = append(v, uint64(s.WeeklyHave[i]), b2u(s.WeeklyDone[i]))
 	}
+	v = append(v, b2u(s.Rerolled))
 	parts := make([]string, len(v))
 	for i, n := range v {
 		parts[i] = strconv.FormatUint(n, 10)
@@ -466,6 +485,9 @@ func DecodeSnapshot(text string) (Snapshot, bool) {
 		for i := 0; i < 3; i++ {
 			s.WeeklyHave[i], s.WeeklyDone[i] = uint32(v[27+i*2]), v[28+i*2] != 0
 		}
+	}
+	if len(v) >= 34 {
+		s.Rerolled = v[33] != 0
 	}
 	return s, true
 }

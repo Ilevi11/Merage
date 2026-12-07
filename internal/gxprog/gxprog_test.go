@@ -5,7 +5,7 @@ import "testing"
 func TestSnapshotRoundTrip(t *testing.T) {
 	s := Snapshot{Season: 1, XP: 12345, Premium: true, Streak: 7, Title: 3, Achieved: 1<<17 | 5,
 		Daily: PickDailies(42, 100), DailyHave: [3]uint32{1, 2, 3}, DailyDone: [3]bool{true, false, true}, DailyDay: 100,
-		Week: 14, WeeklyHave: [3]uint32{9, 8, 7}, WeeklyDone: [3]bool{false, true, false}}
+		Week: 14, WeeklyHave: [3]uint32{9, 8, 7}, WeeklyDone: [3]bool{false, true, false}, Rerolled: true}
 	d, ok := DecodeSnapshot(s.Encode())
 	if !ok || d != s {
 		t.Fatalf("round trip = %v %+v", ok, d)
@@ -38,5 +38,15 @@ func TestMilestonesAndTiers(t *testing.T) {
 	}
 	if len(Achievements) > 64 {
 		t.Fatal("achievement bits")
+	}
+}
+
+func TestReroll(t *testing.T) {
+	for c := uint32(1); c < 100; c++ {
+		cur := PickDailies(c, 5)
+		k := RerollKind(cur, 1, c, 5)
+		if k == cur[0] || k == cur[1] || k == cur[2] {
+			t.Fatalf("reroll kept a current mission: %v -> %v", cur, k)
+		}
 	}
 }

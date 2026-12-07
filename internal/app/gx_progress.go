@@ -485,7 +485,7 @@ func (a *App) progressDailyTab(g *adminGUI, x, y, W, H int) {
 	if slot, ok := a.selfSlot(); ok {
 		level = slot.Level
 	}
-	row := func(cy int, name string, have, target uint32, done bool, reward string) {
+	row := func(cy int, name string, have, target uint32, done bool, reward string, reroll int) {
 		sp, solid := a.sprites, a.white
 		ui.GXRect(sp, solid, x, cy, W, 44, [4]float32{.03, .028, .025, .85})
 		frame := ui.GXDim
@@ -501,6 +501,13 @@ func (a *App) progressDailyTab(g *adminGUI, x, y, W, H int) {
 		g.text(state, x+12, cy+6, ui.GXGlow)
 		g.bar(x+W/2, cy+28, W/2-12, 8, float32(have)/float32(max(target, 1)), [4]float32{.4, .75, .35, 1})
 		g.text(g.fit("الجائزة: "+reward, W/2-30), x+12, cy+25, ui.GXDim)
+		if reroll >= 0 && !done && !s.Rerolled {
+			label := "غيّر المهمة (" + gxprog.Group(int(gxprog.RerollCost(level))) + " ذهب)"
+			bw := a.font.Width(label) + 20
+			if g.button(fmt.Sprintf("p-reroll%d", reroll), x+W/2-bw-8, cy+4, bw, 18, label) {
+				a.progressCommand(fmt.Sprintf("/gxp reroll %d", reroll))
+			}
+		}
 	}
 	g.textR("المهام اليومية  (تتجدد كل يوم 12 بالليل)", x+W, y, ui.GXGlow)
 	cy := y + 22
@@ -509,7 +516,7 @@ func (a *App) progressDailyTab(g *adminGUI, x, y, W, H int) {
 		if !ok {
 			continue
 		}
-		row(cy, def.Name, s.DailyHave[i], def.Target, s.DailyDone[i], gxprog.DailyReward(level).Text())
+		row(cy, def.Name, s.DailyHave[i], def.Target, s.DailyDone[i], gxprog.DailyReward(level).Text(), i)
 		cy += 48
 	}
 	bonus := "مكافأة إنهاء الثلاث: " + gxprog.DailyAllReward.Text()
@@ -522,7 +529,7 @@ func (a *App) progressDailyTab(g *adminGUI, x, y, W, H int) {
 	g.textR("المهام الأسبوعية  (تتجدد كل يوم اثنين)", x+W, cy, ui.GXGlow)
 	cy += 22
 	for i, def := range gxprog.Weeklies {
-		row(cy, def.Name, s.WeeklyHave[i], def.Target, s.WeeklyDone[i], gxprog.WeeklyReward.Text())
+		row(cy, def.Name, s.WeeklyHave[i], def.Target, s.WeeklyDone[i], gxprog.WeeklyReward.Text(), -1)
 		cy += 48
 	}
 	g.textR("مكافأة إنهاء الأسبوع: "+gxprog.WeeklyAllReward.Text(), x+W, cy, ui.GXDim)

@@ -38,7 +38,8 @@ The "monster log" tab lists the counters and the next milestone.
 
 ## Daily missions and achievements
 
-- Three missions a day, picked per character. Each pays gold and pass XP;
+- Three missions a day, picked per character. Each pays gold and pass XP.
+  One unfinished mission a day can be swapped for gold (`/gxp reroll N`);
   finishing all three pays a bonus.
 - Three weekly missions (Monday to Sunday, the same for everyone): 2,500
   monster kills, 5 bosses and 10 daily missions. Each pays cash points, pass

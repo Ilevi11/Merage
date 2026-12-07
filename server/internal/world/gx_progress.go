@@ -146,7 +146,7 @@ func (s *Session) gxRollDay(now time.Time) {
 	}
 	d.Day = day
 	d.Daily = gxprog.PickDailies(s.char.ID, day)
-	d.DailyHave, d.DailyDone, d.DailyBonus = [3]uint32{}, [3]bool{}, false
+	d.DailyHave, d.DailyDone, d.DailyBonus, d.Rerolled = [3]uint32{}, [3]bool{}, false, false
 	s.gxp.dirty, s.gxp.syncDue = true, true
 }
 
@@ -388,7 +388,7 @@ func (s *Session) gxSnapshot() gxprog.Snapshot {
 		Peak: time.Now().Hour() == gxprog.PeakHour, Title: d.Title, Kills: d.Kills, Bosses: d.Bosses, PvP: d.PvP,
 		Dailies: d.Dailies, PvPStreak: d.PvPStreak, Achieved: d.Achieved, Bestiary: bestiary, Mastered: mastered,
 		DailyDay: d.Day, Daily: d.Daily, DailyHave: d.DailyHave, DailyDone: d.DailyDone, DailyBonus: d.DailyBonus,
-		Week: d.Week, WeeklyHave: d.WeeklyHave, WeeklyDone: d.WeeklyDone}
+		Week: d.Week, WeeklyHave: d.WeeklyHave, WeeklyDone: d.WeeklyDone, Rerolled: d.Rerolled}
 }
 
 func (s *Session) gxCheckAchievements() {
@@ -630,6 +630,36 @@ func (s *Session) handleGXPCommand(text string) bool {
 			fmt.Fprintf(&b, "%s~%d~%d~%d~%d", gxaField(r.Name), r.Level, r.Job, r.Family, r.Value)
 		}
 		s.gmReply(fmt.Sprintf("GXP|top|%d|%s", cat, b.String()))
+	case "reroll":
+		i := -1
+		if len(f) > 2 {
+			i, _ = strconv.Atoi(f[2])
+		}
+		d := &s.gxp.d
+		if i < 0 || i > 2 || d.DailyDone[i] || d.Rerolled {
+			s.gxToast("تقدر تغيّر مهمة وحدة بس كل يوم، وما تكون مخلصة")
+			break
+		}
+		cost := gxprog.RerollCost(s.char.Level)
+		if s.char.Money < cost {
+			s.gxToast(fmt.Sprintf("تحتاج %s ذهب عشان تغيّر المهمة", gxprog.Group(int(cost))))
+			break
+		}
+		next := *s.char
+		next.Money -= cost
+		if err := db.SaveCharacter(&next); err != nil {
+			s.log.Printf("GX progress reroll character_id=%d: %v", s.char.ID, err)
+			break
+		}
+		*s.char = next
+		s.syncPlayer()
+		s.send(buildSetMoney(next.Money), "GX progress reroll money")
+		d.Daily[i] = gxprog.RerollKind(d.Daily, i, s.char.ID, d.Day)
+		d.DailyHave[i], d.Rerolled = 0, true
+		s.gxp.dirty, s.gxp.syncDue = true, true
+		if def, ok := gxprog.DailyDefOf(d.Daily[i]); ok {
+			s.gxToast("مهمتك الجديدة: " + def.Name)
+		}
 	case "claim":
 		s.gxDeliverPending(false)
 		s.gxp.syncDue = true
