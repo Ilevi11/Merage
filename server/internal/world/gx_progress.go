@@ -60,6 +60,7 @@ type gxProgressState struct {
 	syncAt    time.Time
 	pendingAt time.Time
 	topAt     time.Time
+	greeted   bool
 }
 
 const (
@@ -710,6 +711,18 @@ func (s *Session) gxMapEntered() {
 		s.gxBroadcastTitle()
 	}
 	s.sendGXSnapshot()
+	if !s.gxp.greeted {
+		s.gxp.greeted = true
+		left := 0
+		for _, done := range s.gxp.d.DailyDone {
+			if !done {
+				left++
+			}
+		}
+		if left > 0 {
+			s.gxToast(fmt.Sprintf("حياك! عندك %d مهام يومية والباتل باس بانتظارك. اضغط J", left))
+		}
+	}
 }
 
 // gxBroadcastTitle tells the players of this map about this title.
