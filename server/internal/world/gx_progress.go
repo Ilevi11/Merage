@@ -44,6 +44,7 @@ type gxProgressData struct {
 	WeeklyHave  [3]uint32           `json:"weeklyHave"`
 	WeeklyDone  [3]bool             `json:"weeklyDone"`
 	WeeklyBonus bool                `json:"weeklyBonus"`
+	Rerolled    bool                `json:"rerolled"`
 	Pending     []gxprog.Item       `json:"pending"`
 }
 
