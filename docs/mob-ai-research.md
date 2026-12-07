@@ -59,7 +59,12 @@ The zone scheduler at `0x407646` calls `CMob::UpdateIdle` via
 `0x40766d`. Status 100 evaluates one FSM transition during this update.
 GX evaluates the file-driven cases at that cadence while retaining the
 faster movement scheduler. In AI 36, the unconditional transitions
-between Battle and UseMobSkill1 take two updates per repeat of skill 174.
+between Battle and UseMobSkill1 request skill 174 every two updates. The
+audited EP4.5 direct cast bypasses routine slot reuse. GX keeps the authored
+20-second reuse and shared attack deadline for AI 36, so a percentage damage
+skill cannot repeatedly remove 60 percent of current HP every two seconds.
+Cryptic the Immortal's two templates use slot 2 for skill 174, matching EP5
+Monster.SData. Scripted and routine uses of the same skill share its reuse.
 For this AI, scripted casts reuse the last selected attack slot for their
 animation. Native `PAI_AttackSkill` (0x004afc80) leaves the slot intact, and
 `SendUseSkill` (0x004a3f50) reads it from `CMob+0x130`. The scripted skill

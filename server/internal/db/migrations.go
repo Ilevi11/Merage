@@ -273,6 +273,11 @@ var migrations = []migration{
 		UPDATE PS_GameData_Chars SET Money=-294967296
 		WHERE Money BETWEEN -294967295 AND -1 OR Money>4000000000;
 	`},
+	{51, "cryptic_immortal_attack_slots", `
+		UPDATE PS_GameDefs_Mobs SET AttackType2=174
+		WHERE MobID IN (1716,1816) AND AI=36
+		  AND AttackType1=175 AND AttackType2=257 AND AttackType3=173;
+	`},
 }
 
 // Base user_version=1 remains compatible with the distributed development seed.

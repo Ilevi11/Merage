@@ -251,3 +251,31 @@ func TestMoneyCapMigrationPreservesBalancesThroughFourBillion(t *testing.T) {
 		}
 	}
 }
+
+func TestCrypticAttackSlotMigrationIsScoped(t *testing.T) {
+	pool, err := sql.Open("sqlite", ":memory:")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer pool.Close()
+	_, err = pool.Exec(`
+		CREATE TABLE PS_GameDefs_Mobs (MobID INTEGER, AI INTEGER, AttackType1 INTEGER, AttackType2 INTEGER, AttackType3 INTEGER);
+		INSERT INTO PS_GameDefs_Mobs VALUES
+			(1716,36,175,257,173), (1816,36,175,257,173),
+			(1977,36,175,257,173), (1716,1,175,257,173), (1816,36,175,200,173);
+	`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	step := migrations[50]
+	step.Version = 1
+	if err := migrate(t.Context(), pool, []migration{step}); err != nil {
+		t.Fatal(err)
+	}
+	for row, want := range []int{174, 174, 257, 257, 200} {
+		var got int
+		if err := pool.QueryRow("SELECT AttackType2 FROM PS_GameDefs_Mobs WHERE rowid=?", row+1).Scan(&got); err != nil || got != want {
+			t.Fatalf("row %d: second attack is %d, want %d (%v)", row+1, got, want, err)
+		}
+	}
+}
