@@ -654,86 +654,81 @@ func TestMobInterruptsIdleWalkOnFirstCombatTick(t *testing.T) {
 	}
 }
 
-func TestFreezingFSMAcquiresByProximityAndHonorsSkillReuse(t *testing.T) {
+func freezingFixture(t *testing.T) *mobAIHost {
+	t.Helper()
 	_, h := luaWorldFixture(t, 36)
 	db.MustDefs().NPCSkills = map[db.SkillKey]*db.SkillDef{
-		{SkillID: 174, Level: 1}: {SkillID: 174, TypeEffect: 3, AttackRange: 8, ResetTimeSeconds: 20},
-	}
-	h.mob.def.Attacks[0].OK = 0
-	var casts []time.Duration
-	for elapsed := time.Duration(0); elapsed <= 44*time.Second; elapsed += mobNavigationTick {
-		tick := tickMobCombat(h.now.Add(elapsed), h.players, 10)
-		if elapsed == time.Second && (h.mob.AggroTarget != h.players[0].CharacterID || h.mob.lua.attackedCount != 0) {
-			t.Fatal("Freezing did not acquire the nearby player before any incoming attack")
-		}
-		for _, attack := range tick.Attacks {
-			if attack.SkillID == 174 {
-				casts = append(casts, elapsed)
-			}
-		}
-	}
-	want := []time.Duration{3 * time.Second, 23 * time.Second, 43 * time.Second}
-	if !slices.Equal(casts, want) {
-		t.Fatalf("skill 174 cast times = %v, want %v", casts, want)
-	}
-}
-
-func TestFreezingScriptedSkillKeepsLastAttackAnimation(t *testing.T) {
-	_, h := luaWorldFixture(t, 36)
-	db.MustDefs().NPCSkills = map[db.SkillKey]*db.SkillDef{
-		{SkillID: 174, Level: 1}: {SkillID: 174, TypeEffect: 3, AttackRange: 40, ResetTimeSeconds: 20},
+		{SkillID: 175, Level: 1}: {SkillID: 175, TypeEffect: 3, AttackRange: 25, ResetTimeSeconds: 3},
+		{SkillID: 174, Level: 1}: {SkillID: 174, TypeEffect: 3, AttackRange: 40, ResetTimeSeconds: 20, DamageType: 5, DamageHP: 60},
 		{SkillID: 173, Level: 1}: {SkillID: 173, TypeEffect: 3, AttackRange: 30, ResetTimeSeconds: 50},
 	}
-	m := h.mob
-	m.def.Attacks[1] = db.MobAttack{Type: 257, OK: 1, Range: 2}
-	m.def.Attacks[2] = db.MobAttack{Type: 173, OK: 6, Range: 2}
-	m.AggroTarget = h.players[0].CharacterID
+	h.mob.def.Attacks = [3]db.MobAttack{{Type: 175, OK: 1}, {Type: 174, OK: 1}, {Type: 173, OK: 6}}
+	return h
+}
 
-	h.skill(174)
-	if len(h.tick.Attacks) != 1 || h.tick.Attacks[0].Slot != 0 {
-		t.Fatal("first scripted cast should use the initial attack slot")
+func TestFreezingUsesBonfireEveryThreeSecondsWithoutSpecialSkills(t *testing.T) {
+	h := freezingFixture(t)
+	h.mob.slotReadyAt[1], h.mob.slotReadyAt[2] = h.now.Add(time.Minute), h.now.Add(time.Minute)
+	var casts []time.Duration
+	for elapsed := time.Duration(0); elapsed <= 12*time.Second; elapsed += mobNavigationTick {
+		tick := tickMobCombat(h.now.Add(elapsed), h.players, 10)
+		if elapsed == time.Second && (h.mob.AggroTarget != h.players[0].CharacterID || h.mob.lua.attackedCount != 0) {
+			t.Fatal("Freezing did not acquire the nearby player before any attack")
+		}
+		for _, attack := range tick.Attacks {
+			if attack.Slot != 0 || attack.SkillID != 0 {
+				t.Fatalf("unexpected attack while special skills are cooling: %+v", attack)
+			}
+			casts = append(casts, elapsed)
+		}
 	}
-	reuse := h.now.Add(20 * time.Second)
-	h.now = m.nextAttackAt
-	h.attack(true, false)
-	if len(h.tick.Attacks) != 2 || h.tick.Attacks[1].Slot != 2 {
-		t.Fatal("routine attack did not select the third slot")
-	}
-	h.skill(174)
-	if len(h.tick.Attacks) != 2 {
-		t.Fatal("scripted cast overlapped a routine attack")
-	}
-	h.now = reuse.Add(-time.Millisecond)
-	h.skill(174)
-	if len(h.tick.Attacks) != 2 {
-		t.Fatal("scripted reuse was bypassed")
-	}
-	h.now = reuse
-	h.skill(174)
-	if len(h.tick.Attacks) != 3 || h.tick.Attacks[2].SkillID != 174 || h.tick.Attacks[2].Slot != 2 {
-		t.Fatalf("scripted cast did not retain the third slot: %+v", h.tick.Attacks)
+	want := []time.Duration{2 * time.Second, 5 * time.Second, 8 * time.Second, 11 * time.Second}
+	if !slices.Equal(casts, want) {
+		t.Fatalf("Bonfire cast times = %v, want %v", casts, want)
 	}
 }
 
-func TestFreezingSharesCooldownBetweenScriptedAndRoutineSpell(t *testing.T) {
-	_, h := luaWorldFixture(t, 36)
-	db.MustDefs().NPCSkills = map[db.SkillKey]*db.SkillDef{
-		{SkillID: 174, Level: 1}: {SkillID: 174, TypeEffect: 3, AttackRange: 40, ResetTimeSeconds: 20},
-	}
+func TestFreezingSpecialSkillsRollAndHonorTheirCooldowns(t *testing.T) {
+	h := freezingFixture(t)
 	m := h.mob
-	m.def.Attacks[1] = db.MobAttack{Type: 174, OK: 1}
-	m.AggroTarget = h.players[0].CharacterID
-	m.useSlot(1, h.now)
-	due := m.slotReadyAt[1]
-	h.now = due.Add(-time.Millisecond)
-	h.skill(174)
-	if len(h.tick.Attacks) != 0 {
-		t.Fatal("scripted cast bypassed the routine slot cooldown")
+	mods := m.mods()
+	pick := func(roll bool, want uint8, wantRolls int) {
+		t.Helper()
+		rolls := 0
+		slot, ok, _ := m.pickAttackSlot(h.now, &mods, func(int, float32) bool { return true }, func() bool {
+			rolls++
+			return roll
+		})
+		if !ok || slot != want || rolls != wantRolls {
+			t.Fatalf("selected slot %d, found %t, rolled %d times; want slot %d and %d rolls", slot, ok, rolls, want, wantRolls)
+		}
 	}
-	h.now = due
-	h.skill(174)
-	if len(h.tick.Attacks) != 1 || m.slotReadyAt[1] != due.Add(20*time.Second) {
-		t.Fatal("scripted cast did not reserve the routine slot cooldown")
+	pick(false, 0, 1)
+	pick(true, 2, 1)
+	m.useSlot(2, h.now)
+	deathBreathReady := h.now.Add(50 * time.Second)
+	h.now = m.nextAttackAt
+	pick(false, 0, 1)
+	pick(true, 1, 1)
+	m.useSlot(1, h.now)
+	lowHealthReady := h.now.Add(20 * time.Second)
+	h.now = m.nextAttackAt
+	pick(false, 0, 0)
+	if m.slotReadyAt[1] != lowHealthReady || m.slotReadyAt[2] != deathBreathReady {
+		t.Fatal("special skills did not reserve their authored reuse")
+	}
+}
+
+func TestFreezingLowHealthUsesExactlySixtyPercentOfCurrentHP(t *testing.T) {
+	h := freezingFixture(t)
+	sk := db.MustDefs().NPCSkill(174)
+	mob := &mobCombat{Level: 69}
+	for _, level := range []uint16{50, 69, 80} {
+		stats := &CharacterStats{Level: level, CurrentHP: 17000, MaxHP: 30000}
+		damage, critical := mobSkillDamage(mob, h.mob.def, sk, stats, 1000)
+		if damage != [3]int32{10200, 0, 0} || critical {
+			t.Fatalf("level %d damage = %v, critical = %t", level, damage, critical)
+		}
 	}
 }
 

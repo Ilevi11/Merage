@@ -54,9 +54,6 @@ type mobAIState struct {
 	initialized                                  bool
 	fault                                        error
 	lastTarget                                   uint32
-	lastAttackSlot                               uint8
-	freezingSkillReady                           map[uint16]time.Time
-	freezingAttackReady                          time.Time
 	suppressHelp                                 bool
 	needReset                                    bool
 	damage, speed, defense, recovery             float32
@@ -695,14 +692,9 @@ func (h *mobAIHost) attack(stationary, chaseOnly bool) {
 				m.AggroTarget = weakest.CharacterID
 			}
 			m.lastAttackAt = h.now
-			m.lua.lastAttackSlot = slot
 			// It stays where it is while the attack animation plays.
 			m.nextChaseAt = later(m.nextChaseAt, h.now.Add(min(time.Duration(m.def.Attacks[slot].TimeMS)*time.Millisecond, mobAttackAnimation)))
-			heal := m.useSlot(slot, h.now)
-			if m.AI == 36 {
-				m.lua.freezingAttackReady = m.nextAttackAt
-			}
-			if heal != nil {
+			if heal := m.useSlot(slot, h.now); heal != nil {
 				h.tick.Restores = append(h.tick.Restores, mapPacket{h.mapID, m.PosX, m.PosZ, heal})
 				if sk := db.MustDefs().NPCSkill(m.def.Attacks[slot].Type); sk != nil {
 					h.tick.Restores = append(h.tick.Restores, mapPacket{h.mapID, m.PosX, m.PosZ, buildMobSkillPacket(0x060B, 0, m.ID, m.ID, sk, [3]uint16{}, nil, slot)})
@@ -730,25 +722,18 @@ func (h *mobAIHost) skill(id uint16) {
 	if !m.attackable() || sk == nil || m.def == nil || !m.mods().canAct() {
 		return
 	}
-	slot, matchingSlot := uint8(0), false
+	slot := uint8(0)
 	for i, attack := range m.def.Attacks {
 		if attack.Type == id {
-			slot, matchingSlot = uint8(i), true
+			slot = uint8(i)
 			break
-		}
-	}
-	if m.AI == 36 {
-		// Freezing polls its scripted skill every two seconds. Keep the
-		// authored reuse and the shared attack deadline even on this path.
-		if h.now.Before(m.lua.freezingAttackReady) || h.now.Before(m.lua.freezingSkillReady[id]) ||
-			matchingSlot && h.now.Before(m.slotReadyAt[slot]) {
-			return
 		}
 	}
 	pos := m.positionAt(h.now)
 	if sk.TypeEffect == 2 {
 		h.heal(uint32(max(sk.HealHP, 0)))
-		h.tick.Restores = append(h.tick.Restores, mapPacket{h.mapID, pos[0], pos[2], buildMobSkillPacket(0x060B, 0, m.ID, m.ID, sk, [3]uint16{}, nil, m.commitScriptedSkill(sk, slot, matchingSlot, h.now))})
+		h.tick.Restores = append(h.tick.Restores, mapPacket{h.mapID, pos[0], pos[2], buildMobSkillPacket(0x060B, 0, m.ID, m.ID, sk, [3]uint16{}, nil, slot)})
+		m.nextAttackAt = h.now.Add(mobAttackIdle + m.mods().attackDelayOffset())
 		return
 	}
 	target := m.liveTarget(h.players)
@@ -763,27 +748,8 @@ func (h *mobAIHost) skill(id uint16) {
 		}
 		return
 	}
-	slot = m.commitScriptedSkill(sk, slot, matchingSlot, h.now)
+	m.nextAttackAt = h.now.Add(mobAttackIdle + m.mods().attackDelayOffset())
 	h.tick.Attacks = append(h.tick.Attacks, MobAttackAction{MapID: h.mapID, MobGlobalID: m.ID, MobID: m.MobID, Attack: m.Attack, TargetCharacterID: m.AggroTarget, Slot: slot, MobX: pos[0], MobZ: pos[2], SkillID: id})
-}
-
-func (m *MapMob) commitScriptedSkill(sk *db.SkillDef, slot uint8, matchingSlot bool, now time.Time) uint8 {
-	m.nextAttackAt = now.Add(mobAttackIdle + m.mods().attackDelayOffset())
-	if m.AI != 36 {
-		return slot
-	}
-	m.lua.freezingAttackReady = m.nextAttackAt
-	due := now.Add(time.Duration(sk.ResetTimeSeconds) * time.Second)
-	if matchingSlot {
-		m.slotReadyAt[slot] = due
-	} else {
-		if m.lua.freezingSkillReady == nil {
-			m.lua.freezingSkillReady = make(map[uint16]time.Time)
-		}
-		m.lua.freezingSkillReady[sk.SkillID] = due
-	}
-	// Native PAI_AttackSkill leaves the animation slot intact.
-	return m.lua.lastAttackSlot
 }
 
 type mobAICommand struct {

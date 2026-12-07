@@ -1337,6 +1337,14 @@ func (m *MapMob) pickAttackSlot(now time.Time, mods *mobMods, inReach func(int, 
 					continue
 				}
 				routineSpell = a.OK < 3
+				if m.AI == 36 {
+					switch a.Type {
+					case 175: // Bonfire is Freezing's regular attack.
+						routineSpell = false
+					case 173, 174: // Death Breath and Low Health share the usual spell roll.
+						routineSpell = true
+					}
+				}
 				if sk.TypeEffect == 2 {
 					reach = float32(math.Inf(1)) // Self-heal has no target range.
 				} else {

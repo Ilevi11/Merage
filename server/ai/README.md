@@ -68,7 +68,12 @@ ready and the mob can use a basic or conditional attack. A mob with only
 routine spells available waits for its next attack opportunity. Explicit
 scripted casts and HP- or target-conditioned actions keep their own rules.
 
-Original anomalies remain explicit: shadowed phases22/24/36, Empty Battle25,
+Freezing (AI 36) uses Bonfire as its regular attack, with a three-second
+reuse. Low Health and Death Breath use the shared routine spell roll when
+eligible. Low Health uses its authored percentage of the victim's current HP
+at every level.
+
+Original anomalies remain explicit: shadowed phases22/24, Empty Battle25,
 `IsEndBattle`'s diagnostic stub, Huistaton's skipped bands, controller115's time
 comparison/early return, and116's empty reset. They are preserved intentionally.
 
@@ -80,8 +85,8 @@ From the repository root:
 tools/check.sh ./server/ai ./server/internal/world
 ```
 
-The 52 policy scenarios cover every numeric route, independent actors, all
-27/235/354 machine/state/transition totals, help, HP thresholds, clocks,
+The policy scenarios cover every numeric route, independent actors, all
+27/233/350 machine/state/transition totals, help, HP thresholds, clocks,
 non-short-circuit side effects, six controller pairs, splits and resets.
 `TestLuaWorld*` also exercises real target acquisition, recruitment, combat
 factors/cooldowns, invulnerability before first tick, summons, movement,

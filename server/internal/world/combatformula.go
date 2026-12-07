@@ -340,6 +340,9 @@ func mobDamage(m *mobCombat, a *db.MobAttack, s *CharacterStats) (int32, bool) {
 func mobSkillDamage(m *mobCombat, md *db.MobDef, def *db.SkillDef, s *CharacterStats, mobHP uint32) ([3]int32, bool) {
 	slot := &md.Attacks[0]
 	h := mobHitDamage(m, slot, s, int(def.Kind), slot.Attrib)
+	if md.AI == 36 && def.SkillID == 174 && def.DamageType == 5 {
+		h.levelPercent = 100 // Low Health takes the authored share of current HP.
+	}
 	return h.skillHit(def, damagePools{mobHP}, currentDamagePools(s), maximumDamagePools(s))
 }
 
