@@ -206,6 +206,7 @@ func (s *Session) skillHit(target uint32, def *db.SkillDef, k db.CharacterSkill,
 	miss := mob.returningHome || !playerSkillHits(&stats, &mc, md, def)
 	if !miss {
 		damage, crit = playerSkillDamage(&stats, &mc, def, damagePools{mob.CurrentHP}, damagePools{mob.MaxHP})
+		damage[0] = s.gxMasteryDamage(mob.MobID, damage[0])
 		r, ok = DamageMobFrom(ch.MapID, target, uint32(max(damage[0], 0)), ch.ID)
 		miss = r.Mob.returningHome
 	}

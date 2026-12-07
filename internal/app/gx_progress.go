@@ -579,7 +579,7 @@ func (a *App) progressMobsTab(g *adminGUI, x, y, W, H int) {
 	for i, m := range gxprog.Milestones {
 		ms[i] = gxprog.Group(int(m))
 	}
-	g.textR("كل وحش له عداد: جوائز عند "+strings.Join(ms, " / ")+" قتلة، وكل مرحلة أحسن من اللي قبلها.", x+W, y, ui.GXDim)
+	g.textR("كل وحش له عداد: جوائز عند "+strings.Join(ms, " / ")+" قتلة، وكل مرحلة تزيد ضررك عليه 2%.", x+W, y, ui.GXDim)
 	g.textR(fmt.Sprintf("وحوش وصلت أول مرحلة: %d   •   وحوش أتقنتها (1,000+): %d", p.snap.Bestiary, p.snap.Mastered), x+W, y+20, ui.GXGlow)
 	g.list("p-mobs", x, y+44, W, H-44, len(p.mobs), -1, func(i, rx, ry, rw int) {
 		m := p.mobs[i]
@@ -601,6 +601,9 @@ func (a *App) progressMobsTab(g *adminGUI, x, y, W, H int) {
 		}
 		g.text(gxprog.Group(int(m.kills)), rx+8, ry+5, ui.GXGlow)
 		g.bar(rx+70, ry+8, 90, 8, frac, [4]float32{.86, .62, .25, 1})
+		if b := gxprog.MasteryDamage(m.kills); b > 0 {
+			status = fmt.Sprintf("+%d%% ضرر  •  ", b) + status
+		}
 		g.text(g.fit(status, rw/2-190), rx+172, ry+5, ui.GXDim)
 	})
 }

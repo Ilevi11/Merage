@@ -133,6 +133,7 @@ func (s *Session) autoAttackSwing(target uint32) bool {
 	if !miss {
 		var damage int32
 		damage, crit = playerDamage(&stats, &mc, kind)
+		damage = s.gxMasteryDamage(mob.MobID, damage)
 		result, ok = DamageMobFrom(ch.MapID, target, uint32(damage), ch.ID)
 		miss = result.Mob.returningHome
 	}

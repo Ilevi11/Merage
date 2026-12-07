@@ -24,6 +24,8 @@ the client only draws it. Both sides share the rules in `internal/gxprog`.
 Every monster has its own kill counter. Reaching 50, 100, 200, 500, 1,000,
 2,500 and 5,000 kills of the same monster pays a reward, each larger than the
 last. A monster more than 20 levels below the character pays gold only.
+Each milestone also adds +2% damage against that monster (up to +14%),
+applied by the server to basic attacks and the first hit of skills.
 The "monster log" tab lists the counters and the next milestone.
 
 ## Kill streaks, bosses and bounties

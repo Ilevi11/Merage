@@ -698,3 +698,15 @@ func (s *Session) gxBroadcastTitle() {
 
 // gxRankKeys are the leaderboard categories of "/gxp top N".
 var gxRankKeys = []string{"xp", "kills", "pvp", "bestStreak"}
+
+// gxMasteryDamage adds the monster mastery damage bonus (+2% per milestone
+// reached against this monster).
+func (s *Session) gxMasteryDamage(mobID uint16, damage int32) int32 {
+	if !s.gxp.loaded || damage <= 0 {
+		return damage
+	}
+	if bonus := gxprog.MasteryDamage(s.gxp.d.Mobs[mobID]); bonus > 0 {
+		return damage + damage*bonus/100
+	}
+	return damage
+}

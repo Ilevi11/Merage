@@ -193,6 +193,10 @@ func NextMilestone(kills uint32) uint32 {
 	return 0
 }
 
+// MasteryDamage is the extra damage, in percent, a character deals to a
+// monster it has mastered: +2% for every milestone reached, up to +14%.
+func MasteryDamage(kills uint32) int32 { return int32(2 * MilestoneIndex(kills)) }
+
 // MasteryReward is milestone i (0-based) of a monster of the given level.
 // Only gold is paid when the monster is far below the character (lowLevel).
 func MasteryReward(i int, mobLevel uint16, lowLevel bool) Reward {
