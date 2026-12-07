@@ -36,6 +36,7 @@ type Session struct {
 	replySink         func(string) // GX GM panel: forwards this session's GM replies to the issuing GM
 	kickReason        string       // GX GM panel: set to close this connection
 	kickClosing       bool
+	dailyReward       uint32      // GX daily login reward granted at this entry
 	spawnCenter       *[2]float32 // GX GM panel: /mmakeat centre for the current spawn
 	gmForced          bool        // a GM's /asummon is moving this user: no party or guild instance redirection
 	assisted          [3]uint32   // HP, SP, MP of the last hit after Health Assistant
@@ -945,6 +946,7 @@ func (s *Session) selectCharacter(id uint32) {
 		failed("load points", err)
 		return
 	}
+	s.claimDailyReward()
 	if err := s.loadQuests(); err != nil {
 		failed("load quests", err)
 		return
@@ -1055,6 +1057,7 @@ func (s *Session) handleMapLoaded() {
 		}
 		kcSendMu.Unlock()
 		s.guildConnect()
+		s.sendDailyRewardNotice()
 	} else {
 		s.clearView(false)
 		s.player.SetMap(ch.MapID)

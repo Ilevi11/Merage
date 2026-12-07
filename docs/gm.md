@@ -47,3 +47,8 @@ Thirty minutes after start and then every two hours (while players are
 online), one of the GX Claudian bosses awakens in its home map and a server
 notice tells everyone where. The boss does not respawn and leaves after 90
 minutes; the player who kills it is announced to the world.
+
+## Daily login reward
+
+The first character entry of an account on a new server-local day adds 100
+cash points (`GX_DailyReward` keeps the last claimed day) and shows a notice.
