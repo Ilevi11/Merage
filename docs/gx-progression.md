@@ -38,6 +38,10 @@ The "monster log" tab lists the counters and the next milestone.
 
 - Three missions a day, picked per character. Each pays gold and pass XP;
   finishing all three pays a bonus.
+- Three weekly missions (Monday to Sunday, the same for everyone): 2,500
+  monster kills, 5 bosses and 10 daily missions. Each pays cash points, pass
+  XP and a lucky bag; finishing all three pays a bigger bonus.
+- Boss kills are announced to every player.
 - 18 achievements (kills, bosses, PvP, streaks, dailies, pass tier, monster
   log). Each pays cash points and unlocks a title. The chosen title shows over
   the character's name to everyone on the map.

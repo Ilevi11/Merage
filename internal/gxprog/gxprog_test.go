@@ -4,7 +4,8 @@ import "testing"
 
 func TestSnapshotRoundTrip(t *testing.T) {
 	s := Snapshot{Season: 1, XP: 12345, Premium: true, Streak: 7, Title: 3, Achieved: 1<<17 | 5,
-		Daily: PickDailies(42, 100), DailyHave: [3]uint32{1, 2, 3}, DailyDone: [3]bool{true, false, true}, DailyDay: 100}
+		Daily: PickDailies(42, 100), DailyHave: [3]uint32{1, 2, 3}, DailyDone: [3]bool{true, false, true}, DailyDay: 100,
+		Week: 14, WeeklyHave: [3]uint32{9, 8, 7}, WeeklyDone: [3]bool{false, true, false}}
 	d, ok := DecodeSnapshot(s.Encode())
 	if !ok || d != s {
 		t.Fatalf("round trip = %v %+v", ok, d)

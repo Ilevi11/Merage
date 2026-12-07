@@ -20,27 +20,31 @@ import (
 // mailbox. Answers for the client start with "GXP|" and never reach chat.
 
 type gxProgressData struct {
-	Season     uint32              `json:"season"`
-	XP         uint32              `json:"xp"`
-	Premium    bool                `json:"premium"`
-	FreeTier   int                 `json:"freeTier"`
-	PremTier   int                 `json:"premTier"`
-	Mobs       map[uint16]uint32   `json:"mobs"`
-	Kills      uint32              `json:"kills"`
-	Bosses     uint32              `json:"bosses"`
-	PvP        uint32              `json:"pvp"`
-	PvPStreak  uint32              `json:"pvpStreak"`
-	Dailies    uint32              `json:"dailies"`
-	BestStreak uint32              `json:"bestStreak"`
-	FirstBoss  []uint16            `json:"firstBoss"`
-	Achieved   uint64              `json:"achieved"`
-	Title      int                 `json:"title"`
-	Day        int                 `json:"day"`
-	Daily      [3]gxprog.DailyKind `json:"daily"`
-	DailyHave  [3]uint32           `json:"dailyHave"`
-	DailyDone  [3]bool             `json:"dailyDone"`
-	DailyBonus bool                `json:"dailyBonus"`
-	Pending    []gxprog.Item       `json:"pending"`
+	Season      uint32              `json:"season"`
+	XP          uint32              `json:"xp"`
+	Premium     bool                `json:"premium"`
+	FreeTier    int                 `json:"freeTier"`
+	PremTier    int                 `json:"premTier"`
+	Mobs        map[uint16]uint32   `json:"mobs"`
+	Kills       uint32              `json:"kills"`
+	Bosses      uint32              `json:"bosses"`
+	PvP         uint32              `json:"pvp"`
+	PvPStreak   uint32              `json:"pvpStreak"`
+	Dailies     uint32              `json:"dailies"`
+	BestStreak  uint32              `json:"bestStreak"`
+	FirstBoss   []uint16            `json:"firstBoss"`
+	Achieved    uint64              `json:"achieved"`
+	Title       int                 `json:"title"`
+	Day         int                 `json:"day"`
+	Daily       [3]gxprog.DailyKind `json:"daily"`
+	DailyHave   [3]uint32           `json:"dailyHave"`
+	DailyDone   [3]bool             `json:"dailyDone"`
+	DailyBonus  bool                `json:"dailyBonus"`
+	Week        int                 `json:"week"`
+	WeeklyHave  [3]uint32           `json:"weeklyHave"`
+	WeeklyDone  [3]bool             `json:"weeklyDone"`
+	WeeklyBonus bool                `json:"weeklyBonus"`
+	Pending     []gxprog.Item       `json:"pending"`
 }
 
 type gxProgressState struct {
@@ -132,6 +136,11 @@ func (s *Session) saveGXProgress() {
 func (s *Session) gxRollDay(now time.Time) {
 	d := &s.gxp.d
 	day := gxDayNumber(now)
+	if week := gxprog.WeekNumber(day); d.Week != week {
+		d.Week = week
+		d.WeeklyHave, d.WeeklyDone, d.WeeklyBonus = [3]uint32{}, [3]bool{}, false
+		s.gxp.dirty, s.gxp.syncDue = true, true
+	}
 	if d.Day == day && d.Daily[0] != 0 {
 		return
 	}
@@ -339,9 +348,26 @@ func (s *Session) gxDailyAdd(k gxprog.DailyKind, add, value uint32) {
 		d.Dailies++
 		s.gxp.dirty = true
 		s.gxGrant(gxprog.DailyReward(s.char.Level), "مهمة يومية: "+def.Name)
+		s.gxDailyAdd(gxprog.DailyDailies, 1, 0)
 		if d.DailyDone[0] && d.DailyDone[1] && d.DailyDone[2] && !d.DailyBonus {
 			d.DailyBonus = true
 			s.gxGrant(gxprog.DailyAllReward, "أنهيت كل مهام اليوم!")
+		}
+	}
+	for i, def := range gxprog.Weeklies {
+		if def.Kind != k || d.WeeklyDone[i] {
+			continue
+		}
+		d.WeeklyHave[i] = max(d.WeeklyHave[i]+add, value)
+		s.gxp.dirty = true
+		if d.WeeklyHave[i] < def.Target {
+			continue
+		}
+		d.WeeklyHave[i], d.WeeklyDone[i] = def.Target, true
+		s.gxGrant(gxprog.WeeklyReward, "مهمة أسبوعية: "+def.Name)
+		if d.WeeklyDone[0] && d.WeeklyDone[1] && d.WeeklyDone[2] && !d.WeeklyBonus {
+			d.WeeklyBonus = true
+			s.gxGrant(gxprog.WeeklyAllReward, "أنهيت كل مهام الأسبوع!")
 		}
 	}
 }
@@ -361,7 +387,8 @@ func (s *Session) gxSnapshot() gxprog.Snapshot {
 	return gxprog.Snapshot{Season: d.Season, XP: d.XP, Premium: d.Premium, Streak: g.streak, BestStreak: d.BestStreak,
 		Peak: time.Now().Hour() == gxprog.PeakHour, Title: d.Title, Kills: d.Kills, Bosses: d.Bosses, PvP: d.PvP,
 		Dailies: d.Dailies, PvPStreak: d.PvPStreak, Achieved: d.Achieved, Bestiary: bestiary, Mastered: mastered,
-		DailyDay: d.Day, Daily: d.Daily, DailyHave: d.DailyHave, DailyDone: d.DailyDone, DailyBonus: d.DailyBonus}
+		DailyDay: d.Day, Daily: d.Daily, DailyHave: d.DailyHave, DailyDone: d.DailyDone, DailyBonus: d.DailyBonus,
+		Week: d.Week, WeeklyHave: d.WeeklyHave, WeeklyDone: d.WeeklyDone}
 }
 
 func (s *Session) gxCheckAchievements() {
@@ -624,6 +651,11 @@ func gxCreditKill(killer *ConnectedPlayer, rewards []killReward, mobID, level ui
 	credit(killer)
 	for _, r := range rewards {
 		credit(r.member)
+	}
+	if killer != nil {
+		if def := db.MustDefs().Mobs[mobID]; gxIsBoss(def) {
+			gxNews(fmt.Sprintf("%s أسقط الزعيم %s!", killer.CharacterName, def.Name))
+		}
 	}
 }
 

@@ -23,7 +23,7 @@ const (
 	progressHeadH  = 78
 	progressTabsH  = 34
 	progressMinW   = 660
-	progressMinH   = 470
+	progressMinH   = 560
 	progressPoll   = 3
 )
 
@@ -79,7 +79,7 @@ func (a *App) toggleProgress() {
 		p.anim, p.nextPoll, p.nextMobs = 0, 0, 0
 		if p.ui.scrolls == nil {
 			p.ui.scrolls = map[string]*adminScroll{}
-			p.ui.w, p.ui.h = 780, 560
+			p.ui.w, p.ui.h = 800, 640
 			p.achSel = -1
 		}
 	}
@@ -481,41 +481,51 @@ func (a *App) progressPassTab(g *adminGUI, x, y, W, H int) {
 
 func (a *App) progressDailyTab(g *adminGUI, x, y, W, H int) {
 	s := a.progress.snap
-	sp, solid := a.sprites, a.white
-	g.textR("3 مهام جديدة كل يوم. كل مهمة تعطيك ذهب و"+gxprog.Group(gxprog.DailyXP)+" خبرة باس، وإذا خلصت الثلاث تاخذ مكافأة إضافية.", x+W, y, ui.GXDim)
 	level := uint16(0)
 	if slot, ok := a.selfSlot(); ok {
 		level = slot.Level
 	}
-	cy := y + 30
+	row := func(cy int, name string, have, target uint32, done bool, reward string) {
+		sp, solid := a.sprites, a.white
+		ui.GXRect(sp, solid, x, cy, W, 44, [4]float32{.03, .028, .025, .85})
+		frame := ui.GXDim
+		if done {
+			frame = ui.GXGlow
+		}
+		ui.GXFrame(sp, solid, x, cy, W, 44, frame)
+		g.textR(name, x+W-12, cy+6, ui.GXText)
+		state := fmt.Sprintf("%s / %s", gxprog.Group(int(have)), gxprog.Group(int(target)))
+		if done {
+			state = "تمت  " + state
+		}
+		g.text(state, x+12, cy+6, ui.GXGlow)
+		g.bar(x+W/2, cy+28, W/2-12, 8, float32(have)/float32(max(target, 1)), [4]float32{.4, .75, .35, 1})
+		g.text(g.fit("الجائزة: "+reward, W/2-30), x+12, cy+25, ui.GXDim)
+	}
+	g.textR("المهام اليومية  (تتجدد كل يوم 12 بالليل)", x+W, y, ui.GXGlow)
+	cy := y + 22
 	for i := 0; i < 3; i++ {
 		def, ok := gxprog.DailyDefOf(s.Daily[i])
 		if !ok {
 			continue
 		}
-		ui.GXRect(sp, solid, x, cy, W, 74, [4]float32{.03, .028, .025, .85})
-		frame := ui.GXDim
-		if s.DailyDone[i] {
-			frame = ui.GXGlow
-		}
-		ui.GXFrame(sp, solid, x, cy, W, 74, frame)
-		g.textR(def.Name, x+W-14, cy+10, ui.GXText)
-		state := fmt.Sprintf("%s / %s", gxprog.Group(int(s.DailyHave[i])), gxprog.Group(int(def.Target)))
-		if s.DailyDone[i] {
-			state = "تمت  " + state
-		}
-		g.text(state, x+14, cy+10, ui.GXGlow)
-		g.bar(x+14, cy+32, W-28, 12, float32(s.DailyHave[i])/float32(max(def.Target, 1)), [4]float32{.4, .75, .35, 1})
-		g.textR("الجائزة: "+gxprog.DailyReward(level).Text(), x+W-14, cy+52, ui.GXDim)
-		cy += 84
+		row(cy, def.Name, s.DailyHave[i], def.Target, s.DailyDone[i], gxprog.DailyReward(level).Text())
+		cy += 48
 	}
 	bonus := "مكافأة إنهاء الثلاث: " + gxprog.DailyAllReward.Text()
 	c := ui.GXDim
 	if s.DailyBonus {
 		bonus, c = "أخذت مكافأة اليوم الكاملة. ترجع لك مهام جديدة بكرة!", ui.GXGlow
 	}
-	g.textR(bonus, x+W, cy+4, c)
-	g.textR(fmt.Sprintf("مجموع المهام اللي خلصتها: %d", s.Dailies), x+W, cy+28, ui.GXDim)
+	g.textR(bonus, x+W, cy, c)
+	cy += 28
+	g.textR("المهام الأسبوعية  (تتجدد كل يوم اثنين)", x+W, cy, ui.GXGlow)
+	cy += 22
+	for i, def := range gxprog.Weeklies {
+		row(cy, def.Name, s.WeeklyHave[i], def.Target, s.WeeklyDone[i], gxprog.WeeklyReward.Text())
+		cy += 48
+	}
+	g.textR("مكافأة إنهاء الأسبوع: "+gxprog.WeeklyAllReward.Text(), x+W, cy, ui.GXDim)
 }
 
 func (a *App) progressAchievementsTab(g *adminGUI, x, y, W, H int) {

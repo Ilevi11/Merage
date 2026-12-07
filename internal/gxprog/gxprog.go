@@ -263,6 +263,7 @@ const (
 	DailyStreak
 	DailyMastery
 	DailyPassXP
+	DailyDailies // weekly only: finish daily missions
 )
 
 type DailyDef struct {
@@ -316,6 +317,22 @@ func DailyReward(level uint16) Reward {
 
 // DailyAllReward is the bonus for finishing all three missions of a day.
 var DailyAllReward = Reward{Points: 30, Items: []Item{MiniSunStone}}
+
+// Weeklies are the three missions of every week, the same for everyone.
+var Weeklies = [3]DailyDef{
+	{DailyKill, 2500, "اقتل 2,500 وحش هالأسبوع"},
+	{DailyBoss, 5, "اقتل 5 زعماء هالأسبوع"},
+	{DailyDailies, 10, "أنهِ 10 مهام يومية هالأسبوع"},
+}
+
+// WeeklyReward pays one finished weekly mission.
+var WeeklyReward = Reward{Points: 60, XP: 1000, Items: []Item{LuckyBag}}
+
+// WeeklyAllReward is the bonus for finishing the three weekly missions.
+var WeeklyAllReward = Reward{Points: 100, Items: []Item{BigLuckyBag, SmallSunStone}}
+
+// WeekNumber returns the week (Monday to Sunday) of a day number.
+func WeekNumber(day int) int { return (day + 3) / 7 }
 
 // ---------------------------------------------------------------- achievements
 
@@ -391,6 +408,9 @@ type Snapshot struct {
 	DailyHave                   [3]uint32
 	DailyDone                   [3]bool
 	DailyBonus                  bool
+	Week                        int
+	WeeklyHave                  [3]uint32
+	WeeklyDone                  [3]bool
 }
 
 func b2u(b bool) uint64 {
@@ -406,6 +426,10 @@ func (s Snapshot) Encode() string {
 		s.Achieved, uint64(s.Bestiary), uint64(s.Mastered), uint64(s.DailyDay), b2u(s.DailyBonus)}
 	for i := 0; i < 3; i++ {
 		v = append(v, uint64(s.Daily[i]), uint64(s.DailyHave[i]), b2u(s.DailyDone[i]))
+	}
+	v = append(v, uint64(s.Week))
+	for i := 0; i < 3; i++ {
+		v = append(v, uint64(s.WeeklyHave[i]), b2u(s.WeeklyDone[i]))
 	}
 	parts := make([]string, len(v))
 	for i, n := range v {
@@ -432,6 +456,12 @@ func DecodeSnapshot(text string) (Snapshot, bool) {
 		PvPStreak: uint32(v[11]), Achieved: v[12], Bestiary: uint32(v[13]), Mastered: uint32(v[14]), DailyDay: int(v[15]), DailyBonus: v[16] != 0}
 	for i := 0; i < 3; i++ {
 		s.Daily[i], s.DailyHave[i], s.DailyDone[i] = DailyKind(v[17+i*3]), uint32(v[18+i*3]), v[19+i*3] != 0
+	}
+	if len(v) >= 33 {
+		s.Week = int(v[26])
+		for i := 0; i < 3; i++ {
+			s.WeeklyHave[i], s.WeeklyDone[i] = uint32(v[27+i*2]), v[28+i*2] != 0
+		}
 	}
 	return s, true
 }
