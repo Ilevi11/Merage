@@ -15,7 +15,7 @@ const gxDailyPoints = 100
 // claimDailyReward grants the account's reward for today (server time) once.
 func (s *Session) claimDailyReward() {
 	s.dailyReward = 0
-	if s.accountID == 0 {
+	if !gxEventsEnabled || s.accountID == 0 {
 		return
 	}
 	balance, granted, err := db.ClaimDailyReward(uint32(s.accountID), time.Now().Format("2006-01-02"), gxDailyPoints)

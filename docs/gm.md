@@ -41,7 +41,7 @@ replies that the client hides from chat.
 
 Fly mode is client presentation for turbo GMs: no gravity, Space rises, Ctrl sinks.
 
-## Claudian Hunt
+## Claudian Hunt (off until launch planning)
 
 Thirty minutes after start and then every two hours (while players are
 online), one of the GX Claudian bosses awakens in its home map and a server

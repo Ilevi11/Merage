@@ -42,8 +42,16 @@ var bossEvent struct {
 	expires time.Time
 }
 
+// gxEventsEnabled switches the automatic GX events (Claudian Hunt, daily
+// reward) on. They stay off until the launch events are planned; GMs can
+// still start a hunt by hand with /bossevent.
+const gxEventsEnabled = false
+
 // tickBossEvent runs from the world sweeps once a second.
 func tickBossEvent(now time.Time) {
+	if !gxEventsEnabled {
+		return
+	}
 	bossEvent.Lock()
 	if bossEvent.next.IsZero() {
 		bossEvent.next = now.Add(bossEventFirst)

@@ -682,7 +682,6 @@ func (a *App) adminQuickBar(g *adminGUI, x, y, W int) {
 		}},
 		{"q-hide", "إخفاء", st.GMConcealed, true, func() { a.adminCommand("/char %s", onOff(!st.GMConcealed)) }},
 		{"q-immune", "حصانة", st.GMImmune, true, func() { a.adminCommand("/attack %s", onOff(!st.GMImmune)) }},
-		{"q-hunt", "صيد Claudian", false, false, func() { a.adminCommand("/bossevent") }},
 		{"q-cure", "علاج كامل", false, false, func() { a.adminCommand("/cure") }},
 		{"q-bless", "مباركة", false, false, func() { a.adminCommand("/bless") }},
 		{"q-clear", "صافي", false, false, func() { a.adminCommand("/weather clear") }},
