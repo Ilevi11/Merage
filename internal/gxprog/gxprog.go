@@ -24,6 +24,7 @@ const (
 	PvPXP          = 40
 	DailyXP        = 250
 	AchievementXP  = 100
+	QuestXP        = 60
 	LowLevelMargin = 20 // monsters this far below the character give no XP or items
 
 	// Kill streak: kills chained within StreakWindow seconds, broken by death.
@@ -268,6 +269,7 @@ const (
 	DailyMastery
 	DailyPassXP
 	DailyDailies // weekly only: finish daily missions
+	DailyQuest
 )
 
 type DailyDef struct {
@@ -284,6 +286,7 @@ var Dailies = []DailyDef{
 	{DailyStreak, 75, "وصّل سلسلة قتل 75"},
 	{DailyMastery, 1, "حقق مرحلة إتقان لأي وحش"},
 	{DailyPassXP, 1500, "اجمع 1,500 خبرة باتل باس"},
+	{DailyQuest, 3, "أنهِ 3 كويستات"},
 }
 
 func DailyDefOf(k DailyKind) (DailyDef, bool) {
@@ -368,6 +371,7 @@ const (
 	StatTier
 	StatBestiary // monsters with at least the first mastery milestone
 	StatMastered // monsters with 1,000 kills or more
+	StatQuests
 )
 
 type Achievement struct {
@@ -397,6 +401,10 @@ var Achievements = []Achievement{
 	{"بطل الموسم: مستوى 50 بالباتل باس", "بطل الموسم", StatTier, 50, 200},
 	{"عالِم الوحوش: أول مرحلة إتقان لـ25 وحش", "عالِم الوحوش", StatBestiary, 25, 100},
 	{"خبير الوحوش: اقتل 1,000 من وحش واحد", "خبير الوحوش", StatMastered, 1, 100},
+	{"المغامر: أنهِ 25 كويست", "المغامر", StatQuests, 25, 40},
+	{"الرحّالة: أنهِ 150 كويست", "الرحّالة", StatQuests, 150, 150},
+	{"سيد الوحوش: اقتل 1,000 من 10 وحوش مختلفة", "سيد الوحوش", StatMastered, 10, 300},
+	{"الأسطورة الحية: أنهِ 100 مهمة يومية", "الأسطورة الحية", StatDailies, 100, 250},
 }
 
 func AchievementReward(i int) Reward {
@@ -433,6 +441,7 @@ type Snapshot struct {
 	WeeklyHave                  [3]uint32
 	WeeklyDone                  [3]bool
 	Rerolled                    bool
+	Quests                      uint32
 }
 
 func b2u(b bool) uint64 {
@@ -453,7 +462,7 @@ func (s Snapshot) Encode() string {
 	for i := 0; i < 3; i++ {
 		v = append(v, uint64(s.WeeklyHave[i]), b2u(s.WeeklyDone[i]))
 	}
-	v = append(v, b2u(s.Rerolled))
+	v = append(v, b2u(s.Rerolled), uint64(s.Quests))
 	parts := make([]string, len(v))
 	for i, n := range v {
 		parts[i] = strconv.FormatUint(n, 10)
@@ -489,6 +498,9 @@ func DecodeSnapshot(text string) (Snapshot, bool) {
 	if len(v) >= 34 {
 		s.Rerolled = v[33] != 0
 	}
+	if len(v) >= 35 {
+		s.Quests = uint32(v[34])
+	}
 	return s, true
 }
 
@@ -511,6 +523,8 @@ func (s Snapshot) StatValue(st Stat) uint32 {
 		return s.Bestiary
 	case StatMastered:
 		return s.Mastered
+	case StatQuests:
+		return s.Quests
 	}
 	return 0
 }

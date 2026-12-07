@@ -27,6 +27,7 @@ type gxProgressData struct {
 	PremTier    int                 `json:"premTier"`
 	Mobs        map[uint16]uint32   `json:"mobs"`
 	Kills       uint32              `json:"kills"`
+	Quests      uint32              `json:"quests"`
 	Bosses      uint32              `json:"bosses"`
 	PvP         uint32              `json:"pvp"`
 	PvPStreak   uint32              `json:"pvpStreak"`
@@ -390,7 +391,7 @@ func (s *Session) gxSnapshot() gxprog.Snapshot {
 		Peak: time.Now().Hour() == gxprog.PeakHour, Title: d.Title, Kills: d.Kills, Bosses: d.Bosses, PvP: d.PvP,
 		Dailies: d.Dailies, PvPStreak: d.PvPStreak, Achieved: d.Achieved, Bestiary: bestiary, Mastered: mastered,
 		DailyDay: d.Day, Daily: d.Daily, DailyHave: d.DailyHave, DailyDone: d.DailyDone, DailyBonus: d.DailyBonus,
-		Week: d.Week, WeeklyHave: d.WeeklyHave, WeeklyDone: d.WeeklyDone, Rerolled: d.Rerolled}
+		Week: d.Week, WeeklyHave: d.WeeklyHave, WeeklyDone: d.WeeklyDone, Rerolled: d.Rerolled, Quests: d.Quests}
 }
 
 func (s *Session) gxCheckAchievements() {
@@ -753,4 +754,16 @@ func (s *Session) gxMasteryDamage(mobID uint16, damage int32) int32 {
 		return damage + damage*bonus/100
 	}
 	return damage
+}
+
+// gxQuestDone credits a completed quest.
+func (s *Session) gxQuestDone() {
+	if !s.gxp.loaded || s.char == nil {
+		return
+	}
+	s.gxp.d.Quests++
+	s.gxp.dirty, s.gxp.syncDue = true, true
+	s.gxAddXP(gxprog.QuestXP, false)
+	s.gxDailyAdd(gxprog.DailyQuest, 1, 0)
+	s.gxCheckAchievements()
 }

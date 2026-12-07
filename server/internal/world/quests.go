@@ -797,6 +797,7 @@ func (s *Session) awardQuest(q *activeQuest, variant uint8, ctx uint32) {
 	s.send(w.MustFinish(), "0x0903 quest completed")
 	s.notifyExpGain(credited, levels)
 	s.log.Printf("GX Server World quest %d committed variant %d exp %d money %d", q.ID, variant, credited.base+credited.perfect, res.Money)
+	s.gxQuestDone()
 }
 
 // removeQuest is QuestRuntime::remove: repeatable quests (TickReceive)

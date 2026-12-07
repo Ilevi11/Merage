@@ -8,7 +8,8 @@ the client only draws it. Both sides share the rules in `internal/gxprog`.
 
 - 50 tiers of 1,000 pass XP each. Season 1: "Claudian Awakening".
 - Pass XP comes from monster kills (2 + level/10; bosses +150), player kills
-  (40), daily missions (250), achievements (100) and mastery milestones.
+  (40), quests (60), daily missions (250), achievements (100) and mastery
+  milestones.
   Monsters more than 20 levels below the character give no pass XP.
 - The free track pays gold every tier and items or cash points every few
   tiers. The premium track (1,500 cash points, `/gxp premium`) pays cash
@@ -45,7 +46,7 @@ The "monster log" tab lists the counters and the next milestone.
   monster kills, 5 bosses and 10 daily missions. Each pays cash points, pass
   XP and a lucky bag; finishing all three pays a bigger bonus.
 - Boss kills are announced to every player.
-- 18 achievements (kills, bosses, PvP, streaks, dailies, pass tier, monster
+- 22 achievements (kills, bosses, PvP, streaks, dailies, quests, pass tier, monster
   log). Each pays cash points and unlocks a title. The chosen title shows over
   the character's name to everyone on the map.
 
