@@ -14,42 +14,55 @@ func terrainAssetKey(k terrainBatchKey) fieldAssetKey {
 func (s *fieldStream) replanAssets() {
 	l := s.loader
 	l.generation++
-	oldPins := l.pinned
 	l.pinned = make(map[fieldAssetKey]bool)
-	keep := func(id int) {
+	frontModels := make(map[fieldAssetKey]bool)
+	modelKey := func(id int) fieldAssetKey {
 		o := s.objects[id]
 		kind := fieldSMOD
 		if o.vani {
 			kind = fieldVANI
 		}
-		key := fieldAssetKey{kind, strings.ToLower(o.file)}
-		if l.states[key] != nil || oldPins[key] {
+		return fieldAssetKey{kind, strings.ToLower(o.file)}
+	}
+	for _, id := range s.global {
+		frontModels[modelKey(id)] = true
+	}
+	if len(s.pending) > 0 {
+		for _, id := range s.index[s.pending[0]] {
+			frontModels[modelKey(id)] = true
+		}
+	}
+	keep := func(id int) {
+		key := modelKey(id)
+		if (frontModels[key] && l.states[key] != nil) || s.assetCached(key) {
 			l.pinned[key] = true
 		}
 	}
 	for _, id := range s.global {
 		keep(id)
 	}
-	terrain := make(map[fieldAssetKey]bool)
-	n := s.world.sectionsPerSide()
-	step := (s.world.side - 1) / n
 	for _, cell := range s.order {
 		for _, id := range s.index[cell] {
 			keep(id)
 		}
-		x, z := cell.x*terrainCellSamples, cell.z*terrainCellSamples
-		if x < 0 || z < 0 || x >= s.world.side-1 || z >= s.world.side-1 {
-			continue
-		}
-		xe, ze := min(x+terrainCellSamples, s.world.side-1)-1, min(z+terrainCellSamples, s.world.side-1)-1
-		for sz := z / step; sz <= ze/step; sz++ {
-			for sx := x / step; sx <= xe/step; sx++ {
-				k := terrainBatchKey{cell.x / terrainBatchCells, cell.z / terrainBatchCells, sz*n + sx}
-				terrain[terrainAssetKey(k)] = true
+	}
+	if s.hasTerrain() && !s.allTerrainResident {
+		n := s.world.sectionsPerSide()
+		for sz := 0; sz < n; sz++ {
+			for sx := 0; sx < n; sx++ {
+				if _, ok := s.materials[sz*n+sx]; ok {
+					continue
+				}
+				for _, file := range s.terrainSectionTextures(sx, sz) {
+					k := fieldAssetKey{fieldTexture, strings.ToLower(file)}
+					if s.assetCached(k) || l.states[k] != nil {
+						l.pinned[k] = true
+					}
+				}
 			}
 		}
 	}
-	for key := range l.pinned {
+	for key := range frontModels {
 		state := l.states[key]
 		if state == nil || state.result == nil {
 			continue
@@ -73,14 +86,14 @@ func (s *fieldStream) replanAssets() {
 	for key, state := range l.states {
 		switch key.kind {
 		case fieldSMOD, fieldVANI:
-			if l.pinned[key] {
+			if frontModels[key] {
 				continue
 			}
 			if state.result != nil {
 				l.decodedModels--
 			}
 		case fieldTerrain:
-			if terrain[key] {
+			if s.hasTerrain() {
 				continue
 			}
 		case fieldTexture:
