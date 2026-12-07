@@ -4,11 +4,14 @@ import (
 	"math"
 	"testing"
 
+	"github.com/Spelunkern/Shaiya-GX/internal/data/sdata"
 	"github.com/Spelunkern/Shaiya-GX/internal/game"
 	"github.com/Spelunkern/Shaiya-GX/internal/platform"
 	"github.com/Spelunkern/Shaiya-GX/internal/proto"
 	"github.com/Spelunkern/Shaiya-GX/internal/render"
 	"github.com/Spelunkern/Shaiya-GX/internal/scene"
+	"github.com/Spelunkern/Shaiya-GX/internal/session"
+	"github.com/Spelunkern/Shaiya-GX/internal/ui"
 )
 
 func TestPickupRejectionsReachSystemChat(t *testing.T) {
@@ -192,6 +195,7 @@ func TestDoubleClickKeepsApproachToMovingMonster(t *testing.T) {
 	mob := &game.Entity{ID: 42, Kind: game.KindMob, Z: 12}
 	a.state.Entities[mob.ID], a.state.Target = mob, mob.ID
 	a.wv.facing = render.V3{0, 0, 1}
+	a.wv.travel, a.wv.travelEffect = true, &scene.Effect{}
 	for _, at := range []float64{1, 1.2} {
 		a.clock = at
 		in := &platform.Input{Clicked: true, MouseX: 256, MouseY: 256}
@@ -200,6 +204,9 @@ func TestDoubleClickKeepsApproachToMovingMonster(t *testing.T) {
 	}
 	if a.wv.approachTarget != mob.ID || !a.wv.travel {
 		t.Fatal("double-click did not leave the selected monster queued")
+	}
+	if a.wv.travelEffect != nil {
+		t.Fatal("monster approach retained the old ground marker")
 	}
 	first := a.wv.destination
 	mob.X, mob.Z = 5, 6
@@ -333,5 +340,117 @@ func TestWorldActsOnPressAndSwallowsRelease(t *testing.T) {
 	hud := a.worldControls(&platform.Input{MouseX: 40, MouseY: 50, Pressed: true, MouseDown: true}, 1024, 768)
 	if hud.Clicked {
 		t.Fatal("a panel-owned press reached the world")
+	}
+}
+
+func TestCriticalBasicAttackShakesCamera(t *testing.T) {
+	a := inputApp()
+	a.state.SelfID = 10
+	for _, tc := range []struct {
+		name           string
+		result         uint8
+		source, target uint32
+		shake          bool
+	}{
+		{"own critical", 1, 10, 42, true},
+		{"critical received", 1, 42, 10, true},
+		{"normal hit", 0, 10, 42, false},
+		{"miss", 3, 42, 10, false},
+		{"someone else's critical", 1, 43, 42, false},
+	} {
+		if got := a.criticalShakes(proto.AttackResult{Result: tc.result, Source: tc.source, Target: tc.target}); got != tc.shake {
+			t.Fatal(tc.name, got)
+		}
+	}
+}
+
+func TestSkillCriticalShakesOnlyForStoredBlows(t *testing.T) {
+	single := sdata.Skill{Detail: 0}
+	repeat := sdata.Skill{Detail: 22}
+	for _, tc := range []struct {
+		name      string
+		r         proto.SkillResult
+		d         sdata.Skill
+		secondary bool
+		shake     bool
+	}{
+		{"single hit", proto.SkillResult{ID: 10, Source: 10}, single, false, true},
+		{"repeat hits (Detail 22)", proto.SkillResult{ID: 10, Source: 10}, repeat, false, false},
+		{"excluded skill 156", proto.SkillResult{ID: 156, Source: 10}, single, false, false},
+		{"own area recipient", proto.SkillResult{ID: 10, Source: 10}, single, true, true},
+		{"someone else's area recipient", proto.SkillResult{ID: 10, Source: 42}, single, true, false},
+	} {
+		if got := skillBlowShakes(tc.r, tc.d, tc.secondary, 10); got != tc.shake {
+			t.Fatal(tc.name, got)
+		}
+	}
+}
+
+func TestMagicSkillCriticalShakes(t *testing.T) {
+	a := inputApp()
+	a.state.SelfID = 10
+	crit := proto.SkillResult{Result: 1, ID: 10, Source: 10, Target: 42}
+	if !a.skillCriticalShakes(crit, sdata.Skill{Effect: 1}, false) {
+		t.Fatal("damaging spell critical did not shake")
+	}
+	if a.skillCriticalShakes(crit, sdata.Skill{Effect: 2}, false) {
+		t.Fatal("healing critical shook")
+	}
+	if a.skillCriticalShakes(crit, sdata.Skill{Effect: 1, Detail: 22}, false) {
+		t.Fatal("repeat-hit spell critical shook")
+	}
+	normal := crit
+	normal.Result = 0
+	if a.skillCriticalShakes(normal, sdata.Skill{Effect: 1}, false) {
+		t.Fatal("normal spell hit shook")
+	}
+}
+
+// Game.exe always draws the target frame (0x50b6a0); losing the target only
+// empties it, so the frame keeps its place and still takes the pointer.
+func TestTargetFrameStaysWithoutTarget(t *testing.T) {
+	a := inputApp()
+	a.hud, _ = ui.NewHUD(inputTextures{})
+	tx, ty := a.hud.TargetOrigin(1024, 768)
+	a.state.Target = 0
+	if !a.targetFrameShown() || a.topPersonalAt(tx+10, ty+20, 1024, 768) != layerTarget {
+		t.Fatal("the empty target frame disappeared from the window stack")
+	}
+	a.worldControls(&platform.Input{MouseX: tx + 10, MouseY: ty + 20, Pressed: true, MouseDown: true}, 1024, 768)
+	if a.windowDrag.position != &a.hud.TargetPosition {
+		t.Fatal("the empty target frame cannot be dragged")
+	}
+}
+
+func TestNPCApproachReplacesGroundMarker(t *testing.T) {
+	a := inputApp()
+	a.world = &session.World{}
+	npc := &game.Entity{ID: 42, Kind: game.KindNpc, Z: 12}
+	a.state.Entities[npc.ID] = npc
+	a.wv.travel, a.wv.travelEffect = true, &scene.Effect{}
+	a.selectNPC(npc.ID)
+	if a.wv.travelEffect == nil {
+		t.Fatal("selecting the NPC removed the ground marker before the approach")
+	}
+	a.openNPC(npc.ID)
+	if a.wv.approachTarget != npc.ID || !a.wv.travel || a.wv.travelEffect != nil {
+		t.Fatal("NPC approach did not replace the ground destination and remove its marker")
+	}
+}
+
+func TestNPCHidesTargetFrameAndPointerArea(t *testing.T) {
+	a := inputApp()
+	a.hud, _ = ui.NewHUD(inputTextures{})
+	const w, h = 1024, 768
+	x, y := a.hud.TargetOrigin(w, h)
+	a.state.Entities[42] = &game.Entity{ID: 42, Kind: game.KindNpc}
+	a.selectNPC(42)
+	if a.targetFrameShown() || a.topPersonalAt(x+10, y+20, w, h) == layerTarget {
+		t.Fatal("selected NPC kept the empty target frame active")
+	}
+	a.state.Entities[43] = &game.Entity{ID: 43, Kind: game.KindMob}
+	a.state.Target = 43
+	if !a.targetFrameShown() || a.topPersonalAt(x+10, y+20, w, h) != layerTarget {
+		t.Fatal("selecting a monster did not restore the target frame")
 	}
 }

@@ -160,7 +160,7 @@ func (in Input) WithBindings(b KeyBindings) Input {
 			repeats = append(repeats, i < len(in.CharRepeats) && in.CharRepeats[i])
 		}
 	}
-	in.Chars, in.CharRepeats, in.KeypadChars = chars, repeats, ""
+	in.Chars, in.CharRepeats = chars, repeats
 	keys := make([]Key, 0, len(in.Keys))
 	for _, key := range in.Keys {
 		switch key {
@@ -172,7 +172,7 @@ func (in Input) WithBindings(b KeyBindings) Input {
 	in.Keys = keys
 	actions := make([]int, 0, len(in.Actions))
 	for _, action := range in.Actions {
-		if action >= 20 {
+		if action < 10 || action >= 20 {
 			actions = append(actions, action)
 		}
 	}

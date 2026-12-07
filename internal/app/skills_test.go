@@ -1,12 +1,18 @@
 package app
 
 import (
+	"bufio"
 	"bytes"
+	"net"
 	"testing"
+	"time"
 
 	"github.com/Spelunkern/Shaiya-GX/internal/data/sdata"
 	"github.com/Spelunkern/Shaiya-GX/internal/game"
+	"github.com/Spelunkern/Shaiya-GX/internal/netx"
+	"github.com/Spelunkern/Shaiya-GX/internal/platform"
 	"github.com/Spelunkern/Shaiya-GX/internal/proto"
+	"github.com/Spelunkern/Shaiya-GX/internal/session"
 )
 
 func TestActionsUseAssignedNumberAndItemPosition(t *testing.T) {
@@ -103,5 +109,92 @@ func TestEquipmentActionKeepsSwapPosition(t *testing.T) {
 	a.inventory.pending = true
 	if a.actionPacket(13) != nil {
 		t.Fatal("duplicate equip request while awaiting server")
+	}
+}
+
+func TestActionBarsDispatchOnlyPhysicalPressEdges(t *testing.T) {
+	a := inputApp()
+	a.world = &session.World{}
+	a.actionBar.ShowThird = true
+	for _, slot := range []int{0, 10, 20} {
+		a.wv.localActions[slot] = 2 // Walk/run toggle detects duplicate activation.
+		press := platform.Input{MouseX: -1, MouseY: -1, Actions: []int{slot}, ActionHeld: 1 << slot, Chars: []rune{'&'}}
+		wasWalking := a.wv.walking
+		if !a.updateActions(&press, 1024, 768) || a.wv.walking == wasWalking {
+			t.Fatalf("bar slot %d did not activate exactly once", slot)
+		}
+		hold := press
+		hold.Actions, hold.Chars = nil, []rune{'1'}
+		if a.updateActions(&hold, 1024, 768) || a.wv.walking == wasWalking || a.skills.heldActions != hold.ActionHeld {
+			t.Fatalf("bar slot %d activated from text or lost its held appearance", slot)
+		}
+		chat := chatWorldInput(press)
+		if a.updateActions(&chat, 1024, 768) || a.wv.walking == wasWalking {
+			t.Fatalf("bar slot %d activated while chat owned the key", slot)
+		}
+	}
+}
+
+func TestActionBarItemShortcutsUseBothMouseButtons(t *testing.T) {
+	listener, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer listener.Close()
+	conn, err := netx.Dial(listener.Addr().String(), time.Second)
+	if err != nil {
+		t.Fatal(err)
+	}
+	a := inputApp()
+	a.world = session.NewWorld(conn)
+	defer a.world.Close()
+	peer, err := listener.Accept()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer peer.Close()
+	wire := bufio.NewReader(peer)
+
+	const w, h = 1024, 768
+	a.actionBar.ShowThird = true
+	a.items = map[sdata.ItemKey]*sdata.Item{}
+	for _, tc := range []struct {
+		bar, itemType uint8
+		want          []byte
+	}{
+		{0, 25, proto.UseItemPacket(1, 1)},
+		{1, 1, proto.ItemMovePacket(1, 1, 0, 5)},
+		{2, 25, proto.UseItemPacket(1, 1)},
+	} {
+		a.state.Inventory[[2]uint8{1, 1}] = proto.InventoryItem{Bag: 1, Slot: 1, Type: tc.itemType, Count: 1}
+		a.state.QuickSlots = []proto.QuickSlot{{Bar: tc.bar, Bag: 1, Number: 1}}
+		x, y := a.actionBar.SlotOrigin(int(tc.bar)*10, w, h)
+		for _, right := range []bool{false, true} {
+			a.inventory.pending = false // The preceding action has received its reply.
+			in := platform.Input{MouseX: x + 3, MouseY: y + 3}
+			if right {
+				in.RightPressed, in.RightDown = true, true
+				a.worldControls(&in, w, h)
+			} else {
+				in.Pressed, in.MouseDown = true, true
+				a.worldControls(&in, w, h)
+				in.Pressed, in.MouseDown, in.Clicked = false, false, true
+				a.worldControls(&in, w, h)
+			}
+			if err := peer.SetReadDeadline(time.Now().Add(time.Second)); err != nil {
+				t.Fatal(err)
+			}
+			if got, err := netx.ReadFrame(wire); err != nil || !bytes.Equal(got, tc.want) {
+				t.Fatalf("bar %d right=%t sent %x, want %x: %v", tc.bar+1, right, got, tc.want, err)
+			}
+			in.RightPressed, in.RightDown, in.Clicked = false, false, false
+			a.worldControls(&in, w, h)
+		}
+	}
+	a.wv.localActions[0] = 2 // Walking toggles if a non-item shortcut fires.
+	x, y := a.actionBar.SlotOrigin(0, w, h)
+	a.worldControls(&platform.Input{MouseX: x + 3, MouseY: y + 3, RightPressed: true, RightDown: true}, w, h)
+	if a.wv.walking {
+		t.Fatal("right click activated a non-item shortcut")
 	}
 }

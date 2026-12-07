@@ -468,6 +468,9 @@ func TestHoverDepthNeighborhood(t *testing.T) {
 			if depth, ok := frame.HoverDepthAt(point[0], point[1], 32, 32); !ok || depth != 1 {
 				t.Fatalf("hover at %v = (%g, %t)", point, depth, ok)
 			}
+			if depth, ok := frame.SettledHoverDepthAt(point[0], point[1], 32, 32); !ok || depth != 1 {
+				t.Fatalf("settled hover at %v = (%g, %t)", point, depth, ok)
+			}
 		}
 		if _, ok := frame.HoverDepthAt(5, 31, 32, 32); ok {
 			t.Fatal("hover returned a value outside the captured neighborhood")

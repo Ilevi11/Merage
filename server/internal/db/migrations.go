@@ -42,6 +42,9 @@ var percentageSkillsMigration string
 //go:embed restore_consumables.sql
 var restoreConsumablesMigration string
 
+//go:embed reconcile_consumable_spells.sql
+var reconcileConsumableSpellsMigration string
+
 //go:embed remove_growth_modes.sql
 var removeGrowthModesMigration string
 
@@ -259,6 +262,21 @@ var migrations = []migration{
 		UPDATE PS_GameDefs_Items SET ReqVg=ReqVg-61
 		WHERE Special=47 AND (ItemID, ReqVg) IN
 			(VALUES (100131,62),(100132,63),(100133,64),(100138,65),(100169,66));
+	`},
+	{48, "restore_regular_test_account_roles", `
+		UPDATE PS_UserData_Users_Master SET Admin=0
+		WHERE UserID IN ('normal1','normal2','normal3','normal4','normal5') AND AdminLevel=0;
+	`},
+	{49, "reconcile_consumable_spells", reconcileConsumableSpellsMigration},
+	{50, "cap_character_gold", `-- Money stores a uint32 as a signed 32-bit bit pattern.
+		-- 4,000,000,000 is -294,967,296 in that representation.
+		UPDATE PS_GameData_Chars SET Money=-294967296
+		WHERE Money BETWEEN -294967295 AND -1 OR Money>4000000000;
+	`},
+	{51, "cryptic_immortal_attack_slots", `
+		UPDATE PS_GameDefs_Mobs SET AttackType2=174
+		WHERE MobID IN (1716,1816) AND AI=36
+		  AND AttackType1=175 AND AttackType2=257 AND AttackType3=173;
 	`},
 }
 

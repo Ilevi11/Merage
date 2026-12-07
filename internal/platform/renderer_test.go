@@ -17,11 +17,13 @@ func TestRendererChoicesRoundTrip(t *testing.T) {
 			t.Fatalf("%v round trip returned %v, valid=%v", choice, parsed, ok)
 		}
 	}
-	if !hasDX11 && !slices.Equal(choices, []RendererPreference{RendererVulkan}) {
-		t.Fatalf("Linux should only expose Vulkan, got %v", choices)
+	want := []RendererPreference{RendererAuto, RendererVulkan}
+	if hasDX11 {
+		want = append(want, RendererDX11)
 	}
-	if _, ok := ParseRenderer("OPENGL"); ok {
-		t.Fatal("retired renderer still selectable")
+	want = append(want, RendererOpenGL)
+	if !slices.Equal(choices, want) {
+		t.Fatalf("renderer choices on %s: %v, want %v", runtime.GOOS, choices, want)
 	}
 	if _, ok := ParseRenderer("DX11"); ok != hasDX11 {
 		t.Fatalf("DX11 parsing on %s: valid=%v", runtime.GOOS, ok)

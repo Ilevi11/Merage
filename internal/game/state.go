@@ -371,7 +371,7 @@ func (s *State) Apply(p []byte) (result Event, applyErr error) {
 					s.PvPRewards.KillStage++
 				}
 			} else {
-				s.Details.Money = uint32(min(uint64(s.Details.Money)+uint64(value.Value), uint64(^uint32(0))))
+				s.Details.Money = uint32(min(uint64(s.Details.Money)+uint64(value.Value), proto.MoneyCap))
 				if s.PvPRewards.DeathStage < proto.PvPRewardFinishedStage {
 					s.PvPRewards.DeathStage++
 				}
@@ -531,7 +531,7 @@ func (s *State) Apply(p []byte) (result Event, applyErr error) {
 		if err != nil {
 			return fail(err)
 		}
-		s.Details.Money = result.Money
+		s.Details.Money = min(result.Money, proto.MoneyCap)
 		s.LastGatekeeper = result
 		s.GatekeeperSerial++
 	case proto.ItemCompose:
@@ -568,7 +568,7 @@ func (s *State) Apply(p []byte) (result Event, applyErr error) {
 		s.applyItem(lap)
 		s.applyItem(mat)
 		s.Inventory[itemKey] = item
-		s.Details.Money = result.Money
+		s.Details.Money = min(result.Money, proto.MoneyCap)
 		s.LastEnchant = result
 		s.EnchantSerial++
 	case proto.ItemRepair:
@@ -576,7 +576,7 @@ func (s *State) Apply(p []byte) (result Event, applyErr error) {
 		if err != nil {
 			return fail(err)
 		}
-		s.Details.Money = result.Money
+		s.Details.Money = min(result.Money, proto.MoneyCap)
 	case proto.GemRemove:
 		result, err := proto.DecodeGemRemoveResult(p)
 		if err != nil {
@@ -595,7 +595,7 @@ func (s *State) Apply(p []byte) (result Event, applyErr error) {
 			}
 			s.Inventory[key] = item
 		}
-		s.Details.Money = result.Money
+		s.Details.Money = min(result.Money, proto.MoneyCap)
 		s.LastGemRemove = result
 		s.GemRemoveSerial++
 	case proto.CloakAdd:
@@ -612,7 +612,7 @@ func (s *State) Apply(p []byte) (result Event, applyErr error) {
 			item.Gems = result.Pattern
 			s.Inventory[key] = item
 		}
-		s.Details.Money = result.Money
+		s.Details.Money = min(result.Money, proto.MoneyCap)
 		s.LastEmblem = result
 		s.EmblemSerial++
 	case proto.CloakRemove:
@@ -643,7 +643,7 @@ func (s *State) Apply(p []byte) (result Event, applyErr error) {
 		}
 		gem.Count = result.GemCount
 		s.applyItem(gem)
-		s.Details.Money = result.Money
+		s.Details.Money = min(result.Money, proto.MoneyCap)
 		s.LastGemAdd = result
 		s.GemAddSerial++
 	case proto.GuildDuelRequest, proto.GuildDuelAnswer, proto.GuildDuelCountdown, proto.GuildDuelStart, proto.GuildDuelResult, proto.GuildDuelLeave:
@@ -778,7 +778,7 @@ func (s *State) Apply(p []byte) (result Event, applyErr error) {
 		}
 		s.LastShop = result
 		if result.Result == 0 {
-			s.Details.Money = result.Money
+			s.Details.Money = min(result.Money, proto.MoneyCap)
 			it := s.Inventory[[2]uint8{result.Bag, result.Slot}]
 			it.Bag, it.Slot, it.Type, it.TypeID, it.Count = result.Bag, result.Slot, result.Type, result.TypeID, result.Count
 			s.applyItem(it)
@@ -1245,6 +1245,7 @@ func (s *State) Apply(p []byte) (result Event, applyErr error) {
 		if err != nil {
 			return fail(err)
 		}
+		d.Money = min(d.Money, proto.MoneyCap)
 		s.Details = d
 		s.Guild.Name = d.Guild
 		s.Self.Kind, s.Self.ID = KindUser, s.SelfID

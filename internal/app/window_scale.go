@@ -84,37 +84,58 @@ func (a *App) windowFrames(w, h int) []winFrame {
 		x, y := a.personalMarketUI.Origin(w, h)
 		add("personal_market", &a.personalMarketUI.Position, x, y, ui.PersonalMarketWidth, ui.PersonalMarketHeight)
 	}
-	if a.guild.open && a.guildUI != nil {
-		x, y := a.guildUI.Origin(w, h)
-		add("guild", &a.guildUI.Position, x, y, ui.GuildWidth, ui.GuildHeight)
+	// The personal windows follow their focus stack, front first.
+	personal := map[uint8]func(){
+		personalGuild: func() {
+			if a.guild.open && a.guildUI != nil {
+				x, y := a.guildUI.Origin(w, h)
+				add("guild", &a.guildUI.Position, x, y, ui.GuildWidth, ui.GuildHeight)
+			}
+		},
+		personalQuest: func() {
+			if a.questLog.open && a.questUI != nil {
+				x, y := a.questUI.Origin(w, h)
+				add("quest", &a.questUI.Position, x, y, ui.QuestWidth, ui.QuestHeight)
+			}
+		},
+		personalStatus: func() {
+			if a.status.open && a.statusUI != nil {
+				x, y := a.statusUI.Origin(w, h)
+				width := ui.StatusWidth
+				if a.statusUI.Expanded {
+					width += 132
+				}
+				add("status", &a.statusUI.Position, x, y, width, ui.StatusHeight)
+			}
+		},
+		personalSubActions: func() {
+			if a.subActionsOpen && a.subActionsUI != nil {
+				x, y := a.subActionsUI.Origin(w, h)
+				add("sub_actions", &a.subActionsUI.Position, x, y, ui.SubActionWidth, ui.SubActionHeight)
+			}
+		},
+		personalSkills: func() {
+			if a.skills.open && a.skillBook != nil {
+				x, y := a.skillBook.Origin(w, h)
+				add("skills", &a.skillBook.Position, x, y, ui.SkillBookWidth, ui.SkillBookHeight)
+			}
+		},
+		personalInventory: func() {
+			if a.inventory.open && a.inventoryUI != nil {
+				x, y := a.inventoryUI.Origin(w, h)
+				add("inventory", &a.inventoryUI.Position, x, y, ui.InventoryWidth, ui.InventoryHeight)
+			}
+		},
 	}
-	if a.questLog.open && a.questUI != nil {
-		x, y := a.questUI.Origin(w, h)
-		add("quest", &a.questUI.Position, x, y, ui.QuestWidth, ui.QuestHeight)
-	}
-	if a.status.open && a.statusUI != nil {
-		x, y := a.statusUI.Origin(w, h)
-		width := ui.StatusWidth
-		if a.statusUI.Expanded {
-			width += 132
+	order := a.personalStack()
+	for i := len(order) - 1; i >= 0; i-- {
+		if f := personal[order[i]]; f != nil {
+			f()
 		}
-		add("status", &a.statusUI.Position, x, y, width, ui.StatusHeight)
-	}
-	if a.subActionsOpen && a.subActionsUI != nil {
-		x, y := a.subActionsUI.Origin(w, h)
-		add("sub_actions", &a.subActionsUI.Position, x, y, ui.SubActionWidth, ui.SubActionHeight)
-	}
-	if a.skills.open && a.skillBook != nil {
-		x, y := a.skillBook.Origin(w, h)
-		add("skills", &a.skillBook.Position, x, y, ui.SkillBookWidth, ui.SkillBookHeight)
 	}
 	if a.inspect.open && a.inspectUI != nil {
 		x, y := a.inspectUI.Origin(w, h)
 		add("inspect", &a.inspectUI.Position, x, y, ui.InspectWidth, ui.InspectHeight)
-	}
-	if a.inventory.open && a.inventoryUI != nil {
-		x, y := a.inventoryUI.Origin(w, h)
-		add("inventory", &a.inventoryUI.Position, x, y, ui.InventoryWidth, ui.InventoryHeight)
 	}
 	if a.duelUI != nil && a.state.Duel.Phase == game.DuelWager {
 		x, y := a.duelUI.Origin(w, h)

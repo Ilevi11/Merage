@@ -37,7 +37,7 @@ func (s *State) applyInventoryPacket(p []byte, ev Event) (Event, error) {
 			s.applyItem(it)
 		}
 		if hasMoney {
-			s.Details.Money = money
+			s.Details.Money = min(money, proto.MoneyCap)
 		}
 	case proto.WarehouseItemList:
 		list, err := proto.DecodeWarehouse(p)
@@ -78,7 +78,7 @@ func (s *State) applyInventoryPacket(p []byte, ev Event) (Event, error) {
 		if err != nil {
 			return ev.packetError(err)
 		}
-		s.Details.Money = money
+		s.Details.Money = min(money, proto.MoneyCap)
 	}
 	return ev, nil
 }

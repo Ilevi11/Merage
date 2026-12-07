@@ -3,6 +3,7 @@
 package app
 
 import (
+	"bytes"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -154,6 +155,7 @@ func TestMallOriginalAssetsGL(t *testing.T) {
 		}
 	}
 	a.mallUI.Category, a.mallUI.Scroll, a.mallUI.Selected = 0, 0, -1
+	a.mallUI.Position, a.mallUI.GiftPosition = ui.WindowPosition{}, ui.WindowPosition{}
 	x, y := a.mallUI.Origin(1024, 768)
 	click := func(dx, dy int) {
 		a.updateMall(&platform.Input{Pressed: true, MouseDown: true, MouseX: x + dx, MouseY: y + dy}, 1024, 768)
@@ -171,15 +173,29 @@ func TestMallOriginalAssetsGL(t *testing.T) {
 	if a.mallConfirm.Visible || a.mall.pending != 0 {
 		t.Fatal("cancelled purchase sent")
 	}
+	px, py, pw, ph := ui.MallPreviewRect()
+	drawPreview := func() []byte {
+		t.Helper()
+		gl.Clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT)
+		a.sprites.Begin(1024, 768)
+		a.drawMall(1024, 768)
+		a.sprites.End()
+		pixels := make([]byte, pw*ph*4)
+		gl.ReadPixels(int32(x+px), int32(768-y-py-ph), int32(pw), int32(ph), gl.RGBA, gl.UNSIGNED_BYTE, gl.Ptr(pixels))
+		return pixels
+	}
+	beforeGiftBox := drawPreview()
+	if a.mall.preview.actor == nil {
+		t.Fatal("character preview did not load before opening Gift Box")
+	}
 	click(ui.MallGiftBoxX+10, 540)
 	if !a.mallUI.GiftOpen {
 		t.Fatal("gift box did not open")
 	}
 	a.state.Mall.Stored = map[uint8]proto.MallStoredItem{0: {Slot: 0, Type: 100, TypeID: 251, Count: 1}, 44: {Slot: 44, Type: 25, TypeID: 4, Count: 3}}
-	gl.Clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT)
-	a.sprites.Begin(1024, 768)
-	a.drawMall(1024, 768)
-	a.sprites.End()
+	if afterGiftBox := drawPreview(); !bytes.Equal(beforeGiftBox, afterGiftBox) {
+		t.Fatal("opening Gift Box changed the unobstructed character preview")
+	}
 	if dir := os.Getenv("SHAIYA_TEST_ARTIFACTS"); dir != "" {
 		if err := render.SavePNG(filepath.Join(dir, "mall-gifts-preview.png"), 1024, 768); err != nil {
 			t.Fatal(err)

@@ -110,7 +110,7 @@ type worldView struct {
 	approachSkill               []byte
 	approachLearned             proto.LearnedSkill
 	approachLoot                bool
-	approachNPC                 bool
+	approachInteract            bool
 	destination                 render.V3
 	travelEffect                *scene.Effect
 	firstPerson                 bool
@@ -486,7 +486,9 @@ func (a *App) stepWorld(in *platform.Input, dt float64, lastStep bool) {
 		delta := v.destination.Sub(v.pos)
 		delta[1] = 0
 		remaining = delta.Len()
-		if remaining < .005 {
+		// A cursor destination directly above or below the character can
+		// still attach to a ladder at the same horizontal position.
+		if remaining < .005 && math.Abs(float64(v.destination[1]-v.pos[1])) <= .5 {
 			v.travel = false
 		}
 		forward = v.travel
@@ -539,8 +541,11 @@ func (a *App) stepWorld(in *platform.Input, dt float64, lastStep bool) {
 		v.diagonalHeading = v.facing
 	}
 	// While an attack holds the character in place it keeps facing its target;
-	// the held movement key turns it only once the pause is over.
-	if !diagonal && !blocked && a.clock >= v.attackMoveUntil && speed > 0 && !a.state.Self.Dead && (in.RightDown && intent.side != 0 || !v.travel && (intent.forward || intent.back)) {
+	// the held movement key turns it only once the pause is over. Only W and S
+	// take the camera heading (EP5.4 0x43f3c9, 0x43f283): Q and E step from the
+	// character's own facing (0x43e82e, 0x43ece9), so orbiting the camera with
+	// the right button does not bend a strafe into a circle.
+	if !diagonal && !blocked && a.clock >= v.attackMoveUntil && speed > 0 && !a.state.Self.Dead && !v.travel && (intent.forward || intent.back) {
 		v.facing = fwd
 	}
 	right := render.V3{0, 1, 0}.Cross(v.facing)
@@ -591,6 +596,10 @@ func (a *App) stepWorld(in *platform.Input, dt float64, lastStep bool) {
 			}
 		}
 	}
+	if v.evading && !compelled && evadeHandsBack(v.evadeAction, intent) {
+		// The evasion clip plays on to its end while the character runs.
+		v.evading = false
+	}
 	if v.evading {
 		dir = v.evadeDirection
 		back, forward = v.evadeAction == 13, false
@@ -603,6 +612,10 @@ func (a *App) stepWorld(in *platform.Input, dt float64, lastStep bool) {
 	climbFrame, climbMoving := a.updateLadderMovement(in, forward, back, strafe, blocked, speed, dt)
 	if a.wv != v {
 		return
+	}
+	if v.travel && remaining < .005 {
+		v.travel = false
+		dir = render.V3{}
 	}
 	jumpPressed := in.HasKey(platform.KeySpace)
 	canJump := !a.adminFlying() && !climbFrame && !blocked && !swimming && !v.jumping && !v.evading && a.clock >= v.attackMoveUntil && speed > 0 && !a.state.Self.Dead && a.state.Self.Vehicle.State != proto.VehiclePassenger && v.world.PlayerSupported(v.pos)
@@ -643,6 +656,11 @@ func (a *App) stepWorld(in *platform.Input, dt float64, lastStep bool) {
 		}
 	}
 	moving := dir.Len() > 0 && speed > 0 && moveDT > 0 && !a.state.Self.Dead
+	// EP5.4 0x43e6c5/0x43eb40: Q and E each add their lateral step, so holding
+	// both cancels the travel, but E runs last and leaves its right-step pose
+	// (0x43ebac), so the character walks right in place.
+	stepInPlace := opposedStepsInPlace(in, moving, forward, back, strafe) &&
+		!blocked && !swimming && !climbFrame && !v.evading && speed > 0 && !a.state.Self.Dead && !a.state.Self.Mounted
 	if climbFrame {
 		moving = climbMoving
 	}
@@ -766,7 +784,7 @@ func (a *App) stepWorld(in *platform.Input, dt float64, lastStep bool) {
 			clip = "003_bstep"
 		case moving && !forward && strafe < 0:
 			clip = "004_lstep"
-		case moving && !forward && strafe > 0:
+		case moving && !forward && strafe > 0, stepInPlace && !airborne:
 			clip = "005_rstep"
 		case moving && v.walking && !compelled:
 			clip = "001_walk"

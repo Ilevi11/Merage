@@ -7,6 +7,7 @@ import (
 	"github.com/Spelunkern/Shaiya-GX/internal/platform"
 	"github.com/Spelunkern/Shaiya-GX/internal/proto"
 	"github.com/Spelunkern/Shaiya-GX/internal/render"
+	"github.com/Spelunkern/Shaiya-GX/internal/scene"
 	"github.com/Spelunkern/Shaiya-GX/internal/ui"
 )
 
@@ -79,6 +80,38 @@ func TestDiagonalMovementKeepsHeadingWhileCameraTurns(t *testing.T) {
 	}
 }
 
+func TestStrafeKeepsHeadingWhileRightDragTurnsCamera(t *testing.T) {
+	for _, tc := range []struct {
+		key  string
+		side float32
+	}{
+		{key: "Q", side: -1},
+		{key: "E", side: 1},
+	} {
+		t.Run(tc.key, func(t *testing.T) {
+			a := inputApp()
+			v := a.wv
+			v.facing = render.V3{0, 0, 1}
+			v.eye = render.V3{0, 2, -5}
+			v.moving, v.motion, v.sendT = true, 1, 1 // No movement packet is due.
+			want := render.V3{tc.side, 0, 0}
+			for frame := range 30 {
+				start := v.pos
+				in := platform.Input{Down: tc.key, RightDown: true, MouseLook: true, MouseDX: 40}
+				a.updateWorld(&in, 1.0/60)
+				moved := v.pos.Sub(start)
+				moved[1] = 0
+				if moved.Len() < .0001 || moved.Norm().Sub(want).Len() > .001 {
+					t.Fatalf("frame %d: strafe moved %v, want along %v", frame, moved, want)
+				}
+				if v.facing.Sub(render.V3{0, 0, 1}).Len() > .001 {
+					t.Fatalf("frame %d: camera drag turned the character to %v", frame, v.facing)
+				}
+			}
+		})
+	}
+}
+
 func TestGameMenuKeepsMovementAndOwnsOnlyItsPointer(t *testing.T) {
 	a := inputApp()
 	a.wv.autoRun, a.wv.travel = true, true
@@ -142,5 +175,95 @@ func TestOptionsLetsInventoryKeepRightPress(t *testing.T) {
 	a.menuConfirm.Visible = true
 	if !a.menuBlocksPointer(press.MouseX, press.MouseY, 1024, 768) {
 		t.Fatal("modal confirmation left background hover enabled")
+	}
+}
+
+func TestOpposedStepsWalkRightInPlace(t *testing.T) {
+	c := characterControls(&platform.Input{Down: "QE"}, false)
+	if c.side != 0 || c.forward || c.back {
+		t.Fatal("Q+E did not cancel the lateral step", c)
+	}
+	if !opposedStepsInPlace(&platform.Input{Down: "QE"}, false, false, false, 0) {
+		t.Fatal("Q+E did not keep the right-step pose")
+	}
+	for _, tc := range []struct {
+		in                    platform.Input
+		moving, forward, back bool
+	}{
+		{in: platform.Input{Down: "Q"}},
+		{in: platform.Input{Down: "E"}},
+		{in: platform.Input{Down: "WQE"}, moving: true, forward: true},
+		{in: platform.Input{Down: "SQE"}, moving: true, back: true},
+		{in: platform.Input{Down: "QE", SuppressAutoRun: true}},
+	} {
+		if opposedStepsInPlace(&tc.in, tc.moving, tc.forward, tc.back, 0) {
+			t.Fatal("in-place step outside Q+E alone", tc.in.Down)
+		}
+	}
+
+	a := inputApp()
+	v := a.wv
+	v.facing = render.V3{0, 0, 1}
+	v.moving, v.motion, v.sendT = true, 1, 1
+	start := v.pos
+	in := platform.Input{Down: "QE"}
+	a.updateWorld(&in, 1.0/60)
+	if v.pos != start {
+		t.Fatal("Q+E moved the character", v.pos.Sub(start))
+	}
+}
+
+func TestSelfDrawUsesCurrentHeadingOnFirstFrame(t *testing.T) {
+	north, east, south := render.V3{0, 0, 1}, render.V3{1, 0, 0}, render.V3{0, 0, -1}
+	diagonal := render.V3{1, 0, -1}.Norm()
+	v := &worldView{self: &scene.Character{}, facing: north}
+	a := inputApp()
+	a.wv, a.frameDT = v, 1.0/60
+	a.prepareSelfForDraw()
+
+	for _, tc := range []struct {
+		name                 string
+		facing, visual, want render.V3
+	}{
+		{"half turn", south, render.V3{}, south},
+		{"quarter turn", east, render.V3{}, east},
+		{"diagonal movement", south, diagonal, diagonal},
+		{"release diagonal", south, render.V3{}, south},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			v.facing, v.visualFacing = tc.facing, tc.visual
+			a.prepareSelfForDraw()
+			world := v.self.World
+			got := render.V3{world[8], world[9], world[10]}.Norm()
+			if got.Add(tc.want).Len() > 1e-6 {
+				t.Fatalf("model forward = %v, want %v", got, tc.want.Scale(-1))
+			}
+		})
+	}
+}
+
+func TestMovementTakesOverEvasions(t *testing.T) {
+	for _, tc := range []struct {
+		down   string
+		action int
+		want   bool
+	}{
+		{"WQ", 13, true},
+		{"W", 13, true},
+		{"E", 13, true},
+		{"", 13, false},
+		{"S", 13, false},
+		{"W", 14, true}, // the side rolls hand over to W
+		{"W", 15, true},
+		{"WE", 14, true},
+		{"E", 14, false}, // but not to a side key
+		{"Q", 15, false},
+		{"", 15, false},
+		{"W", 11, false},
+	} {
+		c := characterControls(&platform.Input{Down: tc.down}, false)
+		if got := evadeHandsBack(tc.action, c); got != tc.want {
+			t.Fatal("evasion hand-back", tc.down, tc.action, got)
+		}
 	}
 }

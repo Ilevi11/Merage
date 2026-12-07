@@ -68,6 +68,9 @@ An instant skill starts skill recovery at release. For a prepared spell, skill
 recovery starts at the beginning of preparation. A successful release of either
 kind also reserves the next basic attack interval. Authored preparation and
 per-skill reuse still apply. Both actions trigger the 800 ms movement pause.
+An active auto-attack order retains its target while a queued skill takes the
+next action slot, during preparation, and through skill recovery. Basic attacks
+resume when the target remains valid and the next swing is due.
 
 Wind Spin and Reinforced Wind Spin repeat their native action-102 cycle for
 up to two seconds. After the first contact (ALT frame 4 at 30 fps), another

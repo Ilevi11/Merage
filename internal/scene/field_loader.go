@@ -207,6 +207,7 @@ func (s *fieldStream) pollAssets(deadline time.Time) {
 			l.outstanding--
 			if result.job.key.kind == fieldTextureIndex {
 				s.assets.byStem = result.textureIndex
+				delete(l.states, result.job.key)
 				continue
 			}
 			state := l.states[result.job.key]
@@ -241,6 +242,7 @@ func (s *fieldStream) pollAssets(deadline time.Time) {
 				}
 				s.assets.textures["world:"+result.job.key.file] = tex
 				state.result = nil // release decoded pixels immediately after upload
+				delete(l.states, result.job.key)
 			}
 		default:
 			return
@@ -277,6 +279,7 @@ func (s *fieldStream) ensureModel(o cellObject, deadline time.Time) bool {
 		}
 		s.loader.decodedModels--
 		state.result = nil
+		delete(s.loader.states, key)
 		return true
 	}
 	ready := true
@@ -328,48 +331,154 @@ func (s *fieldStream) ensureModel(o cellObject, deadline time.Time) bool {
 	if finished {
 		s.loader.decodedModels--
 		state.result = nil
+		delete(s.loader.states, key)
 	}
 	return finished
 }
-func (s *fieldStream) prepareCellAssets(key cellKey, deadline time.Time) bool {
-	ready := true
+func (s *fieldStream) terrainSectionTextures(sx, sz int) []string {
 	w := s.world
-	n := w.sectionsPerSide()
-	section := (w.side - 1) / n
-	x0, z0 := key.x*terrainCellSamples, key.z*terrainCellSamples
-	x1, z1 := min(x0+terrainCellSamples, w.side-1), min(z0+terrainCellSamples, w.side-1)
-	for sz := 0; sz < n; sz++ {
-		for sx := 0; sx < n; sx++ {
-			if x0 < 0 || z0 < 0 || max(x0, sx*section) >= min(x1, (sx+1)*section) || max(z0, sz*section) >= min(z1, (sz+1)*section) {
-				continue
-			}
-			id := sz*n + sx
-			group := terrainBatchKey{key.x / terrainBatchCells, key.z / terrainBatchCells, id}
-			if s.terrainBatches[group] == nil {
-				state := s.loader.request(terrainAssetKey(group), group)
-				if state == nil || state.result == nil {
-					ready = false
-				}
-			}
-			if _, ok := s.materials[id]; ok {
-				continue
-			}
-			stem := fmt.Sprintf("world/Field/%s/%s_%d%d", s.stem, s.stem, sz, sx)
-			for i, layer := range w.WLD.Layers {
-				if strings.TrimSpace(layer.Texture) != "" && !s.ensureTexture("Terrain/Detail/"+DDSName(path.Base(layer.Texture))) {
-					ready = false
-				}
-				file := fmt.Sprintf("%s_A%d.dds", stem, i)
-				if _, ok := s.assets.Arc.Lookup(file); ok && !s.ensureTexture(file) {
-					ready = false
-				}
-			}
-			file := stem + "_L.dds"
-			if _, ok := s.assets.Arc.Lookup(file); ok && !s.ensureTexture(file) {
-				ready = false
+	stem := TerrainSectionAssetStem(s.stem, sx, sz)
+	files := make([]string, 0, len(w.WLD.Layers)*2+1)
+	for i, layer := range w.WLD.Layers {
+		if strings.TrimSpace(layer.Texture) != "" {
+			files = append(files, "Terrain/Detail/"+DDSName(path.Base(layer.Texture)))
+		}
+		file := fmt.Sprintf("%s_A%d.dds", stem, i)
+		if s.assets.Arc != nil {
+			if _, ok := s.assets.Arc.Lookup(file); ok {
+				files = append(files, file)
 			}
 		}
 	}
+	file := stem + "_L.dds"
+	if s.assets.Arc != nil {
+		if _, ok := s.assets.Arc.Lookup(file); ok {
+			files = append(files, file)
+		}
+	}
+	return files
+}
+
+func (s *fieldStream) prepareTerrainSection(sx, sz int) bool {
+	id := sz*s.world.sectionsPerSide() + sx
+	if _, ok := s.materials[id]; ok {
+		return true
+	}
+	ready := true
+	for _, file := range s.terrainSectionTextures(sx, sz) {
+		if !s.ensureTexture(file) {
+			ready = false
+		}
+	}
+	if !ready {
+		return false
+	}
+	s.materials[id] = s.loadMaterial(sx, sz)
+	return true
+}
+
+func (s *fieldStream) prepareTerrainBatch(group terrainBatchKey, deadline time.Time) bool {
+	if s.terrainBatches[group] != nil {
+		return true
+	}
+	key := terrainAssetKey(group)
+	state := s.loader.request(key, group)
+	mat, ok := s.materials[group.section]
+	if !ok || state == nil || state.result == nil || !time.Now().Before(deadline) {
+		return false
+	}
+	cpu := state.result.terrain
+	state.result = nil
+	delete(s.loader.states, key)
+	if cpu == nil {
+		cpu = buildTerrainBatch(s.world, group)
+	}
+	s.terrainBatches[group] = &terrainBatch{mesh: s.assets.uploadMesh(cpu.vertices, cpu.indices, true), material: mat, cells: cpu.cells}
+	return true
+}
+
+func (s *fieldStream) advanceAsyncTerrain(deadline time.Time) bool {
+	if !s.hasTerrain() {
+		s.allTerrainResident = true
+		s.terrainPending = nil
+		return false
+	}
+	if len(s.mapTerrainBatches) == 0 {
+		s.indexTerrainBatches()
+	}
+	changed := false
+	if len(s.terrainPending) > 0 {
+		w := s.world
+		n := w.sectionsPerSide()
+		section := (w.side - 1) / n
+		sectionReady := make(map[int]bool, n*n)
+		batchReady := make(map[terrainBatchKey]bool, len(s.terrainPending))
+		var remaining []cellKey
+		for _, key := range s.terrainPending {
+			x0, z0 := key.x*terrainCellSamples, key.z*terrainCellSamples
+			x1, z1 := min(x0+terrainCellSamples, w.side-1), min(z0+terrainCellSamples, w.side-1)
+			ready := true
+			for sz := 0; sz < n; sz++ {
+				if z0 < 0 || max(z0, sz*section) >= min(z1, (sz+1)*section) {
+					continue
+				}
+				for sx := 0; sx < n; sx++ {
+					if x0 < 0 || max(x0, sx*section) >= min(x1, (sx+1)*section) {
+						continue
+					}
+					id := sz*n + sx
+					secOK, seenSec := sectionReady[id]
+					if !seenSec {
+						secOK = s.prepareTerrainSection(sx, sz)
+						sectionReady[id] = secOK
+					}
+					if !secOK {
+						ready = false
+					}
+					group := terrainBatchKey{key.x / terrainBatchCells, key.z / terrainBatchCells, id}
+					batOK, seenBat := batchReady[group]
+					if !seenBat {
+						batOK = s.prepareTerrainBatch(group, deadline)
+						batchReady[group] = batOK
+					}
+					if !batOK {
+						ready = false
+					}
+				}
+			}
+			if ready {
+				s.attachCellTerrain(key)
+				changed = true
+			} else {
+				remaining = append(remaining, key)
+			}
+		}
+		s.terrainPending = remaining
+	}
+	if len(s.terrainPending) == 0 && !s.allTerrainResident {
+		ready := true
+		n := s.world.sectionsPerSide()
+		for sz := 0; sz < n; sz++ {
+			for sx := 0; sx < n; sx++ {
+				if !s.prepareTerrainSection(sx, sz) {
+					ready = false
+				}
+			}
+		}
+		for _, group := range s.mapTerrainBatches {
+			if !s.prepareTerrainBatch(group, deadline) {
+				ready = false
+			}
+		}
+		if ready {
+			s.allTerrainResident = true
+		}
+	}
+	return changed
+}
+
+func (s *fieldStream) prepareCellObjects(key cellKey, deadline time.Time) bool {
+	ready := true
 	for _, id := range s.index[key] {
 		if !s.ensureModel(s.objects[id], deadline) {
 			ready = false

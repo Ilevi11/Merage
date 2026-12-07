@@ -24,7 +24,6 @@ func (s *Session) announceItemSkill(sk *db.SkillDef) {
 	s.reserveBasicAttack(now, s.speeds().attack)
 	s.lastSkillID = 0
 	s.pendingSkill = nil
-	s.autoAttack = false
 	s.commitAttackStop(now)
 	s.broadcastNear(buildSkillUseResult(packet.SkillUseNoTarget, 0, s.char.ID, s.char.ID, sk.SkillID, sk.SkillLevel, 0, 0, 0), "item skill release", true)
 }

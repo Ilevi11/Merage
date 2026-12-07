@@ -7,6 +7,7 @@ import (
 	"github.com/Spelunkern/Shaiya-GX/internal/data/sdata"
 	"github.com/Spelunkern/Shaiya-GX/internal/platform"
 	"github.com/Spelunkern/Shaiya-GX/internal/proto"
+	"github.com/Spelunkern/Shaiya-GX/internal/scene"
 	"github.com/Spelunkern/Shaiya-GX/internal/ui"
 )
 
@@ -74,5 +75,19 @@ func TestQuestTrackerKeepsUnknownMonsterRow(t *testing.T) {
 	def := sdata.Quest{EndType: 2, MobIDs: [2]uint16{9, 10}, MobCounts: [2]uint8{1, 2}}
 	if lines := a.questTrackerLines(def, proto.ActiveQuest{}); len(lines) != 2 || lines[0] != "" || lines[1] != "" {
 		t.Fatalf("unknown monsters must keep their rows: %q", lines)
+	}
+}
+
+func TestQuestTrackerShowsActualMobKillsAndGoal(t *testing.T) {
+	a := trackerTestApp()
+	a.assets = scene.NewAssets(questMonsterArchive(t))
+	def := sdata.Quest{EndType: 2, MobIDs: [2]uint16{1, 2}, MobCounts: [2]uint8{5, 3}}
+	for _, have := range []uint8{0, 5, 25} {
+		rows := a.questTrackerLines(def, proto.ActiveQuest{Counters: [3]uint8{have, 2}})
+		wantFirst := fmt.Sprintf("Prowler %s : %d/5", ui.Tr(439), have)
+		wantSecond := fmt.Sprintf("Scout %s : 2/3", ui.Tr(439))
+		if len(rows) != 2 || rows[0] != wantFirst || rows[1] != wantSecond {
+			t.Fatalf("mob rows = %q, want %q and %q", rows, wantFirst, wantSecond)
+		}
 	}
 }

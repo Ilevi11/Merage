@@ -240,6 +240,7 @@ func (a *App) selectActorWith(build func(scene.Appearance) (*scene.Character, er
 	ch := a.chars.Chars[sel]
 	ap := a.appearance(ch)
 	if a.actor != nil && a.actorID == ch.ID && a.actorAppearance == ap {
+		deletionGhost(a.actor, ch.PendingDelete) // a restore turns it solid again
 		return a.actor
 	}
 	c, err := build(ap)
@@ -250,6 +251,7 @@ func (a *App) selectActorWith(build func(scene.Appearance) (*scene.Character, er
 		return nil
 	}
 	c.PlayAction(19, false) // 0x46b020: selection entrance, followed by idle.
+	deletionGhost(c, ch.PendingDelete)
 	for f := range a.assets.Missing {
 		log.Printf("character %s: missing %s", ch.Name, f)
 		delete(a.assets.Missing, f)
@@ -275,4 +277,15 @@ func (a *App) loginBackdrop() *scene.LoginScene {
 		a.login3 = ls
 	}
 	return a.login3
+}
+
+// deletionGhost draws a character waiting for deletion as a spirit:
+// 0x46b1e6..0x46b1ed gives its preview the dead player's state 2 (+0x285),
+// which 0x414fb0 draws translucent.
+func deletionGhost(c *scene.Character, pending bool) {
+	if pending {
+		c.Concealed, c.FadeOpacity = true, render.GhostOpacity
+		return
+	}
+	c.Concealed, c.FadeOpacity = false, 0
 }

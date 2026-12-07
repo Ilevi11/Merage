@@ -7,6 +7,7 @@ import (
 	"github.com/Spelunkern/Shaiya-GX/internal/proto"
 	"github.com/Spelunkern/Shaiya-GX/internal/render"
 	"github.com/Spelunkern/Shaiya-GX/internal/ui"
+	"slices"
 	"testing"
 )
 
@@ -106,6 +107,21 @@ func TestBottomOptionsButtonToggles(t *testing.T) {
 	}
 }
 
+func TestOptionsOpenLetsWorldClickThroughOnce(t *testing.T) {
+	a := inputApp()
+	a.screen = screenWorld
+	a.openGameMenu()
+
+	press := platform.Input{MouseX: 10, MouseY: 400, Pressed: true, MouseDown: true}
+	if !a.worldControls(&press, 1024, 768).Clicked {
+		t.Fatal("world press did not produce a click")
+	}
+	release := platform.Input{MouseX: press.MouseX, MouseY: press.MouseY, Clicked: true}
+	if a.worldControls(&release, 1024, 768).Clicked {
+		t.Fatal("release produced a second world click")
+	}
+}
+
 func TestOpenInventoryAllowsWorldKeysAndActionBar(t *testing.T) {
 	a := inputApp()
 	a.inventory.open = true
@@ -114,13 +130,14 @@ func TestOpenInventoryAllowsWorldKeysAndActionBar(t *testing.T) {
 	if !controls.HasKey(platform.KeyTab) || len(controls.Chars) != 1 {
 		t.Fatal("inventory swallowed target/attack controls")
 	}
-	in.Chars = []rune{'1'}
+	in.Chars = []rune{'&'}
+	in.Actions = []int{0}
 	in.Keys = nil
 	controls = a.worldControls(&in, 1024, 768)
 	if len(controls.Chars) != 0 {
 		t.Fatal("action bar was not handled while inventory was open")
 	}
-	in.Chars = nil
+	in.Chars, in.Actions = nil, nil
 	in.Keys = []platform.Key{platform.KeyEscape}
 	controls = a.worldControls(&in, 1024, 768)
 	if a.inventory.open || controls.HasKey(platform.KeyEscape) {
@@ -277,7 +294,7 @@ func TestTradeQuantityCapturesBarKeysAndRejectsChangedItem(t *testing.T) {
 	a.shop.quantity = &tradeQuantity{npcID: 42, source: source, item: it}
 	a.quantityUI.Open(400, 300, 1024, 768, 3)
 	a.worldControls(&platform.Input{Pressed: true, MouseDown: true, MouseX: a.quantityUI.X + 30, MouseY: a.quantityUI.Y + 40}, 1024, 768)
-	typed := a.worldControls(&platform.Input{Chars: []rune{'2'}, KeypadChars: "2", Actions: []int{11}}, 1024, 768)
+	typed := a.worldControls(&platform.Input{Chars: []rune{'2'}, Actions: []int{11}}, 1024, 768)
 	if a.quantityUI.Value() != 2 || len(typed.Actions) != 0 {
 		t.Fatal("keypad digit did not edit the sale quantity or leaked to the action bar")
 	}
@@ -300,7 +317,7 @@ func TestDropQuantityConsumesKeypadDigit(t *testing.T) {
 	a.drop = itemDrop{active: true, stack: true, source: key, item: item}
 	a.quantityUI.Open(400, 300, 1024, 768, 5)
 	a.worldControls(&platform.Input{Pressed: true, MouseDown: true, MouseX: a.quantityUI.X + 30, MouseY: a.quantityUI.Y + 40}, 1024, 768)
-	in := &platform.Input{Chars: []rune{'3'}, KeypadChars: "3", Actions: []int{12}}
+	in := &platform.Input{Chars: []rune{'3'}, Actions: []int{12}}
 	if controls := a.worldControls(in, 1024, 768); a.quantityUI.Value() != 3 || len(controls.Actions) != 0 {
 		t.Fatal("keypad digit did not edit the drop quantity or leaked to the action bar")
 	}
@@ -396,5 +413,210 @@ func TestEquippedItemCannotBeDroppedOutsideInventory(t *testing.T) {
 	a.dropReleased(&platform.Input{Clicked: true, MouseX: 100, MouseY: 100}, 1024, 768, false)
 	if a.drop.candidate != nil || a.drop.active {
 		t.Fatal("dropReleased opened drop prompt for an equipped item")
+	}
+}
+
+// The wheel zooms the camera over windows and HUD elements that do not use it;
+// windows that scroll with it keep it.
+func TestWheelZoomsCameraOverWindowsThatDoNotScroll(t *testing.T) {
+	a := inputApp()
+	a.msg = chatTestMessages
+	a.inventory.open = true
+	a.inventoryUI.Position.Move(270, 0, 1024, 768, ui.InventoryWidth, ui.InventoryHeight)
+	controls := a.worldControls(&platform.Input{MouseX: 300, MouseY: 40, Wheel: -120, Down: "W"}, 1024, 768)
+	if controls.Wheel != -120 || controls.Down != "W" {
+		t.Fatal("wheel over the inventory did not zoom the camera", controls.Wheel)
+	}
+	controls = a.worldControls(&platform.Input{MouseX: 40, MouseY: ui.ChatOrigin(768) + 130, Wheel: 120}, 1024, 768)
+	if controls.Wheel != 0 {
+		t.Fatal("wheel over the chat history zoomed the camera")
+	}
+	a.inventory.open = false
+	bx, by := a.actionBar.Origin(0, 1024, 768)
+	controls = a.worldControls(&platform.Input{MouseX: bx + 20, MouseY: by + 10, Wheel: 120}, 1024, 768)
+	if !a.skills.barPointer || controls.Wheel != 120 {
+		t.Fatal("wheel over the skill bar did not zoom the camera", a.skills.barPointer, controls.Wheel)
+	}
+	if len(wheelZoomPanels) != len(rightDragWindows) {
+		t.Fatal("panel tables out of step", len(wheelZoomPanels), len(rightDragWindows))
+	}
+}
+
+// The personal window last opened or clicked is drawn on top and owns the
+// pointer where it overlaps another one.
+func TestPersonalWindowFocusOrder(t *testing.T) {
+	a := inputApp()
+	a.status.open, a.inventory.open = true, true
+	a.statusUI.Position.Move(300, 100, 1024, 768, ui.StatusWidth, ui.StatusHeight)
+	a.inventoryUI.Position.Move(320, 120, 1024, 768, ui.InventoryWidth, ui.InventoryHeight)
+	if top := a.topPersonalAt(340, 140, 1024, 768); top != personalStatus {
+		t.Fatal("status should start above inventory", top)
+	}
+	a.raisePersonal(personalInventory)
+	if top := a.topPersonalAt(340, 140, 1024, 768); top != personalInventory {
+		t.Fatal("raised inventory is not on top", top)
+	}
+	if order := *a.personalStack(); order[stackedWindows-1] != personalInventory {
+		t.Fatal("stack order", order)
+	}
+	a.worldControls(&platform.Input{MouseX: 340, MouseY: 140, Pressed: true, MouseDown: true}, 1024, 768)
+	if owner := a.windowDrag.position; owner != nil && owner != &a.inventoryUI.Position || owner == nil && a.wv.uiLeft != 14 { // updateInventory
+		t.Fatal("press in the overlap did not go to the inventory", a.wv.uiLeft)
+	}
+	a.worldControls(&platform.Input{MouseX: 340, MouseY: 140, Clicked: true}, 1024, 768)
+
+	// Clicking the status window where it is not covered brings it back up.
+	sx, sy := a.statusUI.Origin(1024, 768)
+	a.worldControls(&platform.Input{MouseX: sx + 5, MouseY: sy + 5, Pressed: true, MouseDown: true}, 1024, 768)
+	if top := a.topPersonalAt(340, 140, 1024, 768); top != personalStatus {
+		t.Fatal("clicked status did not come to the front", top)
+	}
+
+	// Opening and grabbing both bring an entry to the front and shift the
+	// ones that were in front of it back one place.
+	before := *a.personalStack()
+	a.raisePersonal(personalSkills)
+	after := *a.personalStack()
+	if after[stackedWindows-1] != personalSkills {
+		t.Fatal("raised skills are not in front", after)
+	}
+	var rest []uint8
+	for _, id := range before {
+		if id != personalSkills {
+			rest = append(rest, id)
+		}
+	}
+	if !slices.Equal(rest, after[:stackedWindows-1]) {
+		t.Fatal("the others did not keep their order", before, after)
+	}
+}
+
+// The options and party windows share the order; the options window only
+// takes the pointer where it is in front.
+func TestOptionsAndPartyShareFocusOrder(t *testing.T) {
+	a := inputApp()
+	a.screen = screenWorld
+	a.openGameMenu()
+	if order := *a.personalStack(); order[stackedWindows-1] != personalOptions {
+		t.Fatal("opened options are not in front", order)
+	}
+	mx, my := a.gameMenu.Origin(1024, 768)
+	a.inventory.open = true
+	a.inventoryUI.Position.Move(mx, my, 1024, 768, ui.InventoryWidth, ui.InventoryHeight)
+	if !a.menuBlocksPointer(mx+5, my+5, 1024, 768) {
+		t.Fatal("options in front do not take the pointer")
+	}
+	a.raisePersonal(personalInventory)
+	if a.menuBlocksPointer(mx+5, my+5, 1024, 768) {
+		t.Fatal("options behind the inventory still take the pointer")
+	}
+	if top := a.topPersonalAt(mx+5, my+5, 1024, 768); top != personalInventory {
+		t.Fatal("inventory is not in front of the options", top)
+	}
+	order := *a.personalStack()
+	if slices.Index(order[:], personalParty) > slices.Index(order[:], layerMinimap) {
+		t.Fatal("the party list should start behind the minimap", order)
+	}
+}
+
+// Screen pieces share the windows' order: they start behind the windows and
+// come in front when grabbed, and the skill bars keep their own places.
+func TestScreenPiecesShareFocusOrder(t *testing.T) {
+	a := inputApp()
+	a.inventory.open = true
+	qx, qy := ui.QuickPotionOrigin(a.quickPotions.Position, 1024, 768)
+	a.inventoryUI.Position.Move(qx-10, qy-300, 1024, 768, ui.InventoryWidth, ui.InventoryHeight)
+	px, py := qx+5, qy+5
+	if top := a.topPersonalAt(px, py, 1024, 768); top != personalInventory {
+		t.Fatal("windows should start in front of the quick potions", top)
+	}
+	if !a.barCovered(&platform.Input{MouseX: px, MouseY: py}, 1024, 768) {
+		t.Fatal("the inventory in front does not cover the quick potions")
+	}
+	a.focusPersonal(layerQuickPotions)
+	if top := a.topPersonalAt(px, py, 1024, 768); top != layerQuickPotions {
+		t.Fatal("grabbed quick potions are not in front", top)
+	}
+	if a.barCovered(&platform.Input{MouseX: px, MouseY: py}, 1024, 768) {
+		t.Fatal("the inventory behind still covers the quick potions")
+	}
+	before := *a.personalStack()
+	a.raisePersonal(personalSkills)
+	for i, id := range *a.personalStack() {
+		if id >= layerBar0 && id <= layerBar2 && before[i] != id {
+			t.Fatal("raising the skill book moved a skill bar", *a.personalStack())
+		}
+	}
+}
+
+// The guild window shares the stacking order with the personal windows.
+func TestGuildWindowSharesFocusOrder(t *testing.T) {
+	a := inputApp()
+	guild, err := ui.NewGuildPanel(inputTextures{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	a.guildUI = guild
+	a.guild.open, a.inventory.open = true, true
+	a.guildUI.Position.Move(300, 100, 1024, 768, ui.GuildWidth, ui.GuildHeight)
+	a.inventoryUI.Position.Move(320, 120, 1024, 768, ui.InventoryWidth, ui.InventoryHeight)
+	if top := a.topPersonalAt(340, 140, 1024, 768); top != personalGuild {
+		t.Fatal("guild should start above inventory", top)
+	}
+	a.focusPersonal(personalInventory)
+	if top := a.topPersonalAt(340, 140, 1024, 768); top != personalInventory {
+		t.Fatal("clicked inventory is not above the guild", top)
+	}
+	a.guild.open = false
+	a.toggleGuild()
+	if top := a.topPersonalAt(340, 140, 1024, 768); top != personalGuild {
+		t.Fatal("reopened guild is not on top", top)
+	}
+}
+
+func TestStackedWindowBlocksTradeAndWagerDrops(t *testing.T) {
+	for _, name := range []string{"exchange", "duel"} {
+		t.Run(name, func(t *testing.T) {
+			const w, h = 1024, 768
+			a := inputApp()
+			a.guildUI, _ = ui.NewGuildPanel(inputTextures{})
+			var panel *ui.ExchangePanel
+			var drop func(*platform.Input, int, int) bool
+			var quantity func() *exchangeQuantity
+			if name == "exchange" {
+				a.exchangeUI, _ = ui.NewExchangePanel(inputTextures{})
+				a.state.Exchange.Active = true
+				panel, drop = a.exchangeUI, a.updateExchangeDrag
+				quantity = func() *exchangeQuantity { return a.exchange.quantity }
+			} else {
+				a.duelUI, _ = ui.NewDuelPanel(inputTextures{})
+				a.state.Duel.Phase = game.DuelWager
+				panel, drop = a.duelUI, a.updateDuelDrag
+				quantity = func() *exchangeQuantity { return a.duel.quantity }
+			}
+
+			source := [2]uint8{1, 1}
+			a.inventory.source, a.inventory.dragging = source, true
+			a.state.Inventory[source] = proto.InventoryItem{Type: 25, Count: 2}
+			x, y := panel.Origin(w, h)
+			sx, sy, _ := ui.ExchangeCell(0, 0)
+			in := &platform.Input{MouseX: x + sx + 5, MouseY: y + sy + 5, Clicked: true}
+			a.guild.open = true
+			a.guildUI.Position.Move(in.MouseX-10, in.MouseY-10, w, h, ui.GuildWidth, ui.GuildHeight)
+			if top := a.topPersonalAt(in.MouseX, in.MouseY, w, h); top != personalGuild {
+				t.Fatalf("guild does not cover the drop point, top = %d", top)
+			}
+			if drop(in, w, h) || !a.inventory.dragging || quantity() != nil {
+				t.Fatal("covered drop was captured by the offer behind the guild")
+			}
+
+			a.guild.open = false
+			if !drop(in, w, h) || a.inventory.dragging {
+				t.Fatal("uncovered drop did not reach the offer")
+			}
+			if q := quantity(); q == nil || q.source != source || q.slot != 0 {
+				t.Fatalf("drop did not open quantity selection for the offer: %+v", q)
+			}
+		})
 	}
 }

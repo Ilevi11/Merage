@@ -89,13 +89,10 @@ func (a *App) updateBlacksmith(in *platform.Input, w, h int) bool {
 	if !busy && in.Clicked && !a.inventory.dragging {
 		if a.blacksmithUI.Mode == ui.ForgeLapis && v.selected[0] {
 			it := a.state.Inventory[v.keys[0]]
-			for i, g := range it.Gems {
-				sx, sy := x+270+i*39, y+206
-				if g != 0 && in.MouseX >= sx && in.MouseX < sx+32 && in.MouseY >= sy && in.MouseY < sy+32 {
-					v.extractSlot = i
-					v.quote = forgeQuoteView{}
-					return true
-				}
+			if i := ui.LapisSocketAt(in.MouseX-x, in.MouseY-y); i >= 0 && it.Gems[i] != 0 {
+				v.extractSlot = i
+				v.quote = forgeQuoteView{}
+				return true
 			}
 		}
 		if slot := a.blacksmithUI.Hit(in.MouseX-x, in.MouseY-y); slot >= 0 && v.selected[slot] {
@@ -128,7 +125,7 @@ func (a *App) updateBlacksmithDrag(in *platform.Input, w, h int) bool {
 	if !a.blacksmithOpen() || !a.inventory.dragging || !a.inventory.selected || !in.Clicked || a.shop.pending || a.inventory.pending {
 		return false
 	}
-	if a.wv != nil && a.wv.mapView.full {
+	if a.fullMapAt(in.MouseX, in.MouseY, w, h) {
 		return false
 	}
 	if a.inventory.open && a.inventoryUI != nil {
@@ -178,16 +175,21 @@ func (a *App) updateBlacksmithDrag(in *platform.Input, w, h int) bool {
 		}
 	}
 	x, y := a.blacksmithUI.Origin(w, h)
-	slot := a.blacksmithUI.Hit(in.MouseX-x, in.MouseY-y)
+	key := a.inventory.source
+	item, ok := a.state.Inventory[key]
+	rx, ry := in.MouseX-x, in.MouseY-y
+	slot := a.blacksmithUI.Hit(rx, ry)
+	if a.blacksmithUI.Mode == ui.ForgeLapis && item.Type == 30 && ui.LapisSocketAt(rx, ry) >= 0 {
+		slot = 1 // The server links into the first free socket of the selected item.
+	}
 	if slot < 0 {
 		return false
 	}
-	key := a.inventory.source
-	item, ok := a.state.Inventory[key]
 	if ok {
+		a.syncBlacksmithItems()
 		a.placeBlacksmithItem(slot, key, item)
 	}
-	a.inventory.dragging, a.inventory.selected = false, false
+	a.inventory.cancelItemPointer()
 	return true
 }
 
@@ -268,7 +270,8 @@ func (a *App) drawBlacksmith(w, h int, name, welcome string) {
 			}
 		}
 		for i := 0; i < 6; i++ {
-			sx, sy := x+270+i*39, y+206
+			sx, sy := ui.LapisSocket(i)
+			sx, sy = x+sx, y+sy
 			if i >= sockets {
 				a.sprites.Draw(a.white, float32(sx), float32(sy), 32, 32, 0, 0, 1, 1, [4]float32{1, 0, 0, .35})
 			} else if gems[i] != 0 {

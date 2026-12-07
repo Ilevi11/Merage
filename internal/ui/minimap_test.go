@@ -3,6 +3,8 @@ package ui
 import (
 	"math"
 	"testing"
+
+	"github.com/Spelunkern/Shaiya-GX/internal/render"
 )
 
 func TestMinimapProjectionAndClampedCrop(t *testing.T) {
@@ -61,5 +63,34 @@ func TestCharacterCoordinatesIncludeActualElevation(t *testing.T) {
 	}
 	if got := CharacterCoordinates(120, -3.25, 400); got != "X: 120  Y: -3.25  Z: 400" {
 		t.Fatal(got)
+	}
+}
+
+type minimapMarkerDraw struct {
+	render.QuadDrawer
+	textures  []*render.Texture
+	positions [][2]float32
+}
+
+func (d *minimapMarkerDraw) Draw(texture *render.Texture, x, y, _, _, _, _, _, _ float32, _ [4]float32) {
+	d.textures = append(d.textures, texture)
+	d.positions = append(d.positions, [2]float32{x, y})
+}
+
+func TestExpandedMinimapKeepsQuestNPCsAtViewportEdges(t *testing.T) {
+	m := Minimap{questStart: &render.Texture{}, questEnd: &render.Texture{}}
+	crop := UV{U0: .25, V0: .25, U1: .75, V1: .75}
+	markers := []MapMarker{
+		{U: .25, V: .25, Kind: MapQuestStart},
+		{U: .75, V: .75, Kind: MapQuestEnd},
+		{U: .249, V: .5, Kind: MapQuestEnd},
+	}
+	draw := &minimapMarkerDraw{}
+	m.drawMarkers(draw, markers, crop, 10, 20, 512, 12, false)
+	if len(draw.textures) != 2 || draw.textures[0] != m.questStart || draw.textures[1] != m.questEnd {
+		t.Fatalf("wrong NPC markers drawn: %v", draw.textures)
+	}
+	if draw.positions[0] != [2]float32{10, 20} || draw.positions[1] != [2]float32{510, 520} {
+		t.Fatalf("NPC marker artwork extends beyond the map: %v", draw.positions)
 	}
 }

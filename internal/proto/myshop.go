@@ -29,7 +29,7 @@ const (
 	MyShopTitleMax   = 60
 	MyShopTitleBytes = 120
 	MyShopReach      = 10
-	MyShopPriceMax   = 4_000_000_000
+	MyShopPriceMax   = MoneyCap
 )
 
 const (

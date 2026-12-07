@@ -21,7 +21,7 @@ func characterSlotPath(cfg Config, serverID uint8, accountID uint32) string {
 func (a *App) refreshCharacterRoster() {
 	if a.restoreCharacterSlot {
 		a.restoreCharacterSlot = false
-		a.chars.Selected = -1
+		a.chars.ResetSelection()
 		if data, err := os.ReadFile(a.characterSlotFile); err == nil {
 			slot, err := strconv.ParseUint(string(data), 10, 8)
 			if err == nil && slot < uint64(len(a.chars.Chars)) {
@@ -30,7 +30,6 @@ func (a *App) refreshCharacterRoster() {
 				}
 			}
 		}
-		a.chars.Navigation.Reset()
 	}
 	a.chars.SetChars(a.state.Slots)
 }

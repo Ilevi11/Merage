@@ -32,6 +32,17 @@ func (a *App) openGameMenu() {
 	a.gameMenu.CharSelect = a.screen != screenWorld
 	a.gameMenu.Open(ui.MenuMain)
 	a.tooltip = nil
+	a.raisePersonal(personalOptions)
+}
+
+// toggleCharacterOptions is the Options button of the character window: it
+// opens the options window and, pressed again while it is open, closes it.
+func (a *App) toggleCharacterOptions(in *platform.Input) {
+	if a.menuOpen {
+		a.closeGameMenu(in)
+		return
+	}
+	a.openGameMenu()
 }
 
 func (a *App) closeGameMenu(in *platform.Input) {
@@ -51,7 +62,14 @@ func (a *App) menuBlocksPointer(x, y, w, h int) bool {
 	}
 	left, top := a.gameMenu.Origin(w, h)
 	width, height := a.gameMenu.Size()
-	return x >= left && x < left+width && y >= top && y < top+height
+	return x >= left && x < left+width && y >= top && y < top+height && a.optionsInFront(x, y, w, h)
+}
+
+// optionsInFront reports whether no other stacked window is in front of the
+// options window at the point.
+func (a *App) optionsInFront(x, y, w, h int) bool {
+	top := a.topPersonalAt(x, y, w, h)
+	return top < 0 || top == personalOptions
 }
 
 // Options is an ordinary window. It owns pointer gestures started inside it,
@@ -63,10 +81,11 @@ func (a *App) gameMenuControls(in *platform.Input, w, h int) (platform.Input, bo
 	modal := a.menuPending || a.menuConfirm != nil && a.menuConfirm.Visible
 	width, height := a.gameMenu.Size()
 	x, y := a.gameMenu.Origin(w, h)
-	over := pointInside(in, x, y, width, height)
+	over := pointInside(in, x, y, width, height) && a.optionsInFront(in.MouseX, in.MouseY, w, h)
 	v := a.wv
 	if in.Pressed && over {
 		v.uiLeft = -3
+		a.focusPersonal(personalOptions)
 	}
 	if in.RightPressed || !in.RightDown {
 		v.menuRight = in.RightPressed && in.RightDown && over
@@ -151,6 +170,14 @@ func (a *App) updateGameMenu(in *platform.Input, w, h int) {
 		return
 	}
 	if !a.gameMenu.BindingCapture() && hasChar(in, 'o') {
+		// Like Esc, the options key leaves a settings page for the main
+		// options menu, discarding unsaved changes, and only closes the
+		// window from there.
+		if a.gameMenu.Page != ui.MenuMain {
+			a.gameMenu.DiscardPage()
+			a.applyClientSettings()
+			return
+		}
 		a.closeGameMenu(in)
 		return
 	}

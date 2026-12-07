@@ -64,7 +64,7 @@ administration tools, not required for ordinary account creation.
 
 ## Run the client
 
-Download the [complete gx-v0.1.29 portable](https://drive.google.com/file/d/1uy0iWOL5JVDF3PJxOGpfDpY7dlAexLSK/view?usp=sharing) from Drive and extract it. Start `Server/Start GX Server.bat` (Windows) or `Server/Start GX Server.sh` (Linux), enter `start server`, then open the client for your system in `Client/`. Keep `Client/data/` beside the clients. To update an existing installation using the GitHub binaries, follow the [binary update instructions](client-portable.md#updating-existing-client-data).
+Download the [complete gx-v0.1.32 portable](https://drive.google.com/file/d/1DzgA49oN1a1FeUOtninwYuB8TAJRwc7y/view?usp=sharing) from Drive and extract it. Start `Server/Start GX Server.bat` (Windows) or `Server/Start GX Server.sh` (Linux), enter `start server`, then open the client for your system in `Client/`. Keep `Client/data/` beside the clients. To update an existing installation using the GitHub binaries, follow the [binary update instructions](client-portable.md#updating-existing-client-data).
 The game discovers its data automatically; no build tools or data conversion are needed.
 
 See [portable client requirements and updates](client-portable.md). GitHub releases provide executable updates without data. Developers can instead [build from source](building.md) and [import their compatible archives](data-formats.md); keep game data outside Git. Do not use the original `Game.exe` to run GX.
@@ -107,12 +107,14 @@ Sign in, select the server, choose/create your character and enter the world. GX
 
 Click a target once to select it. Click the selected target again to interact or attack. Choose **Keys** or **Extra Hotkey** in Options to change gameplay bindings.
 
-Inventory: left-click uses an item, right-click equips/replaces it, drag moves it. Supported window headers and action bars are draggable. Escape closes the active panel first. Chat uses `!name message` for whisper, `@message` for party, `#message` for guild and `$message` for trade. Settings are kept in the user's configuration directory; passwords are not saved by the graphical client.
+Click-to-move can attach to a ladder. Attaching clears the previous destination and its marker. Use **W** and **S** to climb or descend.
+
+Inventory: left-click uses an item, right-click equips/replaces it, drag moves it. Supported window headers and action bars are draggable. Escape closes the active panel first. Chat uses `! name message` for Whisper, `@ message` for Party, `# message` for Guild, `$ message` for Trade and `~ message` for Area. Settings are kept in the user's configuration directory; passwords are not saved by the graphical client.
 
 ## If startup fails
 
 - No login/world ON: read the end of the server logs. Check that `build/` and `data/` are still together and the folder is writable.
 - Address already in use: another instance is using 31000 or 31010. Reuse it or stop it through its own control app; do not kill unrelated game sessions.
-- Client graphics initialization fails. Check the client log and verify that the GPU driver supports Vulkan 1.3 with dynamic rendering and synchronization2. On Windows builds from the current source, you can also select Direct3D 11 with `RENDERER=DX11` under `[GX]` in `CONFIG.INI`.
+- Client graphics initialization fails. Check the client log for the APIs attempted at startup. Set `RENDERER=OPENGL` under `[GX]` in `CONFIG.INI` to try OpenGL 3.3 Core directly. Windows also supports `RENDERER=DX11`.
 - Login succeeds but world fails: check the advertised world address, world port and firewall. See [LAN configuration](server.md#lan-connections).
 - Changes appear missing: confirm which `runtime/rapture.sqlite` is being used. Extracting a new folder creates a different independent runtime. Preserve your old runtime when updating.

@@ -124,9 +124,8 @@ func (l *Login) Update(in *platform.Input, w, h int, dt float64) LoginAction {
 			act = LoginSubmit
 		}
 	}
-	if in.HasKey(platform.KeyEscape) {
-		act = LoginQuit
-	}
+	// Escape does nothing here: the login logic (0x4bd680) only reads Tab,
+	// Backspace, Enter and F2; only the Cancel button leaves the game.
 	return act
 }
 

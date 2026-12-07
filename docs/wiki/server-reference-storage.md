@@ -150,7 +150,7 @@ Direct GX dependencies: `server/internal/config`.
 | [`Character`](../../server/internal/db/chars.go#L16)<br>`type Character` | Character mirrors PS_GameData.dbo.Chars. CurrentHP/MP/SP are base values (see world.CharacterStats); Chars.HP/MP/SP store them. |
 | [`NewCharacter`](../../server/internal/db/chars.go#L41)<br>`type NewCharacter` | NewCharacter is a character to create: the client's request plus the starting stats, pools and position the world server derives for it. |
 | [`DeleteWindow`](../../server/internal/db/chars.go#L51)<br>`const DeleteWindow = 2 * time.Hour` | DeleteWindow is how long a deleted character stays restorable. |
-| [`MoneyCap`](../../server/internal/db/chars.go#L54)<br>`const MoneyCap = 4_000_000_000` | MoneyCap keeps gold within the signed Money column's bit pattern. |
+| [`MoneyCap`](../../server/internal/db/chars.go#L55)<br>`const MoneyCap = proto.MoneyCap` | MoneyCap is the maximum character gold balance. |
 | [`BaseStatCap`](../../server/internal/db/chars.go#L58)<br>`const BaseStatCap = 32000` | BaseStatCap is the configured character base-stat limit, within the signed smallint character columns and SaveCharacter parameters. |
 | [`u16`](../../server/internal/db/chars.go#L60)<br>`func u16(v int64) uint16` | See the source definition and the subsystem ownership contract. |
 | [`CharactersForAccount`](../../server/internal/db/chars.go#L64)<br>`func CharactersForAccount(userUID uint32) ([]Character, error)` | CharactersForAccount lists live characters (usp_Read_Chars_R) plus those deleted within DeleteWindow, flagged PendingDelete. |

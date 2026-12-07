@@ -6,6 +6,7 @@ import (
 	"github.com/Spelunkern/Shaiya-GX/internal/gm"
 	"slices"
 	"strings"
+	"unicode"
 
 	"github.com/Spelunkern/Shaiya-GX/internal/game"
 	"github.com/Spelunkern/Shaiya-GX/internal/platform"
@@ -33,7 +34,7 @@ func (a *App) updateChat(in *platform.Input) bool {
 		}{
 			{platform.KeyChatWhisper, 5}, {platform.KeyChatParty, proto.ChannelParty},
 			{platform.KeyChatGuild, proto.ChannelGuild}, {platform.KeyChatTrade, proto.ChannelTrade},
-			{platform.KeyChatArea, proto.ChannelShout},
+			{platform.KeyChatArea, proto.ChannelArea},
 		} {
 			if in.HasKey(shortcut.key) {
 				if !a.chatOpen {
@@ -163,18 +164,8 @@ func (a *App) updateChat(in *platform.Input) bool {
 			if channelCommand {
 				channel = selectedChannel
 			}
-			if !channelCommand && text != "" {
-				switch text[0] {
-				case '@':
-					channel = proto.ChannelParty
-					text = strings.TrimSpace(text[1:])
-				case '#':
-					channel = proto.ChannelGuild
-					text = strings.TrimSpace(text[1:])
-				case '$':
-					channel = proto.ChannelTrade
-					text = strings.TrimSpace(text[1:])
-				}
+			if !channelCommand {
+				channel, text = chatPrefix(channel, strings.TrimLeftFunc(a.chatInput.Text, unicode.IsSpace))
 			}
 			if text == "" && len(slots) == 0 {
 				a.chatOpen = false
@@ -243,6 +234,31 @@ func chatBody(text string, linked bool) string {
 		return " "
 	}
 	return text
+}
+
+// EP5.4 matches the two-byte Area prefix "~ ". Party, Guild and Trade also
+// accept the compact syntax previously documented by GX.
+func chatPrefix(channel uint8, text string) (uint8, string) {
+	if text == "" {
+		return channel, text
+	}
+	switch text[0] {
+	case '@':
+		channel = proto.ChannelParty
+	case '#':
+		channel = proto.ChannelGuild
+	case '$':
+		channel = proto.ChannelTrade
+	case '~':
+		body, ok := strings.CutPrefix(text, "~ ")
+		if !ok {
+			return channel, strings.TrimSpace(text)
+		}
+		return proto.ChannelArea, strings.TrimSpace(body)
+	default:
+		return channel, strings.TrimSpace(text)
+	}
+	return channel, strings.TrimSpace(text[1:])
 }
 
 func whisperCommand(text string, linked ...bool) ([]byte, bool) {
@@ -367,7 +383,7 @@ func chatEntry(messages text.SysMsg, c game.ChatLine) ui.ChatEntry {
 // composer owns keyboard input.
 func chatWorldInput(in platform.Input) platform.Input {
 	in.Chars, in.Keys, in.Actions = nil, nil, nil
-	in.Down, in.Released, in.KeypadChars = "", "", ""
+	in.Down, in.Released = "", ""
 	in.Space, in.Shift, in.ActionHeld = false, false, 0
 	return in
 }
@@ -407,7 +423,10 @@ func (a *App) chatFont() *ui.Font {
 // Phoenix aliases take precedence over delivery-only diagnostic commands.
 func phoenixChannelCommand(value string) (uint8, string, bool) {
 	command, body, _ := strings.Cut(value, " ")
-	channels := map[string]uint8{"/s": 0, "/say": 0, "/p": 3, "/party": 3, "/g": 2, "/guild": 2, "/1": 4, "/area": 4, "/shout": 4, "/2": 1, "/trade": 1}
+	channels := map[string]uint8{"/s": proto.ChannelNormal, "/say": proto.ChannelNormal,
+		"/p": proto.ChannelParty, "/party": proto.ChannelParty, "/g": proto.ChannelGuild, "/guild": proto.ChannelGuild,
+		"/1": proto.ChannelArea, "/area": proto.ChannelArea, "/shout": proto.ChannelShout,
+		"/2": proto.ChannelTrade, "/trade": proto.ChannelTrade}
 	if strings.EqualFold(command, "/party") && isPartyInviteName(body) {
 		return 0, "", false // /party <name> invites; /party with text is still party chat
 	}

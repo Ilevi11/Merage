@@ -6,9 +6,11 @@ import (
 	"fmt"
 	"sync/atomic"
 	"testing"
+	"time"
 
 	"github.com/Spelunkern/Shaiya-GX/server/internal/db"
 	"github.com/Spelunkern/Shaiya-GX/server/internal/packet"
+	"github.com/Spelunkern/Shaiya-GX/server/internal/world"
 )
 
 var protocolFixtureID atomic.Uint32
@@ -65,4 +67,16 @@ func selectProtocolCharacter(t *testing.T, id, uid uint32) (*client, map[packet.
 	wire.write(msg(packet.CharacterEnteredMap))
 	wire.until(packet.CharacterMove, seen)
 	return wire, seen
+}
+
+// Abrupt transport closes leave the character in the world until the disconnect hold ends.
+func waitForProtocolCharacterExit(t *testing.T, id uint32) {
+	t.Helper()
+	deadline := time.Now().Add(15 * time.Second)
+	for world.FindPlayerByID(id) != nil {
+		if time.Now().After(deadline) {
+			t.Fatalf("character %d remained in the world after disconnect", id)
+		}
+		time.Sleep(25 * time.Millisecond)
+	}
 }

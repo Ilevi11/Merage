@@ -20,12 +20,11 @@ func TestBindingsRemapMovementPanelAndExtraBar(t *testing.T) {
 		keyReleases: []PhysicalKey{glfw.KeyJ},
 		heldKeys:    bindingKeyBit(glfw.KeyW) | bindingKeyBit(glfw.KeyJ) | bindingKeyBit(glfw.KeyT),
 		ActionHeld:  1<<10 | 1<<20,
-		Actions:     []int{10, 20},
-		KeypadChars: "1",
+		Actions:     []int{0, 10, 20},
 	}
 	got := in.WithBindings(bindings)
-	if got.Down != "W" || got.Released != "W" || string(got.Chars) != "t" || got.KeypadChars != "" ||
-		got.ActionHeld != 1<<10|1<<20 || len(got.Actions) != 2 || got.Actions[0] != 20 || got.Actions[1] != 10 {
+	if got.Down != "W" || got.Released != "W" || string(got.Chars) != "t" ||
+		got.ActionHeld != 1<<10|1<<20 || len(got.Actions) != 3 || got.Actions[0] != 0 || got.Actions[1] != 20 || got.Actions[2] != 10 {
 		t.Fatalf("wrong mapped gameplay input: %+v", got)
 	}
 	if string(in.Chars) != "jwt1" || bindings.Bind(2, glfw.KeyH) {
@@ -85,5 +84,26 @@ func TestPostureRequiresBoundPhysicalPress(t *testing.T) {
 	text.KeyPresses = []PhysicalKey{glfw.KeyJ}
 	if got := text.WithBindings(rebound); string(got.Chars) != "c" {
 		t.Fatalf("remapped posture key produced %q", got.Chars)
+	}
+}
+
+func TestNumberRowActionRouting(t *testing.T) {
+	for _, tc := range []struct {
+		key  glfw.Key
+		mods glfw.ModifierKey
+		want int
+	}{
+		{glfw.Key1, 0, 0},
+		{glfw.Key0, 0, 9},
+		{glfw.Key1, glfw.ModShift, 0},
+		{glfw.Key1, glfw.ModControl, 20},
+		{glfw.Key0, glfw.ModControl, 29},
+		{glfw.Key1, glfw.ModAlt, -1},
+		{glfw.Key1, glfw.ModControl | glfw.ModAlt, -1},
+		{glfw.KeyKP1, 0, -1},
+	} {
+		if got := numberRowAction(tc.key, tc.mods); got != tc.want {
+			t.Errorf("key %d modifiers %d routed to %d, want %d", tc.key, tc.mods, got, tc.want)
+		}
 	}
 }

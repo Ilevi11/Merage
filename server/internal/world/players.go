@@ -18,12 +18,16 @@ import (
 // connWriter serializes every write to one client socket: the owning
 // session and broadcasts from other sessions share it.
 type connWriter struct {
-	mu     sync.Mutex
-	conn   net.Conn
-	queued *netx.Writer
+	mu           sync.Mutex
+	conn         net.Conn
+	queued       *netx.Writer
+	disconnected atomic.Bool
 }
 
 func (w *connWriter) write(b []byte) error {
+	if w.disconnected.Load() {
+		return nil
+	}
 	if w.queued != nil {
 		return w.queued.Write(b)
 	}
@@ -36,6 +40,9 @@ func (w *connWriter) write(b []byte) error {
 
 // writeEncoded takes an immutable wire frame, which may be shared by viewers.
 func (w *connWriter) writeEncoded(b []byte) error {
+	if w.disconnected.Load() {
+		return nil
+	}
 	if w.queued != nil {
 		return w.queued.WriteImmutable(b)
 	}
@@ -48,14 +55,16 @@ type pendingTeleport struct {
 }
 
 type pendingDamage struct {
-	Guard       *npcGuardStrike
-	SkillID     uint16
-	MobGlobalID uint32
-	MobID       uint16
-	Attack      uint32
-	Slot        uint8
-	First       bool // the skill's selected target
-	StartsCast  bool // one area recipient carries the cast animation
+	MapID         uint16
+	fromMobAttack bool
+	Guard         *npcGuardStrike
+	SkillID       uint16
+	MobGlobalID   uint32
+	MobID         uint16
+	Attack        uint32
+	Slot          uint8
+	First         bool // the skill's selected target
+	StartsCast    bool // one area recipient carries the cast animation
 }
 
 // ConnectedPlayer is a player in the world, reachable from any session for

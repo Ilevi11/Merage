@@ -51,6 +51,10 @@ func (a *App) confirmedSkillFeedback(op proto.Opcode) {
 			if d.Effect == 1 || d.Effect == 3 || d.Effect == 5 {
 				a.playCharacterDamageVoice(r.Target, r.Result, r.HP)
 			}
+			// A spell without a flying missile lands its stored blow now.
+			if a.skillCriticalShakes(r, d, secondary) {
+				a.cameraShake(.2)
+			}
 		}
 		a.playEntitySound(r.Target, skillHitSound(r))
 		if r.Result == 3 {
@@ -135,6 +139,33 @@ func (a *App) deliverMeleeSkillHit(r proto.SkillResult, d sdata.Skill, secondary
 		}
 		_, hit = scene.WeaponSounds(weapon, r.Result == 1, a.attackVariant)
 	}
-	a.deliverAttackResult(proto.AttackResult{Source: r.Source, Target: r.Target, HP: r.HP, SP: r.SP, MP: r.MP, Result: r.Result}, actor, hit, skillHitSound(r))
+	a.deliverAttackResult(proto.AttackResult{Source: r.Source, Target: r.Target, HP: r.HP, SP: r.SP, MP: r.MP, Result: r.Result}, actor, hit, skillHitSound(r), skillBlowShakes(r, d, secondary, a.state.SelfID))
 	return true
+}
+
+// skillBlowShakes reports whether a skill result is stored as a blow, the only
+// path whose critical shakes the camera. The EP5.4 skill result handlers
+// (0x5785e0, 0x57ce74..0x57cee6, 0x57f050..0x57f0b7) store it unless the skill
+// repeats its hits (Detail 22: Slasher, Eviscerate, Deadly Strike, Wind Spin)
+// or is skill 38, 156 or 341. Area recipients store it with 0x1c2 clear,
+// which shakes only for the caster (0x418d6c).
+func skillBlowShakes(r proto.SkillResult, d sdata.Skill, secondary bool, self uint32) bool {
+	if d.Detail == 22 {
+		return false
+	}
+	switch r.ID {
+	case 38, 156, 341:
+		return false
+	}
+	return !secondary || r.Source == self
+}
+
+// skillCriticalShakes reports a damaging skill critical whose stored blow
+// shakes the camera (criticalShakes, skillBlowShakes). Healing and buffs land
+// no blow.
+func (a *App) skillCriticalShakes(r proto.SkillResult, d sdata.Skill, secondary bool) bool {
+	if d.Effect != 1 && d.Effect != 3 && d.Effect != 5 {
+		return false
+	}
+	return skillBlowShakes(r, d, secondary, a.state.SelfID) && a.criticalShakes(proto.AttackResult{Result: r.Result, Source: r.Source, Target: r.Target})
 }

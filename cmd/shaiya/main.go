@@ -22,6 +22,7 @@ import (
 	img "github.com/Spelunkern/Shaiya-GX/internal/data/image"
 	"github.com/Spelunkern/Shaiya-GX/internal/platform"
 	"github.com/Spelunkern/Shaiya-GX/internal/proto"
+	"github.com/Spelunkern/Shaiya-GX/internal/render"
 )
 
 func init() { platform.LockMainThread() }
@@ -48,9 +49,10 @@ func clientMain() (code int) {
 	verbose := flag.Bool("verbose", false, "include detailed client diagnostics")
 	vkCheck := flag.Bool("vk-check", false, "check Vulkan 1.3 device and sprite drawing without game data and exit")
 	rendererChoices := "auto, vulkan"
-	if platform.RendererConfigurable {
+	if platform.DX11Supported {
 		rendererChoices += ", dx11"
 	}
+	rendererChoices += ", opengl"
 	rendererOption := flag.String("renderer", "", "graphics API for this launch ("+rendererChoices+")")
 	vkValidation := flag.Bool("vk-validation", false, "enable the Vulkan validation layer")
 	shot := flag.String("screenshot", "", "render offscreen to this PNG and exit")
@@ -173,6 +175,8 @@ func run(dataDir string, cfg app.Config, w, h int, api platform.RendererPreferen
 	var win *platform.Window
 	var graphics clientGraphics
 	switch api {
+	case platform.RendererOpenGL:
+		win, graphics, err = openGLClient(windowConfig, &cfg)
 	case platform.RendererDX11:
 		win, graphics, err = openDX11Client(windowConfig, &cfg)
 	default:
@@ -210,6 +214,8 @@ func run(dataDir string, cfg app.Config, w, h int, api platform.RendererPreferen
 		gpu = cfg.DX11.Adapter
 	} else if cfg.VulkanFrame != nil {
 		gpu = cfg.VulkanFrame.Device().Name()
+	} else if api == platform.RendererOpenGL {
+		gpu, _ = render.GPUName()
 	}
 	var auto *app.Autoplay
 	inWorld := false

@@ -58,12 +58,14 @@ The zone scheduler at `0x407646` calls `CMob::UpdateIdle` via
 `0x421a00` and sets its next deadline to current time plus 1000 ms at
 `0x40766d`. Status 100 evaluates one FSM transition during this update.
 GX evaluates the file-driven cases at that cadence while retaining the
-faster movement scheduler. In AI 36, the unconditional transitions
-between Battle and UseMobSkill1 take two updates per repeat of skill 174.
-Its Idle state acquires players by proximity through `IsFirstAttack`, which
-calls `CMob::FindTarget`. GX resets the FSM when the boss loses or kills its
-target. The unconditional combat transitions would otherwise keep it from
-entering Idle to look for another player.
+faster movement scheduler. The original AI 36 alternates between Battle and
+UseMobSkill1, requesting skill 174 every two updates. The audited EP4.5
+direct cast bypasses routine slot reuse. GX uses a custom Battle state for
+AI 36. Bonfire is the regular three-second attack. Low Health and Death
+Breath are eligible after their own cooldowns and use the same 50% selection
+roll as generic routine spells. Low Health takes the authored 60% of current
+HP without the mob level damage bonus. Cryptic the Immortal's templates use
+slot 2 for skill 174, matching EP5 Monster.SData.
 
 ### Routine spell timing
 

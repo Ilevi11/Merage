@@ -180,7 +180,7 @@ func (a *App) confirmedAnimation(p []byte) {
 			// Apply a swing already in flight after disengaging without
 			// replacing the current pose or pausing ongoing movement.
 			if (v.travel || v.moving) && v.approachTarget == 0 && !v.attackSent {
-				a.deliverAttackResult(result, nil, "", "")
+				a.deliverAttackResult(result, nil, "", "", true)
 				return
 			}
 		}
@@ -206,7 +206,7 @@ func (a *App) confirmedAnimation(p []byte) {
 			}
 		}
 		if !ranged {
-			a.deliverAttackResult(result, a.playerActor(result.Source), "", "")
+			a.deliverAttackResult(result, a.playerActor(result.Source), "", "", true)
 		}
 	case proto.CharacterDeath:
 		a.noticeCharacterDeath(p)
@@ -310,6 +310,9 @@ func (a *App) presentMobAttack(impact mobAttackImpact) {
 	}
 	a.playMobHitSound(r.Target, r.Result)
 	a.playCharacterDamageVoice(r.Target, r.Result, r.HP)
+	if a.criticalShakes(r) {
+		a.cameraShake(.2)
+	}
 	if impact.showNumber {
 		a.showCombatNumber(r.Target, r.HP, r.Result == 1, r.Result == 3, combatDamage)
 	}
@@ -330,7 +333,7 @@ func (a *App) reactToMobHit(m *mobActor) {
 // marker. The number, the pain voice and the target's hit reaction all happen
 // there. With two markers the damage is split in halves (first gets the
 // larger share), one application per marker. Without a marker it applies now.
-func (a *App) deliverAttackResult(result proto.AttackResult, actor *scene.Character, hitSound, firstHitSound string) {
+func (a *App) deliverAttackResult(result proto.AttackResult, actor *scene.Character, hitSound, firstHitSound string, shake bool) {
 	v := a.wv
 	showNumber := a.showsAttackResult(result)
 	target := a.state.Entities[result.Target]
@@ -342,6 +345,9 @@ func (a *App) deliverAttackResult(result proto.AttackResult, actor *scene.Charac
 		return func() {
 			if result.Target != a.state.SelfID && a.state.Entities[result.Target] != target {
 				return
+			}
+			if shake && a.criticalShakes(result) {
+				a.cameraShake(.2)
 			}
 			if hp > 0 {
 				if result.Result <= 1 {

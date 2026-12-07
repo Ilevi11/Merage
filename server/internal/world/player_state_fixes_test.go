@@ -67,6 +67,7 @@ func TestBuffConsumableAnnouncesSkillAndStopsCombo(t *testing.T) {
 		{44, 223, 1, 270, 2}, {44, 224, 1, 269, 2}, {44, 225, 1, 268, 2},
 		{100, 92, 3, 257, 1}, {100, 95, 3, 256, 1}, {100, 98, 3, 258, 1},
 		{100, 101, 3, 259, 1}, {100, 104, 3, 260, 1},
+		{100, 118, 3, 263, 1}, {100, 121, 3, 264, 1}, {100, 124, 3, 265, 1},
 		{100, 145, 3, 280, 1}, {100, 148, 3, 281, 1}, {100, 151, 3, 282, 1},
 		{100, 154, 3, 283, 1}, {100, 157, 3, 284, 1}, {100, 160, 3, 285, 1},
 	} {
@@ -77,6 +78,24 @@ func TestBuffConsumableAnnouncesSkillAndStopsCombo(t *testing.T) {
 			}
 			if skill := itemBuffSkill(item); skill == nil || skill.SkillID != family.skill || skill.SkillLevel != family.level+offset {
 				t.Fatalf("invalid restored buff on item %d/%d: %+v", item.Type, item.TypeID, skill)
+			}
+		}
+	}
+	// Check the applied stat bonuses as well as the catalog links.
+	for _, pair := range []struct {
+		skill uint16
+		stats func(EquipmentStats) (uint32, uint32)
+	}{
+		{263, func(e EquipmentStats) (uint32, uint32) { return e.Str, e.Rec }},
+		{264, func(e EquipmentStats) (uint32, uint32) { return e.Dex, e.Luc }},
+		{265, func(e EquipmentStats) (uint32, uint32) { return e.Int, e.Wis }},
+	} {
+		for i, want := range []uint32{3, 7, 12} {
+			def := defs.Skill(pair.skill, uint8(i+1))
+			now := time.Now()
+			buff := newBuff(1, def, now, now.Add(10*time.Minute), s.log)
+			if a, b := pair.stats(addBuffs(EquipmentStats{}, []ActiveBuff{buff})); a != want || b != want {
+				t.Fatalf("skill %d rank %d gives %d/%d, want %d/%d", pair.skill, i+1, a, b, want, want)
 			}
 		}
 	}

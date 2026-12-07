@@ -33,3 +33,9 @@ func TestGoldNativeFormattingAndColourBoundaries(t *testing.T) {
 		}
 	}
 }
+
+func TestGoldAmountTextFormatsFull64BitRange(t *testing.T) {
+	if got := GoldAmountText(^uint64(0)); got != "18,446,744,073,709,551,615" {
+		t.Fatalf("maximum amount = %q", got)
+	}
+}

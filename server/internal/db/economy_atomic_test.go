@@ -105,6 +105,10 @@ func TestPasswordManagementHashesAndRevokes(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	var admin bool
+	if err := p.QueryRow(`SELECT Admin FROM PS_UserData_Users_Master WHERE UserUID=?`, uid).Scan(&admin); err != nil || admin {
+		t.Fatal("regular account was created with administrator role", admin, err)
+	}
 	var stored string
 	p.QueryRow(`SELECT Pw FROM PS_UserData_Users_Master WHERE UserUID=?`, uid).Scan(&stored)
 	if stored == secret || len(stored) < 60 {

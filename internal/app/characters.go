@@ -42,7 +42,7 @@ func (a *App) updateCharacters(in *platform.Input, w, h int, dt float64) {
 	}
 	if a.world == nil && !a.creating { // offscreen preview
 		if a.chars.Update(in, w, h, dt) == ui.CharOptions {
-			a.openGameMenu()
+			a.toggleCharacterOptions(in)
 		}
 		return
 	}
@@ -78,12 +78,11 @@ func (a *App) updateCharacters(in *platform.Input, w, h int, dt float64) {
 		}
 		if action != ui.CharStart {
 			a.offerCharacterRename()
+			a.offerCharacterRestore()
 		}
 		switch action {
 		case ui.CharOptions:
-			if !a.menuOpen {
-				a.openGameMenu()
-			}
+			a.toggleCharacterOptions(in)
 		case ui.CharStart:
 			if ch := a.chars.Chars[a.chars.Selected]; ch != nil {
 				a.sendAccountAction(proto.SelectCharacter, ch.ID)
@@ -425,33 +424,18 @@ func (a *App) drawCharacters(w, h int) {
 		a.drawChatBubbles(w, h)
 		a.drawPersonalMarketSigns(w, h)
 		a.drawMapLabels(w, h)
-		a.drawMinimap(w, h, false)
 		a.drawBuffs(w, h)
 		a.drawBuffTooltip(w, h)
-		a.drawParty(w, h)
 		a.drawChat(w, h)
-		a.drawQuickPotions(w, h)
 		a.drawEvolutionBar(w, h)
-		a.drawRevolver(w, h)
 		a.inWindow("quest_tracker", func() { a.drawQuestTracker(w, h) })
 		a.drawShop(w, h)
 		a.inWindow("exchange", func() { a.drawExchange(w, h) })
 		a.inWindow("duel", func() { a.drawDuel(w, h) })
 		a.drawGuildDuel(w, h)
 		a.drawGuildRanking(w, h)
-		a.inWindow("inventory", func() { a.drawInventory(w, h) })
 		a.inWindow("inspect", func() { a.drawInspect(w, h) })
-		a.inWindow("skills", func() { a.drawSkills(w, h) })
-		if a.subActionsOpen && a.subActionsUI != nil {
-			walking, autoRun := false, false
-			if a.wv != nil {
-				walking, autoRun = a.wv.walking, a.wv.autoRun
-			}
-			a.inWindow("sub_actions", func() { a.subActionsUI.Draw(a.sprites, w, h, walking, autoRun) })
-		}
-		a.inWindow("status", func() { a.drawStatus(w, h) })
-		a.inWindow("quest", func() { a.drawQuestLog(w, h) })
-		a.inWindow("guild", func() { a.drawGuild(w, h) })
+		a.drawStacked(w, h)
 		a.inWindow("personal_market", func() { a.drawPersonalMarket(w, h) })
 		a.inWindow("mall", func() { a.drawMall(w, h) })
 		a.drawPlayerContext(w, h)
@@ -521,9 +505,12 @@ func (a *App) drawCharacters(w, h int) {
 	}
 	a.drawAdminPanel(w, h)
 	if a.menuOpen && a.gameMenu != nil {
-		a.gameMenu.Draw(a.sprites, a.font, w, h, a.white)
+		if !a.menuDrawn { // outside the world it stays above everything
+			a.gameMenu.Draw(a.sprites, a.font, w, h, a.white)
+		}
 		a.menuConfirm.Draw(a.sprites, a.font, w, h)
 	}
+	a.menuDrawn = false
 	if a.relogMessage != nil {
 		a.relogMessage.Draw(a.sprites, a.font, w, h)
 	}

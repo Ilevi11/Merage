@@ -80,6 +80,10 @@ func (a *App) updateCombat(in *platform.Input, w, h int) {
 	if in.Clicked || in.HasKey(platform.KeyTarget) || in.HasKey(platform.KeyPreviousTarget) {
 		selected := a.state.Target
 		target := a.pickMob(in, w, h)
+		if in.Clicked && target != 0 && a.interactPersonalMarket(target) {
+			in.Clicked = false
+			return
+		}
 		if in.Clicked && target == 0 {
 			if npc := a.pickNPC(in, w, h); npc != 0 {
 				if selected == npc {
@@ -199,7 +203,7 @@ func (a *App) attackTarget() bool {
 		return true
 	}
 	a.wv.approachTarget, a.wv.approachSkill = 0, nil
-	a.wv.approachNPC = false
+	a.wv.approachInteract = false
 	a.wv.travel, a.wv.autoRun = false, false
 	if follow {
 		return a.followPlayer(e)
@@ -242,12 +246,25 @@ func (a *App) attackTarget() bool {
 	return true
 }
 
+// criticalShakes follows the EP5.4 stored-blow handler 0x418030 (its result
+// switches 0x41834e, 0x4185db, 0x418868, 0x418d82) and the monster attack
+// handlers 0x431ee2 and 0x433970: a critical (result 1) dealt or received by
+// this character shakes the camera for 0.2 seconds (0x54fe20). Blows land at
+// the swing's contact markers, once per marker, or when an arrow or spell
+// missile arrives (0x40e760), so the shake starts with each damage number
+// rather than when the packet arrives. Basic attacks of every weapon store a
+// blow (0x560a27, 0x563bc8); skills, physical or magic, only when
+// skillBlowShakes says so.
+func (a *App) criticalShakes(r proto.AttackResult) bool {
+	return r.Result == 1 && a.state.SelfID != 0 && (r.Source == a.state.SelfID || r.Target == a.state.SelfID)
+}
+
 // keepChasing leaves the approach tracking a target after its attack request:
 // in the original the attack state persists, following the target and swinging
 // again whenever it leaves and re-enters reach.
 func (a *App) keepChasing(id uint32) {
 	v := a.wv
-	v.approachTarget, v.approachLoot, v.approachNPC = id, false, false
+	v.approachTarget, v.approachLoot, v.approachInteract = id, false, false
 	v.approachSkill = nil
 	v.engagedID, v.engagedAt = id, a.clock
 	v.attackSent = true
@@ -267,7 +284,7 @@ func (a *App) abandonAttack() bool {
 		}
 	}
 	v.attackSent, v.engagedID = false, 0
-	if v.approachTarget != 0 && !v.approachLoot && !v.approachNPC {
+	if v.approachTarget != 0 && !v.approachLoot && !v.approachInteract {
 		v.approachTarget, v.approachSkill = 0, nil
 	}
 	return true
@@ -328,8 +345,8 @@ func (a *App) drawCombat(w, h int) {
 	if view.TargetKnown && s.Target != s.SelfID {
 		view.TargetHP.Current = a.visibleHealth(&a.wv.shownTarget, s.Target, view.TargetHP.Current, view.TargetHP.Max)
 	}
-	a.hud.Draw(a.sprites, a.font, view)
-	a.drawTargetEffects(w, h)
+	// The status and target frames are drawn in the window stack (drawStacked).
+	a.hudView = view
 	a.drawCastAndOxygen(w, h)
 	a.bottom.QuestOpen, a.bottom.GuildOpen = a.questLog.open, a.guild.open
 	a.bottom.Draw(a.sprites, a.font, a.white, w, h, view, a.inventory.open, a.skills.open, a.status.open, a.subActionsOpen)
@@ -431,7 +448,7 @@ func (a *App) followOnly(e *game.Entity) bool {
 // them. Purely client side: no attack, target or heading packet is sent.
 func (a *App) followPlayer(e *game.Entity) bool {
 	v := a.wv
-	v.approachTarget, v.approachLoot, v.approachNPC, v.approachSkill = e.ID, false, false, nil
+	v.approachTarget, v.approachLoot, v.approachInteract, v.approachSkill = e.ID, false, false, nil
 	delta := render.V3{e.X - v.pos[0], 0, e.Z - v.pos[2]}
 	if delta.Len() <= a.attackReachTo(e) {
 		v.engagedID, v.engagedAt = e.ID, a.clock
@@ -441,15 +458,12 @@ func (a *App) followPlayer(e *game.Entity) bool {
 	return a.updateActionApproach(&platform.Input{})
 }
 
-// targetFrameShown is whether the target frame is on screen: the original draws
-// it for monsters, players and yourself, never for an NPC.
+// The target frame keeps its place when a combat target is lost. Selecting an
+// NPC hides the frame because NPCs have no combat target HUD.
 func (a *App) targetFrameShown() bool {
-	if a.state == nil || a.state.Target == 0 {
+	if a.state == nil {
 		return false
 	}
-	if a.state.Target == a.state.SelfID {
-		return true
-	}
-	e := a.state.Entities[a.state.Target]
-	return e != nil && e.Kind != game.KindNpc
+	target := a.state.Entities[a.state.Target]
+	return target == nil || target.Kind != game.KindNpc
 }

@@ -119,3 +119,41 @@ func checkHealPulse(t *testing.T, wire <-chan []byte, target uint32, id, hp, mp,
 		}
 	}
 }
+
+func TestContinualPotionsRecoverTheirOwnPool(t *testing.T) {
+	for _, tc := range []struct {
+		first  uint8
+		skill  uint16
+		pulses [3][3]uint16 // HP, MP, SP
+	}{
+		{102, 277, [3][3]uint16{{31, 0, 0}, {45, 0, 0}, {64, 0, 0}}},
+		{105, 278, [3][3]uint16{{0, 0, 28}, {0, 0, 42}, {0, 0, 56}}},
+		{108, 279, [3][3]uint16{{0, 28, 0}, {0, 42, 0}, {0, 56, 0}}},
+	} {
+		for rank, pulse := range tc.pulses {
+			t.Run(fmt.Sprintf("%d/%d", tc.skill, rank+1), func(t *testing.T) {
+				fixture, add := forgeRuleSession(t)
+				defs, err := db.ReloadDefsForTest()
+				if err != nil {
+					t.Fatal(err)
+				}
+				item := add(db.Item{Bag: 1, Slot: 0, Type: 44, TypeID: tc.first + uint8(rank), Count: 2})
+				def := defs.Item(item.Type, item.TypeID)
+				if def == nil || def.Range != int16(tc.skill) || def.AttackTime != uint8(rank+1) {
+					t.Fatalf("wrong consumable reference: %+v", def)
+				}
+				s, wire := gmWireSession(t, *fixture.char, false)
+				s.items = fixture.items
+				s.itemCooldowns = map[uint8]time.Time{}
+				s.char.Level = 10
+				s.char.CurrentHP, s.char.CurrentMP, s.char.CurrentSP = 1, 1, 1
+				s.handleUseItem(proto.UseItemPacket(item.Bag, item.Slot))
+				if s.items[0].Count != 1 || len(s.buffs) != 1 || s.buffs[0].nextTickAt.IsZero() {
+					t.Fatalf("potion did not schedule recovery: items=%v buffs=%v", s.items, s.buffs)
+				}
+				s.processBuffsAt(s.buffs[0].nextTickAt)
+				checkHealPulse(t, wire, s.char.ID, tc.skill, pulse[0], pulse[1], pulse[2])
+			})
+		}
+	}
+}

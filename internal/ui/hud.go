@@ -70,9 +70,15 @@ func progress(value, start, end uint32) float32 {
 }
 
 func (h *HUD) Draw(s *render.Sprites, f *Font, state HUDState) {
+	h.DrawPlayer(s, f, state)
+	h.DrawTarget(s, f, state)
+}
+
+// DrawPlayer draws the status frame (name, level, HP/MP/SP); native 0x509f10
+// is a window of its own, separate from the target frame.
+func (h *HUD) DrawPlayer(s *render.Sprites, f *Font, state HUDState) {
 	// Phoenix ep4_ui.gd::player: root (8,8), fixed label rectangles.
 	x, y := h.Origin(state.ViewportW, state.ViewportH)
-	tx, ty := h.TargetOrigin(state.ViewportW, state.ViewportH)
 	s.DrawImage(h.status, float32(x), float32(y))
 	for i, pool := range []Resource{state.HP, state.MP, state.SP} {
 		n := progress(pool.Current, 0, pool.Max)
@@ -104,9 +110,13 @@ func (h *HUD) Draw(s *render.Sprites, f *Font, state HUDState) {
 		left, top := x+135-len(text)*5/2, y+[]int{41, 58, 73}[i]
 		drawResourceText(s, numbers, text, float32(left-1), float32(top-1), 1, 128)
 	}
+}
 
+// DrawTarget draws the target frame (native window 0x50a2e0).
+func (h *HUD) DrawTarget(s *render.Sprites, f *Font, state HUDState) {
+	tx, ty := h.TargetOrigin(state.ViewportW, state.ViewportH)
+	s.DrawImage(h.target, float32(tx), float32(ty+8))
 	if state.TargetName != "" {
-		s.DrawImage(h.target, float32(tx), float32(ty+8))
 		tint := state.TargetColor
 		if tint[3] == 0 {
 			tint = white
@@ -143,15 +153,18 @@ func (h *HUD) TargetOrigin(w, height int) (int, int) {
 	return h.TargetPosition.Origin(w, height, 256, 64, 256, 0)
 }
 
-// DrawCast follows Game.exe 0x004a3020: a 5x64 black rectangle and a
-// 3x62 blue elapsed-progress column, filling upwards per the requested UI.
-// No texture, spell name or timer text.
+// DrawCast follows Game.exe 0x004a3020: a 5x64 black rectangle and a blue
+// column of the remaining time, remaining/total*62 tall and hung from the
+// top at (x+1, y+1), so it starts full and drains upwards (0x4c042d passes
+// the countdown 0x21fddd4 over the total 0x21fddcc). No texture, spell name
+// or timer text.
 func (h *HUD) DrawCast(s *render.Sprites, solid *render.Texture, x, y int, left, total float32) {
 	fill, ok := castFillHeight(left, total)
 	if !ok {
 		return
 	}
-	drawProgressColumn(s, solid, x, y, fill, [4]float32{0, 0, 1, 1})
+	s.Draw(solid, float32(x), float32(y), 5, 64, 0, 0, 1, 1, [4]float32{0, 0, 0, 1})
+	s.Draw(solid, float32(x+1), float32(y+1), 3, float32(fill), 0, 0, 1, 1, [4]float32{0, 0, 1, 1})
 }
 
 // DrawOxygen reuses the cast column with the remaining fraction filled.
@@ -172,5 +185,5 @@ func castFillHeight(left, total float32) (int, bool) {
 	if left <= 0 || total <= 0 || math.IsNaN(float64(left)) || math.IsNaN(float64(total)) || math.IsInf(float64(left), 0) || math.IsInf(float64(total), 0) {
 		return 0, false
 	}
-	return int(math.RoundToEven((1 - min(float64(left)/float64(total), 1)) * 62)), true
+	return int(min(float64(left)/float64(total), 1) * 62), true // truncated, as 0x5cd414
 }

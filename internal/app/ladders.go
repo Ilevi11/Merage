@@ -25,12 +25,16 @@ func (a *App) updateLadderMovement(in *platform.Input, forward, back bool, straf
 		a.sendLadderMode(mapgeometry.LadderDetach)
 		return false, false
 	}
-	if !v.ladder.Active && !v.jumpActive && !unavailable && !in.SuppressAutoRun && (forward || back) && a.clock >= v.ladderRetryAt && a.clock >= v.attackMoveUntil && !v.travel {
+	if !v.ladder.Active && !v.jumpActive && !unavailable && !in.SuppressAutoRun && (forward || back) && a.clock >= v.ladderRetryAt && a.clock >= v.attackMoveUntil {
 		approach := uint8(mapgeometry.LadderUp)
-		if !forward {
+		if !forward || v.travel && v.destination[1] < v.pos[1]-.5 {
 			approach = mapgeometry.LadderDown
 		}
-		for index := range v.world.PlayerLadders() {
+		for index, ladder := range v.world.PlayerLadders() {
+			if v.travel && (approach == mapgeometry.LadderUp && v.pos[1] >= ladder.Top[1]-.5 ||
+				approach == mapgeometry.LadderDown && v.pos[1] <= ladder.Bottom[1]+.06) {
+				continue // The cursor is already at the destination end of this ladder.
+			}
 			m, p, ok := v.world.AttachLadder(v.pos, v.facing, index, approach)
 			if !ok {
 				continue
@@ -39,7 +43,15 @@ func (a *App) updateLadderMovement(in *platform.Input, forward, back bool, straf
 			v.jumping = false
 			v.groundFall = -2.98
 			v.slope.Frames = 0
+			if v.travel {
+				// Attaching ends the cursor order. Only the climb controls move
+				// the character from the rungs.
+				forward, back = false, false
+			}
 			v.autoRun, v.travel, v.evading = false, false, false
+			v.destination, v.travelEffect = render.V3{}, nil
+			v.approachTarget, v.approachSkill = 0, nil
+			v.approachInteract, v.approachLoot = false, false
 			if v.self != nil {
 				v.self.ReleaseAction()
 				v.self.CancelCast()

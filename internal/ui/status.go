@@ -389,13 +389,16 @@ func (v *Status) AttributeMessageAt(mx, my, w, h int) int {
 
 func (v *Status) Origin(w, h int) (int, int) {
 	expanded := v != nil && v.Expanded
-	x, y := StatusOrigin(w, h, expanded)
-	width := StatusWidth
-	if expanded {
-		width += statusAllocationWidth
-	}
 	if v == nil {
-		return x, y
+		return StatusOrigin(w, h, expanded)
 	}
-	return v.Position.Origin(w, h, width, StatusHeight, x, y)
+	// The allocation sheet opens to the left. Position is anchored to the
+	// main panel so expanding a moved window does not shove the stats frame.
+	mainX, y := StatusOrigin(w, h, false)
+	mainX, y = v.Position.Origin(w, h, StatusWidth, StatusHeight, mainX, y)
+	if !expanded {
+		return mainX, y
+	}
+	mainX = max(statusAllocationWidth, min(mainX, w-StatusWidth))
+	return mainX - statusAllocationWidth, y
 }

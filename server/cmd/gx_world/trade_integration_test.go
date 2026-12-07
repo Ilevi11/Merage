@@ -93,7 +93,7 @@ func TestTradeDurableBeforeAckAndDisconnectAgainstSQLite(t *testing.T) {
 	b.until(packet.Logout, seenB)
 	b.conn.Close()
 	a.conn.Close()
-	time.Sleep(100 * time.Millisecond)
+	waitForProtocolCharacterExit(t, idA)
 	a, seenA = selectProtocolCharacter(t, idA, uidA)
 	b, seenB = selectProtocolCharacter(t, idB, uidB)
 	check()

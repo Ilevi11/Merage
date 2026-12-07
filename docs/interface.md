@@ -53,7 +53,7 @@ Press **H** to toggle white catalog IDs. Monster IDs appear on nameplates alread
 
 Inventory (I), Status (T), Skills (K) and Actions (B) open independently through either hotkeys or the bottom bar. Opening one keeps the others visible. New frames use free horizontal space when possible; manually positioned frames keep their layout. Overlapping personal panels route clicks, title dragging and Escape in their drawing order: Status, Actions, Skills, Inventory. Escape closes one panel at a time. A visible message box, such as the guild house Etin confirmation, takes presses on its area before any window behind it can start a drag.
 
-Options remains nonmodal: opening it preserves keyboard movement and automatic travel. Pointer gestures belong to the window where they started. **Characters** and **Exit** show a five-second countdown. Standing up, choosing **Cancel**, receiving a hostile attack (including a miss), or taking damage interrupts it.
+Options remains nonmodal: opening it preserves keyboard movement and automatic travel. Pointer gestures belong to the window where they started. **Characters** and **Exit** show a five-second countdown. Mounted characters dismount before sitting to start it. Standing up, choosing **Cancel**, receiving a hostile attack (including a miss), or taking damage interrupts it.
 
 Options are saved in `CONFIG.INI` in the client folder (the folder holding `data/`, normally beside the executable), as in the original client. A missing file is created with the defaults at start. Options with an original key keep its section and name (`[VIDEO]`, `[SOUND]`, `[USER]`, `[INTERFACE]`); GX-only options are in `[GX]` and key bindings in `[KEYS]`. Volumes are percentages. A former `settings.json` in the user configuration folder is migrated on the first start.
 
@@ -120,6 +120,10 @@ camera controls work with either setting.
 
 Both chat histories remain visible. Press Enter to open the chat entry row. Auto-run and click-to-move continue while typing, and the chat panel handles clicks on its own controls.
 
+To send a single message to another channel, type `~ message` for Area,
+`@ message` for Party, `# message` for Guild, `$ message` for Trade or
+`! name message` for Whisper. Include the space after `~`.
+
 **Banned words Filter** in User Options masks matching text in received player chat and
 speech bubbles. Edit `data/Filter.INI` next to `sysmsg-uni.txt` and restart the
 client to load your rules. Add one `Word=` line per word or phrase under
@@ -136,7 +140,7 @@ Golden frames, Alpha/filter/help panels and the separate native whisper-recipien
 | Whisper | `F3A0A0` |
 | Guild | `EEA4ED` |
 | Trade | `F3DEA0` |
-| Area | `FF3000` |
+| Area | `7875E6` |
 
 System notices retain runtime wording and the native base palette. Combat amounts are highlighted in yellow; HP damage omits its HP suffix by explicit user request. Healing and MP/SP labels remain localized. Skill-use/area announcements, additional damage and user periodic effects now have their missing chat paths connected. Native mob-periodic and reflection callbacks do not emit chat and retain their floating-number presentation. The picker remains above movable action bars and owns its pointer gestures.
 
@@ -288,7 +292,7 @@ three seconds; membership changes follow ACKs.
 
 Open **Sub Skill** with **B** and choose **Setup Market**. This action can also be assigned to a shortcut. Drag items from a bag into any of the 20 listing slots and enter a gold price per unit in the price window (**OK** or **Cancel**). Select an existing listing to change its price, or right-click it to remove it. Click the message box, type the market message and choose **Open Market**. The seller sits, the message turns green and appears in a bubble above the character's name. While selling, **Open Market** is disabled and **Cancel** stops selling and returns to setup with unsold offers available for editing. The close button ends the market. Standing, moving, dying, changing maps or logging out closes the market. The last sale closes an empty market.
 
-To buy, right-click a nearby seller and choose **View markets**. The market window opens with the inventory. Drag a listing onto the inventory, choose the quantity for a stack, and confirm the purchase. Listing tooltips show the standard price in grey and the selling or purchasing price of the stack in its gold colour, red when the buyer cannot afford it. **Cancel** or the close button leaves the market. The server updates both inventories and balances in one SQLite transaction, then updates the visible stock. Available space, both gold balances, the original item's identity and the buyer's distance are checked on purchase. The closing notice also dismisses the purchase dialog if a seller stops while someone is browsing.
+Click a seller or the ground beside them to open their market. If they are out of reach, the character approaches first. A nearby seller also offers **View markets** in the right-click menu. The market window opens with the inventory. Drag a listing onto the inventory, choose the quantity for a stack, and confirm the purchase. Listing tooltips show the price per unit and the full stack total. The quantity selector shows the live cost and caps the quantity at what the buyer can afford. **Cancel** or the close button leaves the market. The server updates both inventories and balances in one SQLite transaction, then updates the visible stock. Available space, both gold balances, the original item's identity and the buyer's distance are checked on purchase. The closing notice also dismisses the purchase dialog if a seller stops while someone is browsing.
 
 Markets can be opened in maps 35, 36 and 42. Buyers must be within ten world units of the seller. Map 42 allows buyers from either faction. A market has up to 16 active browsers.
 
@@ -356,7 +360,7 @@ shadow captures and the water option in a rendered map.
 
 ## Local presentation adjustments after gx-v0.1.4
 
-The blue cast column grows from its bottom edge. Player guild captions are
+Player guild captions are
 centred 15px above character names. Player plates use the native standing or
 lowered height, with adjustments for race, creature forms and mounts. The raw guild
 name has no added brackets: members use `#E4E4E4`, and the guild master uses
@@ -497,8 +501,9 @@ map, patrol or interaction rules are changed.
 
 Chat palette bytes now follow `Game.exe` 0x41cfe0, rather than Phoenix colour
 approximations: Normal `D5D4D3`, Party `A8F3A0`, Whisper `F3A0A0`, Guild `EEA4ED`,
-Trade `F3DEA0`, Area `FF3000`. SysMsg colours retain their corresponding original
-style rows. Raid is removed from this chat selector and no longer overrides Party
+Trade `F3DEA0`, Area `7875E6` (map-chat style 31). Shout keeps `FF3000` as a
+separate channel. SysMsg colours retain their corresponding original style rows.
+Raid is removed from this chat selector and no longer overrides Party
 colour. Older saved channel selections are ignored at startup.
 The histories use the native `9A1D1F24` background, eight-pixel separation and
 `rows+2`/`rows+4` visual-line capacities on the 16px grid. Footer button labels and

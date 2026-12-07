@@ -24,7 +24,11 @@ func (a *App) holdSpellHit(r proto.SkillResult, d sdata.Skill) bool {
 		return false
 	}
 	show := a.showsNumber(r.Source, r.Target)
+	shake := a.skillCriticalShakes(r, d, false)
 	a.wv.spellHit = &spellHit{source: r.Source, target: r.Target, entity: a.state.Entities[r.Target], damage: r.HP, apply: func() {
+		if shake {
+			a.cameraShake(.2)
+		}
 		a.playCharacterDamageVoice(r.Target, r.Result, r.HP)
 		a.playEntitySound(r.Target, skillHitSound(r))
 		if show && (r.HP > 0 || r.Result == 3) {

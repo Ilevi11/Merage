@@ -577,12 +577,18 @@ func TestLuaWorldRecoveryHonorsStatusAndDeadline(t *testing.T) {
 	_, h := luaWorldFixture(t, 0)
 	h.mob.CurrentHP = 500
 	h.mob.def.RecoverValue = 100
-	h.mob.returningHome = true
+	h.mob.beginReturnHome()
+	h.mob.nextChaseAt = h.now.Add(time.Second)
 	eventOK(t, h, "idle")
-	if h.mob.CurrentHP != 500 {
-		t.Fatal("return-home recovery bypassed native idle guard")
+	if h.mob.CurrentHP != 500 || !h.mob.returningHome {
+		t.Fatal("mob recovered before finishing its return")
 	}
-	h.mob.returningHome = false
+	h.now = h.now.Add(time.Second)
+	eventOK(t, h, "idle")
+	if h.mob.CurrentHP != h.mob.MaxHP || h.mob.returningHome {
+		t.Fatal("mob did not recover all HP as soon as it finished its return")
+	}
+	h.mob.CurrentHP = 500
 	eventOK(t, h, "idle")
 	if h.mob.CurrentHP != 600 {
 		t.Fatal("idle recovery did not apply")
@@ -648,26 +654,81 @@ func TestMobInterruptsIdleWalkOnFirstCombatTick(t *testing.T) {
 	}
 }
 
-func TestFreezingFSMAcquiresByProximityAndUsesNativeIdleCadence(t *testing.T) {
+func freezingFixture(t *testing.T) *mobAIHost {
+	t.Helper()
 	_, h := luaWorldFixture(t, 36)
 	db.MustDefs().NPCSkills = map[db.SkillKey]*db.SkillDef{
-		{SkillID: 174, Level: 1}: {TypeEffect: 1, AttackRange: 8},
+		{SkillID: 175, Level: 1}: {SkillID: 175, TypeEffect: 3, AttackRange: 25, ResetTimeSeconds: 3},
+		{SkillID: 174, Level: 1}: {SkillID: 174, TypeEffect: 3, AttackRange: 40, ResetTimeSeconds: 20, DamageType: 5, DamageHP: 60},
+		{SkillID: 173, Level: 1}: {SkillID: 173, TypeEffect: 3, AttackRange: 30, ResetTimeSeconds: 50},
 	}
+	h.mob.def.Attacks = [3]db.MobAttack{{Type: 175, OK: 1}, {Type: 174, OK: 1}, {Type: 173, OK: 6}}
+	return h
+}
+
+func TestFreezingUsesBonfireEveryThreeSecondsWithoutSpecialSkills(t *testing.T) {
+	h := freezingFixture(t)
+	h.mob.slotReadyAt[1], h.mob.slotReadyAt[2] = h.now.Add(time.Minute), h.now.Add(time.Minute)
 	var casts []time.Duration
-	for elapsed := time.Duration(0); elapsed <= 9*time.Second; elapsed += mobNavigationTick {
+	for elapsed := time.Duration(0); elapsed <= 12*time.Second; elapsed += mobNavigationTick {
 		tick := tickMobCombat(h.now.Add(elapsed), h.players, 10)
 		if elapsed == time.Second && (h.mob.AggroTarget != h.players[0].CharacterID || h.mob.lua.attackedCount != 0) {
-			t.Fatal("Freezing did not acquire the nearby player before any incoming attack")
+			t.Fatal("Freezing did not acquire the nearby player before any attack")
 		}
 		for _, attack := range tick.Attacks {
-			if attack.SkillID == 174 {
-				casts = append(casts, elapsed)
+			if attack.Slot != 0 || attack.SkillID != 0 {
+				t.Fatalf("unexpected attack while special skills are cooling: %+v", attack)
 			}
+			casts = append(casts, elapsed)
 		}
 	}
-	want := []time.Duration{3 * time.Second, 5 * time.Second, 7 * time.Second, 9 * time.Second}
+	want := []time.Duration{2 * time.Second, 5 * time.Second, 8 * time.Second, 11 * time.Second}
 	if !slices.Equal(casts, want) {
-		t.Fatalf("skill 174 cast times = %v, want %v", casts, want)
+		t.Fatalf("Bonfire cast times = %v, want %v", casts, want)
+	}
+}
+
+func TestFreezingSpecialSkillsRollAndHonorTheirCooldowns(t *testing.T) {
+	h := freezingFixture(t)
+	m := h.mob
+	mods := m.mods()
+	pick := func(roll bool, want uint8, wantRolls int) {
+		t.Helper()
+		rolls := 0
+		slot, ok, _ := m.pickAttackSlot(h.now, &mods, func(int, float32) bool { return true }, func() bool {
+			rolls++
+			return roll
+		})
+		if !ok || slot != want || rolls != wantRolls {
+			t.Fatalf("selected slot %d, found %t, rolled %d times; want slot %d and %d rolls", slot, ok, rolls, want, wantRolls)
+		}
+	}
+	pick(false, 0, 1)
+	pick(true, 2, 1)
+	m.useSlot(2, h.now)
+	deathBreathReady := h.now.Add(50 * time.Second)
+	h.now = m.nextAttackAt
+	pick(false, 0, 1)
+	pick(true, 1, 1)
+	m.useSlot(1, h.now)
+	lowHealthReady := h.now.Add(20 * time.Second)
+	h.now = m.nextAttackAt
+	pick(false, 0, 0)
+	if m.slotReadyAt[1] != lowHealthReady || m.slotReadyAt[2] != deathBreathReady {
+		t.Fatal("special skills did not reserve their authored reuse")
+	}
+}
+
+func TestFreezingLowHealthUsesExactlySixtyPercentOfCurrentHP(t *testing.T) {
+	h := freezingFixture(t)
+	sk := db.MustDefs().NPCSkill(174)
+	mob := &mobCombat{Level: 69}
+	for _, level := range []uint16{50, 69, 80} {
+		stats := &CharacterStats{Level: level, CurrentHP: 17000, MaxHP: 30000}
+		damage, critical := mobSkillDamage(mob, h.mob.def, sk, stats, 1000)
+		if damage != [3]int32{10200, 0, 0} || critical {
+			t.Fatalf("level %d damage = %v, critical = %t", level, damage, critical)
+		}
 	}
 }
 
@@ -762,5 +823,72 @@ func TestSacraGuardPortalKeepsCurrentFloor(t *testing.T) {
 				t.Fatalf("open portal did not stay on its floor: %+v", portal)
 			}
 		})
+	}
+}
+
+func TestMobRetargetsAfterAttackerChangesMap(t *testing.T) {
+	_, h := luaWorldFixture(t, 0)
+	m := h.mob
+	m.def.Country = FactionLight
+	AddMobAggro(h.mapID, m.ID, 99, 1000)
+	AddMobAggro(h.mapID, m.ID, 100, 100)
+	AddMobAggro(h.mapID, m.ID, 101, 200)
+	AddMobAggro(h.mapID, m.ID, 102, 900)
+	AddMobAggro(h.mapID, m.ID, 103, 800)
+	AddMobAggro(h.mapID, m.ID, 104, 700)
+	player := func(id uint32, mapID uint16, x float32) PlayerCombatSnapshot {
+		return PlayerCombatSnapshot{CharacterID: id, MapID: mapID, Alive: true, Faction: FactionDark, PosX: x, PosZ: 100, Cell: cellFor(x, 100)}
+	}
+	players := []PlayerCombatSnapshot{
+		player(99, h.mapID+1, 102),  // departed through a portal
+		player(100, h.mapID, 101),   // less aggro than 101
+		player(101, h.mapID, 102),   // highest eligible aggro
+		player(102, h.mapID, 146),   // outside the leash
+		player(103, h.mapID, 103),   // friendly
+		player(104, h.mapID, 104),   // hidden
+		player(105, h.mapID, 100.5), // bystander with no aggro
+	}
+	players[4].Faction, players[5].Invisible = FactionLight, true
+	tick := tickMobCombat(h.now, players, 64)
+	if m.AggroTarget != 101 || m.returningHome || len(tick.Attacks) != 1 || tick.Attacks[0].TargetCharacterID != 101 {
+		t.Fatalf("mob chose %d, returning=%t, attacks=%+v", m.AggroTarget, m.returningHome, tick.Attacks)
+	}
+}
+
+func TestMobResetsOnEmptyMapAndCannotBeInterrupted(t *testing.T) {
+	_, h := luaWorldFixture(t, 0)
+	m := h.mob
+	m.setPoint(navPoint{114, 0, 100})
+	m.CurrentHP = m.MaxHP / 2
+	m.Effects = []MobEffect{{Def: &db.SkillDef{TypeDetail: detailStun}}}
+	m.recordLootDamage(99, 500)
+	AddMobAggro(h.mapID, m.ID, 99, 100)
+	tickMobCombat(h.now, nil, 64)
+	if !m.returningHome || m.AggroTarget != 0 || !m.movingAt(h.now) {
+		t.Fatalf("empty map did not advance return home: %+v", m)
+	}
+
+	hp := m.CurrentHP
+	if _, ok := DamageMobFrom(h.mapID, m.ID, hp, 100); ok {
+		t.Fatal("returning mob took direct damage")
+	}
+	if _, ok := ApplyMobEffect(h.mapID, m.ID, 100, &db.SkillDef{TypeEffect: typeEffectDebuff, TypeDetail: detailVisionFix}); ok {
+		t.Fatal("returning mob accepted a debuff")
+	}
+	AddMobAggro(h.mapID, m.ID, 100, 5000)
+	ForceMobTarget(h.mapID, m.ID, 100)
+	recordMobAIMiss(h.mapID, m.ID, 100)
+	if m.AggroTarget != 0 || !m.returningHome || m.CurrentHP != hp || m.aggro[100] != 0 {
+		t.Fatal("an attempted attack broke the reset")
+	}
+
+	for i := 1; i <= 20 && m.returningHome; i++ {
+		tickMobCombat(h.now.Add(time.Duration(i)*time.Second), nil, 64)
+	}
+	if m.returningHome || m.CurrentHP != m.MaxHP || len(m.Effects)+len(m.aggro)+len(m.lootDamage) != 0 {
+		t.Fatal("the encounter failed to reset on the empty map")
+	}
+	if _, ok := DamageMobFrom(h.mapID, m.ID, 1, 100); !ok || m.CurrentHP != m.MaxHP-1 {
+		t.Fatal("mob remained protected after finishing its return")
 	}
 }

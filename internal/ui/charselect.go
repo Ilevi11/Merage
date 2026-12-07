@@ -22,10 +22,12 @@ type CharSelect struct {
 	// SlotClicked is the slot clicked this frame, or -1 (native 0x46b020).
 	SlotClicked int
 	Light       bool // DAT_021fd8d6: picks the class name set
-	msg         text.SysMsg
-	Busy        bool
-	lastClick   float64
-	clock       float64
+	// cleared keeps the roster without a selection until a slot is clicked.
+	cleared   bool
+	msg       text.SysMsg
+	Busy      bool
+	lastClick float64
+	clock     float64
 }
 
 // Column UVs of character_select_button.png (512x256, 4 rows of 64).
@@ -108,7 +110,7 @@ func (c *CharSelect) SetChars(slots map[uint8]proto.CharacterSlot) {
 	if c.Selected < 0 || c.Chars[c.Selected] == nil {
 		c.Selected = -1
 		for i, ch := range c.Chars {
-			if ch != nil {
+			if ch != nil && !c.cleared {
 				c.Selected = i
 				break
 			}
@@ -119,13 +121,29 @@ func (c *CharSelect) SetChars(slots map[uint8]proto.CharacterSlot) {
 	}
 }
 
+// ClearSelection leaves the roster with no character selected, as Game.exe
+// does after a deletion (0x46bd12..0x46bd87 sets the slot to -1 and unchecks
+// every slot), until a slot is clicked.
+func (c *CharSelect) ClearSelection() {
+	c.Selected, c.cleared = -1, true
+	c.Navigation.Reset()
+}
+
+// ResetSelection lets a newly entered roster select a character again.
+func (c *CharSelect) ResetSelection() {
+	c.Selected, c.cleared = -1, false
+	c.Navigation.Reset()
+}
+
 func (c *CharSelect) controls(w, h int) {
 	px, py := charPanelOrigin(w, h)
 	for _, b := range []*Button{c.Create, c.Delete, c.Option, c.Exit, c.Start} {
 		b.OriginX, b.OriginY, b.Disabled = px, py, c.Busy
 	}
 	c.Start.Disabled = c.Busy || c.Selected < 0 || c.Chars[c.Selected].PendingDelete
-	c.Delete.Disabled = c.Busy || c.Selected < 0
+	// 0x46b786..0x46b7a8: a character waiting for deletion cannot be deleted
+	// again; clicking it offers the restore instead.
+	c.Delete.Disabled = c.Busy || c.Selected < 0 || c.Chars[c.Selected].PendingDelete
 	c.Option.Disabled = c.Busy
 	for i, b := range c.Slots {
 		b.OriginX, b.OriginY, b.Disabled = px, py, c.Busy || c.Chars[i] == nil
@@ -142,7 +160,7 @@ func (c *CharSelect) Update(in *platform.Input, w, h int, dt float64) CharAction
 	c.SlotClicked = -1
 	for i, b := range c.Slots {
 		if b.Update(in) {
-			c.SlotClicked = i
+			c.SlotClicked, c.cleared = i, false
 			if i == c.Selected && c.clock-c.lastClick < 0.4 && !c.Chars[i].PendingDelete {
 				act = CharStart // NO VERIFICADO: double click enters
 			}

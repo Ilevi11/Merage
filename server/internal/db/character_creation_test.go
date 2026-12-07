@@ -33,6 +33,13 @@ func TestCharacterCreationInventoryRollbackAndSlotGuard(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	var kills, deaths, victories, defeats int
+	if err := p.QueryRow(`SELECT K1,K2,K3,K4 FROM PS_GameData_Chars WHERE CharID=?`, id).Scan(&kills, &deaths, &victories, &defeats); err != nil {
+		t.Fatal(err)
+	}
+	if kills != 0 || deaths != 0 || victories != 0 || defeats != 0 {
+		t.Fatalf("new character counters = %d/%d/%d/%d, want zero", kills, deaths, victories, defeats)
+	}
 	got, err := CharacterItems(id)
 	if err != nil || len(got) != 2 {
 		t.Fatal("initial inventory", got, err)

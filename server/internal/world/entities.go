@@ -202,6 +202,7 @@ type MapEntities struct {
 }
 
 type mapShard struct {
+	mobCombatPending bool // occupied encounters still need ticks if the map empties
 	guardClaims      map[guardTarget]time.Time
 	items            map[uint32]*mapItemEntry
 	lua              *ai.VM
@@ -431,11 +432,14 @@ func DamageMobFrom(mapID uint16, id uint32, damage, attacker uint32) (MobDamageR
 		if m.ID != id {
 			continue
 		}
-		h := &mobAIHost{mob: m, shard: s, mapID: mapID, now: time.Now(), tick: &MobCombatTick{}}
-		if !m.ensureAI(h) {
+		if m.returningHome {
+			return MobDamageResult{Mob: m.snapshotAt(time.Now())}, false
+		}
+		if m.CurrentHP == 0 {
 			return MobDamageResult{}, false
 		}
-		if m.CurrentHP == 0 || m.returningHome {
+		h := &mobAIHost{mob: m, shard: s, mapID: mapID, now: time.Now(), tick: &MobCombatTick{}}
+		if !m.ensureAI(h) {
 			return MobDamageResult{}, false
 		}
 		m.lua.attacked, m.lua.recentHit = true, true
@@ -482,6 +486,7 @@ type PlayerCombatSnapshot struct {
 }
 
 type MobAttackAction struct {
+	MapID             uint16
 	MobGlobalID       uint32
 	MobID             uint16
 	Attack            uint32
@@ -724,7 +729,9 @@ func (n *MapNpc) relocate(mapID uint16, motion uint8) entityMove {
 // mobCorpseDelay is CMob::Damage's death tick: the corpse stays 5 s.
 const mobCorpseDelay = 5 * time.Second
 
-// visibleMob: alive, or dead with its corpse still shown.
+func (m *MapMob) attackable() bool { return m.CurrentHP > 0 && !m.returningHome }
+
+// visible reports living mobs and corpses still shown.
 func (m *MapMob) visible() bool { return m.CurrentHP > 0 || (!m.diedAt.IsZero() && !m.corpseGone) }
 
 // TickMobCorpses is CZone::UpdateMobDeath: corpses older than 5 s leave
@@ -755,38 +762,46 @@ func TickMobCorpses() []entityMove {
 func SetMobAggro(mapID uint16, id, characterID uint32) { AddMobAggro(mapID, id, characterID, 0) }
 
 func AddMobAggro(mapID uint16, id, characterID uint32, amount int64) {
+	if characterID == 0 {
+		return
+	}
 	s := shard(mapID)
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	for i := range s.entities.Mobs {
-		if m := &s.entities.Mobs[i]; m.ID == id && m.CurrentHP > 0 {
+		if m := &s.entities.Mobs[i]; m.ID == id && m.attackable() {
 			if m.aggro == nil {
 				m.aggro = map[uint32]int64{}
 			}
 			m.aggro[characterID] += amount
 			if m.AggroTarget == 0 {
-				m.AggroTarget, m.returningHome = characterID, false
+				m.AggroTarget = characterID
 			}
+			s.mobCombatPending = true
+			return
 		}
 	}
 }
 
-// ForceMobTarget is CMob::SetTarget(user, true): the mob turns to the user at
-// once; the next ReTargetByAggro may still pick whoever has more aggro.
+// ForceMobTarget turns a mob toward a taunting player until its next aggro check.
 func ForceMobTarget(mapID uint16, id, characterID uint32) {
+	if characterID == 0 {
+		return
+	}
 	s := shard(mapID)
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	for i := range s.entities.Mobs {
-		if m := &s.entities.Mobs[i]; m.ID == id && m.CurrentHP > 0 {
-			m.AggroTarget, m.returningHome = characterID, false
+		if m := &s.entities.Mobs[i]; m.ID == id && m.attackable() {
+			m.AggroTarget = characterID
+			s.mobCombatPending = true
+			return
 		}
 	}
 }
 
-// ClearMobAggro is CMob::Attack after killing its target: back to idle
-// (status 0) with the dead user's aggro gone; UpdateIdle walks it home
-// when it is more than 10 units away.
+// ClearMobAggro removes a dead attacker from the ledger. The AI validates its
+// current target on the next sweep and can still turn to another attacker.
 func ClearMobAggro(mapID uint16, id, killedUser uint32) {
 	s := shard(mapID)
 	s.mu.Lock()
@@ -794,9 +809,7 @@ func ClearMobAggro(mapID uint16, id, killedUser uint32) {
 	for i := range s.entities.Mobs {
 		if m := &s.entities.Mobs[i]; m.ID == id {
 			delete(m.aggro, killedUser)
-			if m.AggroTarget == killedUser {
-				m.dropTarget(false)
-			}
+			return
 		}
 	}
 }
@@ -818,12 +831,19 @@ func tickMobCombat(now time.Time, players []PlayerCombatSnapshot, maxPerMap int)
 	for _, p := range players {
 		byMap[p.MapID] = append(byMap[p.MapID], p)
 	}
-	for mapID, mapPlayers := range byMap {
+	for _, mapID := range shardIDs() {
+		mapPlayers := byMap[mapID]
 		s := shard(mapID)
 		s.mu.Lock()
+		if len(mapPlayers) == 0 && !s.mobCombatPending {
+			s.mu.Unlock()
+			continue
+		}
+		s.mobCombatPending = false
 		actions := 0
 		for i := range s.entities.Mobs {
 			if actions >= maxPerMap {
+				s.mobCombatPending = true
 				break
 			}
 			m := &s.entities.Mobs[i]
@@ -831,6 +851,11 @@ func tickMobCombat(now time.Time, players []PlayerCombatSnapshot, maxPerMap int)
 				m.AggroTarget, m.returningHome, m.aggro = 0, false, nil
 				continue
 			}
+			active := m.AggroTarget != 0 || m.returningHome
+			if len(mapPlayers) == 0 && !active {
+				continue
+			}
+			s.mobCombatPending = s.mobCombatPending || active
 			h := &mobAIHost{mob: m, shard: s, mapID: mapID, now: now, players: mapPlayers, tick: &tick}
 			if !m.ensureAI(h) {
 				continue
@@ -871,6 +896,7 @@ func tickMobCombat(now time.Time, players []PlayerCombatSnapshot, maxPerMap int)
 				m.lua.selectedValid = false
 			}
 			h.event("combat", int(int64(m.CurrentHP)*100/int64(max(m.MaxHP, 1))), m.lua.attackedCount)
+			s.mobCombatPending = s.mobCombatPending || m.AggroTarget != 0 || m.returningHome
 			m.refreshMoveSpeed(mapID, now, &tick)
 			if walkInterrupted && len(tick.Moves) == moveStart {
 				tick.Moves = append(tick.Moves, m.stopMovePacket(mapID))
@@ -897,16 +923,17 @@ func (m *MapMob) liveTarget(players []PlayerCombatSnapshot) *PlayerCombatSnapsho
 	return nil
 }
 
-// dropTarget: status 0 (idle) or 3 (return home).
-func (m *MapMob) dropTarget(home bool) {
+// beginReturnHome protects the mob immediately, including the last chase segment.
+func (m *MapMob) beginReturnHome() {
 	m.lua.needReset = true
+	m.lua.fixed, m.lua.selectedValid = false, false
 	m.AggroTarget, m.lastAttackAt, m.nextAttackAt = 0, time.Time{}, time.Time{}
-	m.returningHome = home
+	m.returningHome = true
 }
 
 // findTarget picks the first eligible nearby user within the mob’s ChaseRange.
 func (m *MapMob) findTarget(now time.Time, players []PlayerCombatSnapshot, extended bool) *PlayerCombatSnapshot {
-	if m.def == nil || m.ChaseRange <= 0 || now.Before(m.noTargetUntil) {
+	if !m.attackable() || m.def == nil || m.ChaseRange <= 0 || now.Before(m.noTargetUntil) {
 		return nil
 	}
 	radius := int32(1)
@@ -932,12 +959,19 @@ func (m *MapMob) findTarget(now time.Time, players []PlayerCombatSnapshot, exten
 	return nil
 }
 
-// targetWeakest is CMob::FindAttackUserMinHP over the damage ledger.
-func (m *MapMob) targetWeakest(players []PlayerCombatSnapshot) *PlayerCombatSnapshot {
+func (m *MapMob) eligibleCombatTarget(pos navPoint, p *PlayerCombatSnapshot) bool {
+	return p.Alive && !p.Invisible && !mobFriendly(m.def, p.Faction) &&
+		DistanceXZ(p.PosX, p.PosZ, m.homeX, m.homeZ) <= mobLeash &&
+		DistanceXZ(p.PosX, p.PosZ, pos[0], pos[2]) <= mobLeash
+}
+
+// targetWeakest is CMob::FindAttackUserMinHP over eligible participants.
+func (m *MapMob) targetWeakest(now time.Time, players []PlayerCombatSnapshot) *PlayerCombatSnapshot {
+	pos := m.positionAt(now)
 	var best *PlayerCombatSnapshot
 	for k := range players {
 		p := &players[k]
-		if _, hit := m.aggro[p.CharacterID]; !hit || !p.Alive || p.Invisible || (m.def.Country < 2 && p.Faction == m.def.Country) {
+		if _, hit := m.aggro[p.CharacterID]; !hit || !m.eligibleCombatTarget(pos, p) {
 			continue
 		}
 		if best == nil || p.HP < best.HP {
@@ -947,20 +981,21 @@ func (m *MapMob) targetWeakest(players []PlayerCombatSnapshot) *PlayerCombatSnap
 	return best
 }
 
-// retargetByAggro is CMob::ReTargetByAggro: the living attacker on the map
-// with the most aggro.
-func (m *MapMob) retargetByAggro(players []PlayerCombatSnapshot) {
-	var best uint32
-	var top int64 = -1
+// retargetByAggro selects the highest threat within both combat leashes.
+func (m *MapMob) retargetByAggro(now time.Time, players []PlayerCombatSnapshot) *PlayerCombatSnapshot {
+	pos := m.positionAt(now)
+	var best *PlayerCombatSnapshot
+	var top int64
 	for k := range players {
 		p := &players[k]
-		if v, ok := m.aggro[p.CharacterID]; ok && p.Alive && !p.Invisible && v > top {
-			best, top = p.CharacterID, v
+		if v := m.aggro[p.CharacterID]; v > top && m.eligibleCombatTarget(pos, p) {
+			best, top = p, v
 		}
 	}
-	if best != 0 {
-		m.AggroTarget = best
+	if best != nil {
+		m.AggroTarget = best.CharacterID
 	}
+	return best
 }
 
 // stepChase advances toward the target, stopping just inside attack reach.
@@ -979,7 +1014,7 @@ func (m *MapMob) stepChase(now time.Time, mapID uint16, t *PlayerCombatSnapshot,
 			var reachable bool
 			if goal, reachable = m.svmapChaseGoal(mapID, goal); !reachable {
 				m.nextChaseAt = now.Add(time.Second)
-				m.dropTarget(true)
+				m.beginReturnHome()
 				m.noTargetUntil = now.Add(mobAttackIdle)
 				return false
 			}
@@ -987,7 +1022,7 @@ func (m *MapMob) stepChase(now time.Time, mapID uint16, t *PlayerCombatSnapshot,
 		next, ok := m.navigate(now, mapID, goal, step)
 		if !ok {
 			m.nextChaseAt = now.Add(time.Second)
-			m.dropTarget(true)
+			m.beginReturnHome()
 			m.noTargetUntil = now.Add(mobAttackIdle)
 			return false
 		}
@@ -1004,50 +1039,46 @@ func (m *MapMob) stepChase(now time.Time, mapID uint16, t *PlayerCombatSnapshot,
 	if !IsMapWalkable(mapID, nx, nz) {
 		// No straight line (the original then paths around walls; not
 		// modeled): give up and return home.
-		m.dropTarget(true)
+		m.beginReturnHome()
 		return false
 	}
 	tick.Moves = append(tick.Moves, m.moveTo(mapID, now, navPoint{nx, m.PosY, nz}, mobMotionRun))
 	return true
 }
 
-// stepHome runs toward the spawn and clears effects and aggro on arrival.
-// CMob::ReturnHome sends movement mode 1 with the chase step and time.
+// stepHome retraces the chase path before returning to the spawn.
 func (m *MapMob) stepHome(now time.Time, mapID uint16, mods *mobMods, tick *MobCombatTick) bool {
 	if m.movingAt(now) || now.Before(m.nextChaseAt) {
 		return false
 	}
-	if m.nav != nil {
-		goal := navPoint{m.homeX, m.homeY, m.homeZ}
-		if navDistance(m.point(), goal) < .1 {
-			m.returningHome, m.lastAttackAt, m.Effects, m.aggro = false, time.Time{}, nil, nil
-			return false
-		}
-		if !mods.canMove() {
-			return false
-		}
-		step := m.chaseStep(mods)
-		if m.nav.grid {
-			goal = m.svmapHomeGoal(mapID, goal)
-		}
-		next, ok := m.navigate(now, mapID, goal, step)
-		if !ok {
-			m.nextChaseAt = now.Add(time.Second)
-			return false
-		}
-		tick.Moves = append(tick.Moves, m.moveTo(mapID, now, next, mobMotionRun))
-		return true
-	}
-	d := DistanceXZ(m.PosX, m.PosZ, m.homeX, m.homeZ)
-	if d < mobHomeDone {
-		m.returningHome, m.lastAttackAt, m.Effects, m.aggro = false, time.Time{}, nil, nil
-		return false
-	}
-	if !mods.canMove() {
+	home := navPoint{m.homeX, m.homeY, m.homeZ}
+	if m.lua.hold || m.stationary() || m.def == nil {
+		m.finishReturnHome(mapID, tick)
 		return false
 	}
 	step := m.chaseStep(mods)
-	next := navPoint{m.homeX, m.homeY, m.homeZ}
+	if m.nav != nil {
+		if navDistance(m.point(), home) < .1 {
+			m.finishReturnHome(mapID, tick)
+			return false
+		}
+		goal := m.svmapHomeGoal(mapID, home)
+		if next, ok := m.navigate(now, mapID, goal, step); ok && navDistance(m.point(), next) >= .01 {
+			tick.Moves = append(tick.Moves, m.moveTo(mapID, now, next, mobMotionRun))
+			return true
+		}
+		// A blocked or invalid route must not strand a protected mob forever.
+		m.setPoint(home)
+		tick.Moves = append(tick.Moves, m.stopMovePacket(mapID))
+		m.finishReturnHome(mapID, tick)
+		return false
+	}
+	d := DistanceXZ(m.PosX, m.PosZ, m.homeX, m.homeZ)
+	if d < mobHomeDone {
+		m.finishReturnHome(mapID, tick)
+		return false
+	}
+	next := home
 	if d-(float32(m.def.Size)+1) >= step {
 		nx := m.PosX + (m.homeX-m.PosX)/d*step
 		nz := m.PosZ + (m.homeZ-m.PosZ)/d*step
@@ -1057,6 +1088,22 @@ func (m *MapMob) stepHome(now time.Time, mapID uint16, mods *mobMods, tick *MobC
 	}
 	tick.Moves = append(tick.Moves, m.moveTo(mapID, now, next, mobMotionRun))
 	return true
+}
+
+func (m *MapMob) finishReturnHome(mapID uint16, tick *MobCombatTick) {
+	hadEffects := len(m.Effects) != 0
+	m.returningHome = false
+	m.lua.needReset = true
+	m.Effects, m.aggro, m.lootDamage, m.eventDamage = nil, nil, nil, nil
+	m.svRoute = svRoute{}
+	m.slotReadyAt = [3]time.Time{}
+	if m.CurrentHP != m.MaxHP {
+		m.CurrentHP = m.MaxHP
+		tick.Restores = append(tick.Restores, mapPacket{mapID, m.PosX, m.PosZ, buildMobCurrentHP(m.ID, m.CurrentHP)})
+	}
+	if hadEffects {
+		tick.Restores = append(tick.Restores, mapPacket{mapID, m.PosX, m.PosZ, buildMobSpeed(m)})
+	}
 }
 
 func AddEntities(mapID uint16, e MapEntities) {
@@ -1193,7 +1240,7 @@ func (m *MapMob) advanceRoam(now time.Time, mapID uint16, tick *MobCombatTick) {
 		return
 	}
 	if DistanceXZ(m.PosX, m.PosZ, m.homeX, m.homeZ) > mobHomeRadius {
-		m.returningHome = true // CMob::UpdateIdle: status 3
+		m.beginReturnHome() // CMob::UpdateIdle: status 3
 		return
 	}
 	pause := 10*time.Second + time.Duration(rand.IntN(30000))*time.Millisecond
@@ -1291,6 +1338,14 @@ func (m *MapMob) pickAttackSlot(now time.Time, mods *mobMods, inReach func(int, 
 					continue
 				}
 				routineSpell = a.OK < 3
+				if m.AI == 36 {
+					switch a.Type {
+					case 175: // Bonfire is Freezing's regular attack.
+						routineSpell = false
+					case 173, 174: // Death Breath and Low Health share the usual spell roll.
+						routineSpell = true
+					}
+				}
 				if sk.TypeEffect == 2 {
 					reach = float32(math.Inf(1)) // Self-heal has no target range.
 				} else {
@@ -1584,7 +1639,7 @@ func HealMob(mapID uint16, id, amount uint32) (MapMob, uint32, bool) {
 	defer s.mu.Unlock()
 	for i := range s.entities.Mobs {
 		m := &s.entities.Mobs[i]
-		if m.ID == id && m.CurrentHP > 0 {
+		if m.ID == id && m.attackable() {
 			before := m.CurrentHP
 			m.CurrentHP = min(satAdd(m.CurrentHP, amount), m.MaxHP)
 			return m.snapshotAt(time.Now()), m.CurrentHP - before, true

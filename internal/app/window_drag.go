@@ -92,7 +92,9 @@ func (a *App) updateWindowDrag(in *platform.Input, w, h int) bool {
 	}
 	if a.minimap != nil && a.wv.mapView.full {
 		x, y, scale := a.minimap.FullRect(w, h)
-		return start(&a.minimap.FullPosition, x, y, int(544*scale), int(579*scale), 8, int(450*scale))
+		if pointInside(in, x, y, int(544*scale), int(579*scale)) {
+			return start(&a.minimap.FullPosition, x, y, int(544*scale), int(579*scale), 8, int(450*scale))
+		}
 	}
 	if a.teleportStone.open && a.recordedPoints != nil {
 		x, y := a.recordedPoints.Origin(w, h)
@@ -131,84 +133,110 @@ func (a *App) updateWindowDrag(in *platform.Input, w, h int) bool {
 			return false
 		}
 	}
-	if a.guild.open && a.guildUI != nil {
-		x, y := a.guildUI.Origin(w, h)
-		tabs := [4]int{0, 61, 30, 242}
-		var free func() bool
-		if page := a.guildUI.Page; page != 0 && a.socialUI != nil {
-			free = frameFree(nil, x, y, func(rx, ry int) bool { return a.socialUI.ControlAt(page, rx, ry) }, tabs)
-		} else {
-			free = frameFree(a.guildUI, x, y, nil, [4]int{37, 112, 266, ui.GuildRows * 23}, tabs)
-		}
-		if startFrame(&a.guildUI.Position, x, y, ui.GuildWidth, ui.GuildHeight, free) {
+	// Match drawing order: the stacked windows are tried in personalStack
+	// order (frontmost first here) above the inspect window and cover the shop.
+	personal := [stackedWindows]func() (bool, bool){
+		personalGuild: func() (bool, bool) {
+			if !a.guild.open || a.guildUI == nil {
+				return false, false
+			}
+			x, y := a.guildUI.Origin(w, h)
+			tabs := [4]int{0, 61, 30, 242}
+			var free func() bool
+			if page := a.guildUI.Page; page != 0 && a.socialUI != nil {
+				free = frameFree(nil, x, y, func(rx, ry int) bool { return a.socialUI.ControlAt(page, rx, ry) }, tabs)
+			} else {
+				free = frameFree(a.guildUI, x, y, nil, [4]int{37, 112, 266, ui.GuildRows * 23}, tabs)
+			}
+			if startFrame(&a.guildUI.Position, x, y, ui.GuildWidth, ui.GuildHeight, free) {
+				return true, true
+			}
+			return pointInside(in, x, y, ui.GuildWidth, ui.GuildHeight), false
+		},
+		personalQuest: func() (bool, bool) {
+			if !a.questLog.open || a.questUI == nil {
+				return false, false
+			}
+			x, y := a.questUI.Origin(w, h)
+			if startFrame(&a.questUI.Position, x, y, ui.QuestWidth, ui.QuestHeight, frameFree(a.questUI, x, y, nil, [4]int{15, 54, 219, 228}, [4]int{275, 102, 215, 325}, [4]int{18, 320, 206, 130})) {
+				return true, true
+			}
+			return pointInside(in, x, y, ui.QuestWidth, ui.QuestHeight), false
+		},
+		personalStatus: func() (bool, bool) {
+			if !a.status.open || a.statusUI == nil {
+				return false, false
+			}
+			x, y := a.statusUI.Origin(w, h)
+			width := ui.StatusWidth
+			if a.statusUI.Expanded {
+				width += 132
+			}
+			free := func() bool { return a.statusUI.FreeAt(in.MouseX, in.MouseY, w, h, a.statusState()) }
+			if a.statusUI.Expanded {
+				if pointInside(in, x, y, width, ui.StatusHeight) && free() {
+					mainX := x + 132
+					a.windowDrag = windowDrag{position: &a.statusUI.Position, offsetX: in.MouseX - mainX, offsetY: in.MouseY - y, width: ui.StatusWidth, height: ui.StatusHeight}
+					a.wv.uiLeft = -2
+					return true, true
+				}
+			} else if startFrame(&a.statusUI.Position, x, y, width, ui.StatusHeight, free) {
+				return true, true
+			}
+			return pointInside(in, x, y, width, ui.StatusHeight), false
+		},
+		personalSubActions: func() (bool, bool) {
+			if !a.subActionsOpen || a.subActionsUI == nil {
+				return false, false
+			}
+			x, y := a.subActionsUI.Origin(w, h)
+			if startFrame(&a.subActionsUI.Position, x, y, ui.SubActionWidth, ui.SubActionHeight, func() bool { return a.subActionsUI.FreeAt(in.MouseX, in.MouseY, w, h) }) {
+				return true, true
+			}
+			return pointInside(in, x, y, ui.SubActionWidth, ui.SubActionHeight), false
+		},
+		personalSkills: func() (bool, bool) {
+			if !a.skills.open || a.skillBook == nil {
+				return false, false
+			}
+			x, y := a.skillBook.Origin(w, h)
+			if startFrame(&a.skillBook.Position, x, y, ui.SkillBookWidth, ui.SkillBookHeight, func() bool { return a.skillBook.FreeAt(in.MouseX, in.MouseY, w, h) }) {
+				return true, true
+			}
+			return pointInside(in, x, y, ui.SkillBookWidth, ui.SkillBookHeight), false
+		},
+		personalInventory: func() (bool, bool) {
+			if !a.inventory.open || a.inventoryUI == nil {
+				return false, false
+			}
+			x, y := a.inventoryUI.Origin(w, h)
+			position := &a.inventoryUI.Position
+			if _, _, docked := a.inventoryDockOrigin(w, h); docked {
+				position = &a.inventory.servicePosition
+			}
+			if startFrame(position, x, y, ui.InventoryWidth, ui.InventoryHeight, func() bool { return a.inventoryUI.FreeAt(in.MouseX, in.MouseY, w, h, a.inventory.bag) }) {
+				return true, true
+			}
+			return pointInside(in, x, y, ui.InventoryWidth, ui.InventoryHeight), false
+		},
+	}
+	// Only the frontmost stacked entry under the pointer may take the press;
+	// the party windows and screen pieces start their own drags below.
+	stackTop := a.topPersonalAt(in.MouseX, in.MouseY, w, h)
+	if stackTop >= 0 && personal[stackTop] != nil {
+		if inside, started := personal[stackTop](); started {
+			a.focusPersonal(uint8(stackTop))
 			return true
-		}
-		if pointInside(in, x, y, ui.GuildWidth, ui.GuildHeight) {
+		} else if inside {
 			return false
 		}
 	}
-	if a.questLog.open && a.questUI != nil {
-		x, y := a.questUI.Origin(w, h)
-		if startFrame(&a.questUI.Position, x, y, ui.QuestWidth, ui.QuestHeight, frameFree(a.questUI, x, y, nil, [4]int{15, 54, 219, 228}, [4]int{275, 102, 215, 325}, [4]int{18, 320, 206, 130})) {
-			return true
-		}
-		if pointInside(in, x, y, ui.QuestWidth, ui.QuestHeight) {
-			return false
-		}
-	}
-	// Match drawing order: the right-hand panels cover the shop when overlapped.
-	if a.status.open && a.statusUI != nil {
-		x, y := a.statusUI.Origin(w, h)
-		width := ui.StatusWidth
-		if a.statusUI.Expanded {
-			width += 132
-		}
-		if startFrame(&a.statusUI.Position, x, y, width, ui.StatusHeight, func() bool {
-			return a.statusUI.FreeAt(in.MouseX, in.MouseY, w, h, a.statusState())
-		}) {
-			return true
-		}
-		if pointInside(in, x, y, width, ui.StatusHeight) {
-			return false
-		}
-	}
-	if a.subActionsOpen && a.subActionsUI != nil {
-		x, y := a.subActionsUI.Origin(w, h)
-		if startFrame(&a.subActionsUI.Position, x, y, ui.SubActionWidth, ui.SubActionHeight, func() bool { return a.subActionsUI.FreeAt(in.MouseX, in.MouseY, w, h) }) {
-			return true
-		}
-		if pointInside(in, x, y, ui.SubActionWidth, ui.SubActionHeight) {
-			return false
-		}
-	}
-	if a.skills.open && a.skillBook != nil {
-		x, y := a.skillBook.Origin(w, h)
-		if startFrame(&a.skillBook.Position, x, y, ui.SkillBookWidth, ui.SkillBookHeight, func() bool { return a.skillBook.FreeAt(in.MouseX, in.MouseY, w, h) }) {
-			return true
-		}
-		if pointInside(in, x, y, ui.SkillBookWidth, ui.SkillBookHeight) {
-			return false
-		}
-	}
-	if a.inspect.open && a.inspectUI != nil {
+	if a.inspect.open && a.inspectUI != nil && stackTop < 0 {
 		x, y := a.inspectUI.Origin(w, h)
 		if start(&a.inspectUI.Position, x, y, ui.InspectWidth, ui.InspectHeight, 20, 193) {
 			return true
 		}
 		if pointInside(in, x, y, ui.InspectWidth, ui.InspectHeight) {
-			return false
-		}
-	}
-	if a.inventory.open && a.inventoryUI != nil {
-		x, y := a.inventoryUI.Origin(w, h)
-		position := &a.inventoryUI.Position
-		if _, _, docked := a.inventoryDockOrigin(w, h); docked {
-			position = &a.inventory.servicePosition
-		}
-		if startFrame(position, x, y, ui.InventoryWidth, ui.InventoryHeight, func() bool { return a.inventoryUI.FreeAt(in.MouseX, in.MouseY, w, h, a.inventory.bag) }) {
-			return true
-		}
-		if pointInside(in, x, y, ui.InventoryWidth, ui.InventoryHeight) {
 			return false
 		}
 	}
@@ -304,7 +332,9 @@ func (a *App) updateWindowDrag(in *platform.Input, w, h int) bool {
 	if a.blacksmithOpen() {
 		x, y := a.blacksmithUI.Origin(w, h)
 		bw, bh := a.blacksmithUI.Size()
-		if startFrame(&a.blacksmithUI.Position, x, y, bw, bh, frameFree(a.blacksmithUI, x, y, func(rx, ry int) bool { return a.blacksmithUI.Hit(rx, ry) >= 0 })) {
+		if startFrame(&a.blacksmithUI.Position, x, y, bw, bh, frameFree(a.blacksmithUI, x, y, func(rx, ry int) bool {
+			return a.blacksmithUI.Hit(rx, ry) >= 0 || a.blacksmithUI.Mode == ui.ForgeLapis && ui.LapisSocketAt(rx, ry) >= 0
+		})) {
 			return true
 		}
 		if pointInside(in, x, y, bw, bh) {
@@ -350,7 +380,7 @@ func (a *App) updateWindowDrag(in *platform.Input, w, h int) bool {
 			return false
 		}
 	}
-	if a.questTracker.open && a.questTrackerUI != nil {
+	if a.questTracker.open && a.questTrackerUI != nil && stackTop < 0 { // drawn behind the stack
 		q := a.questTrackerUI
 		x, y := q.Origin(w, h)
 		// 0x4dc540 falls through to the native frame drag (0x526f30).
@@ -363,13 +393,13 @@ func (a *App) updateWindowDrag(in *platform.Input, w, h int) bool {
 	}
 	xq, yq := ui.QuickPotionOrigin(a.quickPotions.Position, w, h)
 	// The frame and any empty cell move the bar; a filled cell is grabbed as a potion.
-	if cell := ui.QuickPotionCell(in.MouseX, in.MouseY, xq, yq); pointInside(in, xq, yq, 94, 54) && (cell < 0 || a.quickPotions.bindings[cell] == (sdata.ItemKey{})) && !a.barCovered(in, w, h) {
+	if cell := ui.QuickPotionCell(in.MouseX, in.MouseY, xq, yq); pointInside(in, xq, yq, 94, 54) && (cell < 0 || a.quickPotions.bindings[cell] == (sdata.ItemKey{})) && !a.barCovered(in, w, h) && (stackTop < 0 || stackTop == layerQuickPotions) {
 		a.windowDrag = windowDrag{position: &a.quickPotions.Position, offsetX: in.MouseX - xq, offsetY: in.MouseY - yq, width: 94, height: 54}
 		a.wv.uiLeft = -2
 		return true
 	}
 	if a.hud != nil {
-		if a.targetFrameShown() {
+		if a.targetFrameShown() && (stackTop < 0 || stackTop == layerTarget) {
 			x, y := a.hud.TargetOrigin(w, h)
 			if pointInside(in, x, y, 256, 64) {
 				a.windowDrag = windowDrag{position: &a.hud.TargetPosition, offsetX: in.MouseX - x, offsetY: in.MouseY - y, width: 256, height: 64}
@@ -378,16 +408,17 @@ func (a *App) updateWindowDrag(in *platform.Input, w, h int) bool {
 			}
 		}
 		x, y := a.hud.Origin(w, h)
-		if pointInside(in, x+17, y+26, 55, 53) {
+		hudFront := stackTop < 0 || stackTop == layerHUD
+		if hudFront && pointInside(in, x+17, y+26, 55, 53) {
 			a.windowDrag = windowDrag{position: &a.hud.Position, offsetX: in.MouseX - x, offsetY: in.MouseY - y, width: 213, height: 114, portrait: true, pressX: in.MouseX, pressY: in.MouseY}
 			a.wv.uiLeft = -2
 			return true
 		}
-		if startFrame(&a.hud.Position, x, y, 213, 114, func() bool { return true }) {
+		if hudFront && startFrame(&a.hud.Position, x, y, 213, 114, func() bool { return true }) {
 			return true
 		}
 	}
-	if a.minimap != nil && !a.wv.mapView.compactHidden {
+	if a.minimap != nil && !a.wv.mapView.compactHidden && (stackTop < 0 || stackTop == layerMinimap) {
 		x, y := a.minimap.Origin(w, h)
 		// Drag the rim or lower information plate; leave buttons and map zoom free.
 		if a.minimap.DragHandleAt(in.MouseX, in.MouseY, w, h) {
@@ -416,7 +447,8 @@ func (a *App) updateWindowDrag(in *platform.Input, w, h int) bool {
 			return true
 		}
 	}
-	if members := a.state.Party.Members; a.partyUI != nil && !a.state.Party.Raid && len(members) > 0 {
+	partyFront := func(window int) bool { return stackTop < 0 || stackTop == window }
+	if members := a.state.Party.Members; a.partyUI != nil && !a.state.Party.Raid && len(members) > 0 && partyFront(personalParty) {
 		// Rows stay clickable: a press that never moves selects the member,
 		// moving more than a few pixels drags the whole list.
 		x, y := a.partyUI.Origin(w, h, len(members))
@@ -428,7 +460,7 @@ func (a *App) updateWindowDrag(in *platform.Input, w, h int) bool {
 			return true
 		}
 	}
-	if a.partyUI != nil && a.raidGridShown() && !a.unionConfigCovers(in, w, h) {
+	if a.partyUI != nil && a.raidGridShown() && partyFront(personalRaidGrid) {
 		x, y := a.partyUI.RaidGridOrigin(w, h)
 		if pointInside(in, x, y, ui.RaidWindowWidth, ui.RaidGridHeight) {
 			slot := a.partyUI.RaidGridSlotAt(w, h, in.MouseX, in.MouseY)
@@ -449,7 +481,7 @@ func (a *App) updateWindowDrag(in *platform.Input, w, h int) bool {
 			return true
 		}
 	}
-	if a.partyUI != nil && a.state.Party.Raid && !a.unionConfigCovers(in, w, h) {
+	if a.partyUI != nil && a.state.Party.Raid && partyFront(personalParty) {
 		// The raid's side list moves like the party list: a press that never
 		// moves selects the member, a drag takes the whole list.
 		x, y := a.partyUI.RaidCompactOrigin(w, h)
@@ -477,7 +509,7 @@ func (a *App) updateWindowDrag(in *platform.Input, w, h int) bool {
 			return true
 		}
 	}
-	if a.partyUI != nil && a.unionConfigOpen() {
+	if a.partyUI != nil && a.unionConfigOpen() && partyFront(personalUnion) {
 		x, y := a.partyUI.RaidOrigin(w, h)
 		if start(&a.partyUI.RaidPosition, x, y, ui.RaidWidth, ui.RaidHeight, 20, 520) {
 			return true
@@ -683,11 +715,6 @@ func (a *App) saveUILayout() {
 	if err != nil {
 		log.Printf("save UI layout: %v", err)
 	}
-}
-
-// unionConfigCovers: the raid window sits over the side list when they overlap.
-func (a *App) unionConfigCovers(in *platform.Input, w, h int) bool {
-	return a.unionConfigOpen() && a.partyUI.RaidInside(w, h, in.MouseX, in.MouseY)
 }
 
 // messageBoxAt reports a visible message box under the point.

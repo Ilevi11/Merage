@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/Spelunkern/Shaiya-GX/internal/proto"
 	"github.com/Spelunkern/Shaiya-GX/server/internal/config"
 )
 
@@ -50,8 +51,8 @@ type NewCharacter struct {
 // DeleteWindow is how long a deleted character stays restorable.
 const DeleteWindow = 2 * time.Hour
 
-// MoneyCap keeps gold within the signed Money column's bit pattern.
-const MoneyCap = 4_000_000_000
+// MoneyCap is the maximum character gold balance.
+const MoneyCap = proto.MoneyCap
 
 // BaseStatCap is the configured character base-stat limit, within the signed
 // smallint character columns and SaveCharacter parameters.
@@ -272,7 +273,7 @@ func CreateCharacterWithItems(account Account, nc NewCharacter, items []Item) (u
 		if count != 0 {
 			return fmt.Errorf("character name is already in use")
 		}
-		res, e := tx.ExecContext(c, `INSERT INTO PS_GameData_Chars([ServerID],[UserID],[UserUID],[CharName],[Slot],[Family],[Grow],[Hair],[Face],[Size],[Job],[Sex],[Level],[StatPoint],[SkillPoint],[Str],[Dex],[Rec],[Int],[Luc],[Wis],[HP],[MP],[SP],[Map],[Dir],[Exp],[Money],[PosX],[PosY],[PosZ],[Hg],[Vg],[Cg],[Og],[Ig],RenameCnt,RemainTime) VALUES(@serverid,@userid,@useruid,@charname,@slot,@family,@grow,@hair,@face,@size,@job,@sex,@level,@statpoint,@skillpoint,@str,@dex,@rec,@int,@luc,@wis,@hp,@mp,@sp,@map,@dir,@exp,@money,@posx,@posy,@posz,@hg,@vg,@cg,@og,@ig,0,0)`,
+		res, e := tx.ExecContext(c, `INSERT INTO PS_GameData_Chars([ServerID],[UserID],[UserUID],[CharName],[Slot],[Family],[Grow],[Hair],[Face],[Size],[Job],[Sex],[Level],[StatPoint],[SkillPoint],[Str],[Dex],[Rec],[Int],[Luc],[Wis],[HP],[MP],[SP],[Map],[Dir],[Exp],[Money],[PosX],[PosY],[PosZ],[Hg],[Vg],[Cg],[Og],[Ig],K1,K2,K3,K4,RenameCnt,RemainTime) VALUES(@serverid,@userid,@useruid,@charname,@slot,@family,@grow,@hair,@face,@size,@job,@sex,@level,@statpoint,@skillpoint,@str,@dex,@rec,@int,@luc,@wis,@hp,@mp,@sp,@map,@dir,@exp,@money,@posx,@posy,@posz,@hg,@vg,@cg,@og,@ig,0,0,0,0,0,0)`,
 			sql.Named("serverid", config.ServerID), sql.Named("userid", account.UserID),
 			sql.Named("useruid", account.UserUID), sql.Named("charname", nc.Name), sql.Named("slot", nc.Slot),
 			sql.Named("family", nc.Race), sql.Named("grow", nc.Mode), sql.Named("hair", nc.Hair),

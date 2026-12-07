@@ -16,6 +16,7 @@ Shaiya GX contains the Go client and its integrated GX Server (formerly Rapture)
 | `internal/data` | Archive, image, model, animation, world and SData readers |
 | `internal/scene` | Asset caches, actors, map streaming and scene presentation |
 | `internal/render/vulkan` | Vulkan 1.3 device, GPU resources, pass recording and presentation |
+| `internal/render/gl` | OpenGL bindings and OpenGL 3.3 Core compatibility |
 | `internal/render/dx11` | Direct3D 11 device and presentation for Windows |
 | `internal/render` | Scene and UI rendering, shaders and OpenGL reference tests |
 | `internal/ui` | Original interface geometry, widgets and interaction |

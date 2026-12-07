@@ -97,7 +97,7 @@ func (s *Session) postAuction(req proto.AuctionRequest) error {
 	}
 	i := findItem(s.items, req.Item.Bag, req.Item.Slot)
 	if i < 0 || req.Item.Bag == 0 || req.Count == 0 || req.Source == "" || req.Start < 500 || req.Start > 3800000000 ||
-		req.Buyout <= req.Start || req.Buyout > 4000000000 || proto.AuctionHours(req.Duration) == 0 {
+		req.Buyout <= req.Start || req.Buyout > proto.MoneyCap || proto.AuctionHours(req.Duration) == 0 {
 		return db.ErrAuctionInvalid
 	}
 	item := s.items[i]

@@ -20,6 +20,14 @@ func runTrailEnabled(speed *proto.CharacterSpeed, running, mounted, dead, concea
 	return speed != nil && speed.Move > movespeed.Normal && speed.Move <= movespeed.Maximum && running && !mounted && !dead && !concealed && !swimming
 }
 
+// runTrailMotion is native 0x41c1a6: the trail belongs to the on-ground
+// locomotion state 1 only. A jump leaves that state, so the trail stops in
+// the air and returns on landing; the jump's motion carries flag 0x80.
+func runTrailMotion(motion uint8) bool {
+	m := motion & 0x3f
+	return m != 0 && m != 2 && motion&proto.MotionFlag80 == 0
+}
+
 // selfStealthQuiet hides the own trail and footsteps. An invisible GM still
 // sees and hears their own.
 func (a *App) selfStealthQuiet() bool { return a.state.Self.Concealed && !a.state.Self.IsGM }
@@ -76,7 +84,7 @@ func (a *App) updateRunEffects() {
 		v.runEffects = append(v.runEffects, runTrail{id, x})
 	}
 	self := &a.state.Self
-	if runTrailEnabled(self.Speed, v.moving && !v.walking && v.motion&0x3f != 2, self.Mounted, self.Dead || self.Sitting, a.selfStealthQuiet(), v.world.SwimmingAt(v.pos[0], v.pos[1], v.pos[2])) {
+	if runTrailEnabled(self.Speed, v.moving && !v.walking && v.motion&0x3f != 2 && !v.jumping && !v.jumpActive, self.Mounted, self.Dead || self.Sitting, a.selfStealthQuiet(), v.world.SwimmingAt(v.pos[0], v.pos[1], v.pos[2])) {
 		facing := v.visualFacing
 		if facing.Len() == 0 {
 			facing = v.facing
@@ -88,7 +96,7 @@ func (a *App) updateRunEffects() {
 		if e == nil || r.character == nil || e.Shape == nil {
 			continue
 		}
-		running := e.Motion&0x3f != 0 && e.Motion&0x3f != 2
+		running := runTrailMotion(e.Motion)
 		pos := a.visualEntityPosition(e)
 		if runTrailEnabled(e.Speed, running, e.Mounted, e.Dead || e.Sitting, e.Concealed, v.world.SwimmingAt(pos[0], pos[1], pos[2])) {
 			spawn(id, e.Shape.Faction, pos, cmp.Or(r.facing, r.heading.vector(e)))

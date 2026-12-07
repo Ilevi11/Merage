@@ -111,11 +111,10 @@ func TestSharedCombatSpeedAgainstIsolatedGX(t *testing.T) {
 	if ids[2] != 30 {
 		t.Fatal("queued second skill did not release", ids)
 	}
-	send(proto.UserAttackPacket(other.SelfID))
 	next(4)
 	send(proto.StopAttackPacket())
 	if kinds[3] != proto.CharacterUserAutoAttack {
-		t.Fatal("basic did not follow skill", kinds, ids)
+		t.Fatal("basic did not resume after skill", kinds, ids)
 	}
 	interval, _ := skilltiming.IntervalFor(st.Self.Speed.Attack, 5, true)
 	for i := 1; i < len(stamps); i++ {

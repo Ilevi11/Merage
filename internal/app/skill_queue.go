@@ -15,19 +15,13 @@ type queuedSkill struct {
 	expires   float64
 }
 
-// Keep only the latest intent. Stop basic auto-repeat without clearing its
-// recovery; otherwise it would consume every shared slot before the queued spell.
+// Keep only the latest intent. The server prioritizes a held skill over the
+// next basic swing once the request enters the early-send window.
 func (a *App) queueSkill(p []byte) {
 	number := proto.NewReader(p).U8()
 	k, ok := a.state.Skills[number]
 	if !ok {
 		return
-	}
-	if a.skills.queuedSkill == nil && a.world != nil {
-		if err := a.world.Send(proto.StopAttackPacket()); err != nil {
-			a.backToLoginID(12188)
-			return
-		}
 	}
 	expires := a.clock + 5
 	if a.wv != nil && a.wv.self != nil {
@@ -37,7 +31,9 @@ func (a *App) queueSkill(p []byte) {
 	}
 	a.skills.queuedSkill = &queuedSkill{packet: slices.Clone(p), key: sdata.SkillKey{ID: k.ID, Level: k.Level}, selection: a.state.Target, expires: expires}
 	if a.wv != nil {
-		a.wv.approachTarget = 0
+		if !a.wv.attackSent || a.wv.approachTarget != a.state.Target {
+			a.wv.approachTarget = 0
+		}
 		a.wv.approachSkill = nil
 		if !a.skillKeepsTravel(p) {
 			a.wv.travel = false

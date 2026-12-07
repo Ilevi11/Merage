@@ -11,11 +11,11 @@ type RendererPreference uint8
 const (
 	RendererAuto RendererPreference = iota
 	RendererVulkan
-	_ // Retired OpenGL preference value in older settings.
+	RendererOpenGL
 	RendererDX11
 )
 
-const RendererConfigurable = runtime.GOOS == "windows"
+const DX11Supported = runtime.GOOS == "windows"
 
 func ParseRenderer(value string) (RendererPreference, bool) {
 	switch strings.ToUpper(strings.TrimSpace(value)) {
@@ -23,8 +23,10 @@ func ParseRenderer(value string) (RendererPreference, bool) {
 		return RendererAuto, true
 	case "VULKAN":
 		return RendererVulkan, true
+	case "OPENGL":
+		return RendererOpenGL, true
 	case "DX11", "D3D11":
-		if RendererConfigurable {
+		if DX11Supported {
 			return RendererDX11, true
 		}
 	}
@@ -37,6 +39,8 @@ func (r RendererPreference) String() string {
 		return "VULKAN"
 	case RendererDX11:
 		return "DX11"
+	case RendererOpenGL:
+		return "OPENGL"
 	default:
 		return "AUTO"
 	}
@@ -48,15 +52,17 @@ func (r RendererPreference) Label() string {
 		return "Vulkan 1.3"
 	case RendererDX11:
 		return "Direct3D 11"
+	case RendererOpenGL:
+		return "OpenGL 3.3"
 	default:
 		return "Auto"
 	}
 }
 
-// RendererChoices returns the API choices available on this platform in menu order.
+// RendererChoices returns the API choices available on this platform in startup preference order.
 func RendererChoices() []RendererPreference {
-	if RendererConfigurable {
-		return []RendererPreference{RendererAuto, RendererVulkan, RendererDX11}
+	if DX11Supported {
+		return []RendererPreference{RendererAuto, RendererVulkan, RendererDX11, RendererOpenGL}
 	}
-	return []RendererPreference{RendererVulkan}
+	return []RendererPreference{RendererAuto, RendererVulkan, RendererOpenGL}
 }

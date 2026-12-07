@@ -511,3 +511,13 @@ bar without text. Restart the client after editing the file.
 The native opaque creature pass inherits an alpha reference of 8 out of 255
 with a greater-or-equal comparison. GX uses this threshold for both direct and
 batched monster draws to preserve low-alpha texture detail.
+
+### Consumable spell references
+
+Consumables that apply a spell use `Range` for the skill ID and
+`AttackTime` for the rank. `Item.SData` stores only the low byte of the skill
+ID. SQLite stores the full ID, such as `277` for Continual Healing Potion and
+`268`, `269`, or `270` for the ice cream buffs. GX expands the documented
+aliases by item identity when reading either source. The skill itself must
+have the matching rank in `Character/Skill.SData` and `PS_GameDefs_Skills`.
+Direct-recovery and special-use items have their own rules.

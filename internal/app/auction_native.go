@@ -393,7 +393,7 @@ func (a *App) updateAuction(in *platform.Input, w, h int) bool {
 	}
 	inside := rx >= 0 && ry >= 0 && rx < auctionWidth && ry < auctionPixels
 	if !inside {
-		return v.focus >= 0 && !in.Pressed && !in.Clicked && (len(in.Chars) > 0 || len(in.Keys) > 0)
+		return v.focus >= 0 && !in.Pressed && !in.Clicked && (len(in.Chars) > 0 || len(in.Keys) > 0 || len(in.Actions) > 0)
 	}
 	controls := a.auctionControls(ox, oy)
 	clicked := -1

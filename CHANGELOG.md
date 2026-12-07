@@ -2,7 +2,28 @@
 
 This log records delivered changes and data-package updates. Client data is hosted separately on Drive; changing it does not automatically produce a new executable release.
 
-## Unreleased
+## gx-v0.1.32
+
+- Spellbars use physical key presses. Either mouse button can use consumables and swap equipment from the bars.
+- Right-click equipment, linking hammers, and lapis to place them in the Link Lapis window. Dragging lapis uses the first available slot.
+- The minimap captures clicks only inside its controls. Quest markers remain visible at the edges of the expanded map. Approaching a target replaces the ground marker, NPCs hide the empty target frame, and click-to-move can attach to ladders.
+- Clicking a personal shop seller or nearby ground opens their shop. Browse full stack totals and confirm affordable quantities. The character gold cap is exactly 4,000,000,000.
+- Opening Gift Box keeps the Item Mall character preview visible. The personal shop notice reads “Capital city or Auction house.”
+- The classic `~ message` prefix sends Area chat. The local character faces the new direction immediately.
+- Auto-attacks resume against the same target after skill recovery, with the normal cancellation rules.
+- Rapid same-map teleports no longer stall terrain streaming. Ground geometry stays resident for the current map. Thanks to [Weenl](https://github.com/Weenl) for [PR #83](https://github.com/Spelunkern/Shaiya-GX/pull/83).
+- Cryptic the Immortal uses Bonfire as its regular attack and rolls for Low Health and Death Breath after their cooldowns. Low Health uses 60% of current HP before the usual damage limits, independent of the mob level bonus.
+
+## gx-v0.1.31
+
+- Restore OpenGL 3.3 Core as a startup fallback and renderer option on Linux and Windows.
+- Restore Direct3D 11 in the Windows client as a Vulkan startup fallback and as a renderer option in `CONFIG.INI`.
+- Basic attacks and skills resolve as misses against returning monsters. Monsters restore full HP immediately when they finish returning.
+- Retarget monsters to the highest eligible aggro when their target leaves. Protect returning monsters until the encounter resets, including on empty maps.
+
+- Keep characters in the world for ten seconds after their connection closes, including outside combat.
+- Repair consumable spell links in existing runtimes, including continual potions and ice cream. Restore the advertised bonuses for level 3 stat remedies.
+
 
 ## gx-v0.1.30
 

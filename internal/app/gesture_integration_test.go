@@ -98,7 +98,7 @@ func TestGesturesAgainstRapture(t *testing.T) {
 			a.worldControls(&platform.Input{MouseX: x + cx + 2, MouseY: y + cy + 2, Pressed: true, MouseDown: true}, 1024, 734)
 			a.worldControls(&platform.Input{MouseX: x + cx + 2, MouseY: y + cy + 2, Clicked: true}, 1024, 734)
 		} else {
-			a.worldControls(&platform.Input{Chars: []rune{'5'}}, 1024, 734)
+			a.worldControls(&platform.Input{Actions: []int{4}}, 1024, 734)
 		}
 		if st.Self.GestureSerial != seq-1 {
 			t.Fatal("gesture applied before server echo")

@@ -100,5 +100,7 @@ func TestQuestAgainstSQLite(t *testing.T) {
 			break
 		}
 	}
+	c.write(msg(packet.Logout))
+	c.until(packet.Logout, seen)
 	t.Logf("quest flow ok; opcodes seen: %v", seen)
 }

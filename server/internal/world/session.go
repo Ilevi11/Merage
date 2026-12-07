@@ -1,6 +1,7 @@
 package world
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"github.com/Spelunkern/Shaiya-GX/internal/proto"
@@ -20,6 +21,8 @@ import (
 	"github.com/Spelunkern/Shaiya-GX/server/internal/packet"
 	"github.com/Spelunkern/Shaiya-GX/server/internal/session"
 )
+
+var errSessionRevoked = errors.New("session authorization revoked")
 
 const (
 	loopTick          = 100 * time.Millisecond
@@ -182,8 +185,8 @@ func releaseAccount(uid uint32, id int64) {
 	realm.activeAccountsMu.Unlock()
 }
 
-// Serve runs one client connection until it closes.
-func Serve(conn net.Conn, logger *logx.Logger, log *logx.Tag) error {
+// Serve owns the client connection and its character through the final save.
+func Serve(ctx context.Context, conn net.Conn, logger *logx.Logger, log *logx.Tag) error {
 	policy, err := config.Network("world")
 	if err != nil {
 		return err
@@ -195,6 +198,15 @@ func Serve(conn net.Conn, logger *logx.Logger, log *logx.Tag) error {
 	defer s.out.queued.Close()
 	defer s.close()
 	log.Printf("GX Server World client connected")
+	err = s.serve(ctx)
+	if !errors.Is(err, errSessionRevoked) {
+		s.holdDisconnected(ctx, time.Now().Add(disconnectDelay))
+	}
+	return err
+}
+
+func (s *Session) serve(ctx context.Context) error {
+	conn := s.conn
 	handshakeDeadline := time.Now().Add(30 * time.Second)
 	var frames netx.Frames
 	buf := make([]byte, 4096)
@@ -216,7 +228,12 @@ func Serve(conn net.Conn, logger *logx.Logger, log *logx.Tag) error {
 		var nerr net.Error
 		timeout := err != nil && errors.As(err, &nerr) && nerr.Timeout()
 		if err != nil && !timeout && !errors.Is(err, os.ErrDeadlineExceeded) {
-			log.Printf("GX Server World client disconnected")
+			if n > 0 && ctx.Err() == nil {
+				if err := s.processInput(n, buf, &frames); err != nil {
+					return err
+				}
+			}
+			s.log.Printf("GX Server World client disconnected")
 			return nil
 		}
 		if err := s.processInput(n, buf, &frames); err != nil {
@@ -235,7 +252,7 @@ func (s *Session) processInput(n int, buf []byte, frames *netx.Frames) error {
 	if s.accountID != 0 && time.Now().After(s.authorizationAt) {
 		a, err := db.AccountByUID(int32(s.accountID))
 		if err != nil || !db.CanPlay(int32(a.Status)) || a.Admin != s.isAdmin || a.CredentialVersion != s.credentialVersion {
-			return fmt.Errorf("session authorization revoked")
+			return errSessionRevoked
 		}
 		s.authorizationAt = time.Now().Add(30 * time.Second)
 	}

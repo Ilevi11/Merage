@@ -32,6 +32,7 @@ type skillsView struct {
 	cooldownTotal       map[uint16]float64 // full-bar seconds the server set for a running timer
 	pressedUntil        [ui.TotalActionSlots]float64
 	heldActions         uint32
+	barPointer          bool // this frame's pointer went to the skill bar, not the skill book
 	offset              int
 	category            uint8
 	deadline            float64
@@ -205,10 +206,14 @@ func (a *App) updateSkills(in *platform.Input, w, h int) bool {
 	}
 	x, y := a.skillBook.Origin(w, h)
 	captured := v.open && panelPointer(in, x, y, ui.SkillBookWidth, ui.SkillBookHeight)
+	if top := a.topPersonalAt(in.MouseX, in.MouseY, w, h); top >= layerBar0 && top <= layerBar2 {
+		captured = false // a skill bar brought in front of the book takes the pointer
+	}
 	if captured {
 		a.actionBar.Hover = -1
 	}
 	if !captured && a.updateActions(in, w, h) {
+		v.barPointer = true
 		return true
 	}
 	if !v.open {
@@ -221,7 +226,7 @@ func (a *App) updateSkills(in *platform.Input, w, h int) bool {
 	}
 	keys := a.visibleSkills()
 	if in.Pressed {
-		if row, ok := ui.SkillBookHit(in.MouseX-x, in.MouseY-y); ok && v.offset+row < len(keys) {
+		if row, ok := ui.SkillBookIconHit(in.MouseX-x, in.MouseY-y); ok && v.offset+row < len(keys) {
 			if k, ok := a.learnedSkill(keys[v.offset+row].ID); ok && skillDraggable(a.skillDefs[sdata.SkillKey{ID: k.ID, Level: k.Level}]) {
 				v.drag = shortcutDrag{tracking: true, x: in.MouseX, y: in.MouseY, from: -1, reference: proto.QuickSlot{Bag: 100, Number: uint16(k.Number)}, skill: k}
 			}
@@ -307,9 +312,14 @@ func (a *App) updateActions(in *platform.Input, w, h int) bool {
 		pointer.Wheel = 0
 	}
 	click, captured := a.actionBar.Update(&pointer, w, h)
+	if click < 0 && pointer.RightPressed && a.actionBar.Hover >= 0 {
+		if q, _ := a.shortcutAt(a.actionBar.Hover); q != nil && q.Bag <= 5 && q.Number < 24 {
+			click = a.actionBar.Hover
+		}
+	}
 	handled := captured
 	for _, index := range in.Actions {
-		if slot := a.actionBar.VisibleIndex(index); index >= ui.ActionSlots && slot >= 0 {
+		if slot := a.actionBar.VisibleIndex(index); slot >= 0 {
 			a.useAction(slot)
 			handled = true
 			if a.state == nil {
@@ -321,34 +331,10 @@ func (a *App) updateActions(in *platform.Input, w, h int) bool {
 		a.useAction(click)
 		return true
 	}
-	keypad := in.KeypadChars
-	for i, r := range in.Chars {
-		if len(keypad) > 0 && r == rune(keypad[0]) {
-			keypad = keypad[1:]
-			continue
-		}
-		// A held key must not re-fire the slot: consumables would be sent
-		// hundreds of times a second. Only the press edge uses it.
-		if i < len(in.CharRepeats) && in.CharRepeats[i] {
-			continue
-		}
-		index := int(r - '1')
-		if r == '0' {
-			index = 9
-		}
-		if index >= 0 && index < ui.ActionSlots {
-			handled = true
-			a.useAction(a.actionBar.VisibleIndex(index))
-			if a.state == nil {
-				return true
-			}
-		}
-	}
 	return handled
 }
 
 func (a *App) drawSkills(w, h int) {
-	a.drawActionBar(w, h)
 	if !a.skills.open {
 		return
 	}
@@ -543,6 +529,17 @@ func (a *App) useAction(index int) {
 }
 
 func (a *App) drawActionBar(w, h int) {
+	slots := a.actionBarSlots()
+	a.actionBar.Draw(a.sprites, a.font, a.white, w, h, slots, a.skills.heldActions)
+	a.queueActionTooltip(w, h)
+}
+
+// drawActionBarAt draws one bar in its place in the window stack.
+func (a *App) drawActionBarAt(bar int, slots *[ui.TotalActionSlots]ui.ActionSlot, w, h int) {
+	a.actionBar.DrawBar(bar, a.sprites, a.font, a.white, w, h, *slots, a.skills.heldActions)
+}
+
+func (a *App) actionBarSlots() [ui.TotalActionSlots]ui.ActionSlot {
 	var slots [ui.TotalActionSlots]ui.ActionSlot
 	for i, k := range a.skillBar() {
 		if k == nil {
@@ -584,8 +581,7 @@ func (a *App) drawActionBar(w, h int) {
 	for i := range slots {
 		slots[i].Pressed = a.skills.pressedUntil[i] > a.clock
 	}
-	a.actionBar.Draw(a.sprites, a.font, a.white, w, h, slots, a.skills.heldActions)
-	a.queueActionTooltip(w, h)
+	return slots
 }
 
 // skillCostValue is how a skill cost reads: a cost of 1 spends the whole pool,

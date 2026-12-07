@@ -36,7 +36,7 @@ func TestNativeBlueCastPixelsGL(t *testing.T) {
 		left   float32
 		fill   int
 		oxygen bool
-	}{{3, 0, false}, {1.5, 31, false}, {.001, 62, false}, {0, 0, false}, {1, 62, true}, {.5, 31, true}, {0, 0, true}} {
+	}{{3, 62, false}, {1.5, 31, false}, {.001, 0, false}, {0, 0, false}, {1, 62, true}, {.5, 31, true}, {0, 0, true}} {
 		left := state.left
 		gl.Viewport(0, 0, 64, 96)
 		gl.ClearColor(1, 0, 0, 1)
@@ -57,7 +57,12 @@ func TestNativeBlueCastPixelsGL(t *testing.T) {
 					want = [4]byte{0, 0, 0, 255}
 				}
 				fill := state.fill
-				if (left > 0 || state.oxygen) && x >= 21 && x < 24 && y >= 73-fill && y < 73 {
+				// The cast column hangs from the top; the breath column stands on the bottom.
+				top, bottom := 11, 11+fill
+				if state.oxygen {
+					top, bottom = 73-fill, 73
+				}
+				if (left > 0 || state.oxygen) && x >= 21 && x < 24 && y >= top && y < bottom {
 					want = [4]byte{0, 0, 255, 255}
 				}
 				i := ((95-y)*64 + x) * 4

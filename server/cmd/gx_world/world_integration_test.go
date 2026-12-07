@@ -158,7 +158,7 @@ func setupWorld(t *testing.T) string {
 		}
 		go func() {
 			defer close(done)
-			netx.Serve(ctx, listener, policy.Connections, policy.PerIP, func(conn net.Conn) { world.Serve(conn, logger, logger.Tagged("test")) }, netx.NewRateLimiter(4096, policy.Establishments, time.Minute))
+			netx.Serve(ctx, listener, policy.Connections, policy.PerIP, func(conn net.Conn) { world.Serve(ctx, conn, logger, logger.Tagged("test")) }, netx.NewRateLimiter(4096, policy.Establishments, time.Minute))
 		}()
 		shutdownWorld = func() { cancel(); <-done; engine.Close(); logger.Close() }
 
@@ -313,4 +313,38 @@ func keepItemQuality(t *testing.T, charID uint32) {
 			pool.Exec(`UPDATE PS_GameData_CharItems SET Quality = ?2 WHERE ItemUID = ?1`, uid, q)
 		}
 	})
+}
+
+func TestWorldTransportDisconnectKeepsCharacterForTenSeconds(t *testing.T) {
+	id, uid := newProtocolCharacter(t, 0)
+	c, _ := selectProtocolCharacter(t, id, uid)
+	player := world.FindPlayerByID(id)
+	if player == nil {
+		t.Fatal("character is not registered")
+	}
+	start := time.Now()
+	if err := c.conn.Close(); err != nil {
+		t.Fatal(err)
+	}
+	// The player continues to receive queued gameplay updates while disconnected.
+	player.QueueGold(19)
+	for elapsed := time.Since(start); elapsed < 10*time.Second; elapsed = time.Since(start) {
+		if world.FindPlayerByID(id) != player {
+			if elapsed < 9900*time.Millisecond {
+				t.Fatalf("character left early after %s", elapsed)
+			}
+			break
+		}
+		time.Sleep(25 * time.Millisecond)
+	}
+	for world.FindPlayerByID(id) == player && time.Since(start) < 12*time.Second {
+		time.Sleep(25 * time.Millisecond)
+	}
+	if world.FindPlayerByID(id) != nil {
+		t.Fatal("character remained registered after the disconnect grace period")
+	}
+	ch, err := db.CharacterDetail(uid, id)
+	if err != nil || ch.Money != 1019 {
+		t.Fatalf("character did not save the reward queued during disconnect: gold=%d, err=%v", ch.Money, err)
+	}
 }

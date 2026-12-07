@@ -12,6 +12,10 @@ import (
 
 func TestMigrationsAreAtomicAndDetectChanges(t *testing.T) {
 	p := sqliteFixture(t)
+	var before int
+	if err := p.QueryRow(`SELECT COUNT(*) FROM GX_SchemaMigrations`).Scan(&before); err != nil {
+		t.Fatal(err)
+	}
 	broken := append(append([]migration(nil), migrations...), migration{Version: len(migrations) + 1, Name: "broken", SQL: `CREATE TABLE GX_Partial(Value INTEGER); INSERT INTO GX_Missing VALUES(1)`})
 	if err := migrate(context.Background(), p, broken); err == nil {
 		t.Fatal("broken migration succeeded")
@@ -20,7 +24,7 @@ func TestMigrationsAreAtomicAndDetectChanges(t *testing.T) {
 	if err := p.QueryRow(`SELECT COUNT(*) FROM sqlite_master WHERE name='GX_Partial'`).Scan(&count); err != nil || count != 0 {
 		t.Fatal("partial migration survived", count, err)
 	}
-	if err := p.QueryRow(`SELECT COUNT(*) FROM GX_SchemaMigrations`).Scan(&count); err != nil || count != len(migrations) {
+	if err := p.QueryRow(`SELECT COUNT(*) FROM GX_SchemaMigrations`).Scan(&count); err != nil || count != before {
 		t.Fatal("migration ledger changed", count, err)
 	}
 	changed := append([]migration(nil), migrations...)
@@ -217,6 +221,61 @@ func TestRetireEP5TestSkillsPreservesOtherRanksAndNPCs(t *testing.T) {
 		var got int
 		if err := p.QueryRow(query).Scan(&got); err != nil || got != want {
 			t.Errorf("%s: got %d, want %d, error %v", query, got, want, err)
+		}
+	}
+}
+
+func TestMoneyCapMigrationPreservesBalancesThroughFourBillion(t *testing.T) {
+	pool, err := sql.Open("sqlite", ":memory:")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer pool.Close()
+	if _, err := pool.Exec("CREATE TABLE PS_GameData_Chars (CharID INTEGER PRIMARY KEY, Money INTEGER)"); err != nil {
+		t.Fatal(err)
+	}
+	for i, balance := range []uint32{0, 2_147_483_648, 3_999_999_999, 4_000_000_000, 4_000_000_001, 4_294_967_295} {
+		if _, err := pool.Exec("INSERT INTO PS_GameData_Chars VALUES (?, ?)", i, int32(balance)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	step := migrations[49]
+	step.Version = 1
+	if err := migrate(t.Context(), pool, []migration{step}); err != nil {
+		t.Fatal(err)
+	}
+	for i, want := range []uint32{0, 2_147_483_648, 3_999_999_999, 4_000_000_000, 4_000_000_000, 4_000_000_000} {
+		var stored int32
+		if err := pool.QueryRow("SELECT Money FROM PS_GameData_Chars WHERE CharID=?", i).Scan(&stored); err != nil || uint32(stored) != want {
+			t.Fatalf("balance %d = %d, want %d (%v)", i, uint32(stored), want, err)
+		}
+	}
+}
+
+func TestCrypticAttackSlotMigrationIsScoped(t *testing.T) {
+	pool, err := sql.Open("sqlite", ":memory:")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer pool.Close()
+	_, err = pool.Exec(`
+		CREATE TABLE PS_GameDefs_Mobs (MobID INTEGER, AI INTEGER, AttackType1 INTEGER, AttackType2 INTEGER, AttackType3 INTEGER);
+		INSERT INTO PS_GameDefs_Mobs VALUES
+			(1716,36,175,257,173), (1816,36,175,257,173),
+			(1977,36,175,257,173), (1716,1,175,257,173), (1816,36,175,200,173);
+	`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	step := migrations[50]
+	step.Version = 1
+	if err := migrate(t.Context(), pool, []migration{step}); err != nil {
+		t.Fatal(err)
+	}
+	for row, want := range []int{174, 174, 257, 257, 200} {
+		var got int
+		if err := pool.QueryRow("SELECT AttackType2 FROM PS_GameDefs_Mobs WHERE rowid=?", row+1).Scan(&got); err != nil || got != want {
+			t.Fatalf("row %d: second attack is %d, want %d (%v)", row+1, got, want, err)
 		}
 	}
 }

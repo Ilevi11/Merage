@@ -26,10 +26,10 @@ test("all256 numeric routes, independent instances and available structure",func
         if spec.family=="states" then
             definitions=definitions+1
             for _,s in pairs(spec.states) do states=states+1;transitions=transitions+#(s.transitions or {}) end
-            a.vars.stage=99; assert(b.vars.stage==0)
+            local initialStage=b.vars.stage; a.vars.stage=99; assert(b.vars.stage==initialStage)
         end
     end
-    assert(definitions==27 and states==235 and transitions==354)
+    assert(definitions==27 and states==233 and transitions==350)
     for _,bad in ipairs({-1,256,1.5,"1"}) do assert(not pcall(catalog.resolve,bad)) end
 end)
 
@@ -77,11 +77,20 @@ test("transition assignments run before a deadline succeeds",function()
 end)
 
 test("original shadowed phases are not repaired",function()
-    for _,case in ipairs({{22,.1,3,"UseMobSkill3"},{24,.1,2,"UseMobSkill1"},{36,.5,0,"UseMobSkill1"}}) do
+    for _,case in ipairs({{22,.1,3,"UseMobSkill3"},{24,.1,2,"UseMobSkill1"}}) do
         local ctx=host.new();local ai=catalog.new(case[1],ctx)
         ai.state="Battle";ai.vars.stage=case[3];ctx.hp=case[2]
         ai:tick(ctx);assert(ai.state==case[4])
     end
+end)
+
+test("Freezing uses attack slots throughout Battle",function()
+    local ai,ctx=enter_battle(36)
+    ctx.combat=true
+    for _=1,8 do ai:tick(ctx); assert(ai.state=="Battle") end
+    assert(ctx:count("battle")==9 and ctx:count("use_mob_skill")==0)
+    ctx.combat=false
+    ai:tick(ctx); assert(ai.state=="Init")
 end)
 
 test("orc25 Empty Battle callbacks remain empty",function()

@@ -6,6 +6,9 @@ import (
 	"github.com/Spelunkern/Shaiya-GX/internal/game"
 	"github.com/Spelunkern/Shaiya-GX/internal/platform"
 	"github.com/Spelunkern/Shaiya-GX/internal/proto"
+	"github.com/Spelunkern/Shaiya-GX/internal/render"
+	"github.com/Spelunkern/Shaiya-GX/internal/scene"
+	"github.com/Spelunkern/Shaiya-GX/internal/ui"
 )
 
 func TestAccountTimeoutDisconnectsWithoutChangingCharacter(t *testing.T) {
@@ -47,5 +50,58 @@ func TestAccountModalOwnsDismissalAndRosterChangesInvalidateConfirmation(t *test
 	}
 	if a.account.confirm.ID != 0 || a.account.op != 0 || a.accountMessage.Visible {
 		t.Fatal("stale confirmation was retained or changed its target")
+	}
+}
+
+func TestClickingDeletedCharacterOffersRestore(t *testing.T) {
+	a := inputApp()
+	a.state.Phase = game.PhaseCharSelect
+	a.state.Slots[0] = proto.CharacterSlot{ID: 10, PendingDelete: true}
+	a.state.Slots[1] = proto.CharacterSlot{ID: 20}
+	a.chars = &ui.CharSelect{Selected: -1}
+	a.chars.SetChars(a.state.Slots)
+
+	a.chars.SlotClicked = 1
+	a.offerCharacterRestore()
+	if a.accountMessage.Visible {
+		t.Fatal("clicking a normal character asked to restore it")
+	}
+	a.chars.SlotClicked = 0
+	a.offerCharacterRestore()
+	if !a.accountMessage.Visible || a.account.confirm.ID != 10 || !a.account.confirm.PendingDelete {
+		t.Fatal("clicking a deleted character did not offer to restore it")
+	}
+}
+
+func TestDeletedCharacterPreviewIsAGhost(t *testing.T) {
+	c := &scene.Character{}
+	deletionGhost(c, true)
+	if !c.Concealed || c.FadeOpacity != render.GhostOpacity {
+		t.Fatal("a character waiting for deletion is not drawn as a spirit")
+	}
+	deletionGhost(c, false)
+	if c.Concealed || c.FadeOpacity != 0 {
+		t.Fatal("a restored character stayed translucent")
+	}
+}
+
+// After a deletion is confirmed nothing stays selected and the preview is
+// dropped (0x46bcea..0x46bd87).
+func TestDeletionLeavesNoCharacterSelected(t *testing.T) {
+	a := inputApp()
+	a.state.Phase = game.PhaseCharSelect
+	a.state.Slots[0] = proto.CharacterSlot{ID: 10}
+	a.state.Slots[1] = proto.CharacterSlot{ID: 20}
+	a.chars = &ui.CharSelect{Selected: 0}
+	a.chars.SetChars(a.state.Slots)
+	a.actor, a.actorID = &scene.Character{}, 10
+	a.account = accountAction{op: proto.DeleteCharacter, id: 10, deadline: 10}
+	w := proto.NewWriter(proto.DeleteCharacter)
+	w.U8(0)
+	w.U32(10)
+	a.confirmedAccount(w.Bytes())
+	a.chars.SetChars(a.state.Slots) // the roster refreshes every frame
+	if a.chars.Selected != -1 || a.actor != nil {
+		t.Fatal("the deleted character stayed selected", a.chars.Selected)
 	}
 }

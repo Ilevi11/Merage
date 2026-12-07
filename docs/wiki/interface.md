@@ -54,7 +54,7 @@ Click an NPC to approach its displayed position and talk within two units. NPC c
 
 Inventory (I), Status (T), Skills (K) and Actions (B) open independently through either hotkeys or the bottom bar. Opening one keeps the others visible. New frames use free horizontal space when possible; manually positioned frames keep their layout. Overlapping personal panels route clicks, title dragging and Escape in their drawing order: Status, Actions, Skills, Inventory. Escape closes one panel at a time. A visible message box, such as the guild house Etin confirmation, takes presses on its area before any window behind it can start a drag.
 
-Options remains nonmodal: opening it preserves keyboard movement and automatic travel. Pointer gestures belong to the window where they started. **Characters** and **Exit** show a five-second countdown. Standing up, choosing **Cancel**, receiving a hostile attack (including a miss), or taking damage interrupts it.
+Options remains nonmodal: opening it preserves keyboard movement and automatic travel. Pointer gestures belong to the window where they started. **Characters** and **Exit** show a five-second countdown. Mounted characters dismount before sitting to start it. Standing up, choosing **Cancel**, receiving a hostile attack (including a miss), or taking damage interrupts it.
 
 Click a binding in **Keys** or **Extra Hotkey**, press its new key and confirm with OK. Press Escape to cancel a pending assignment. **User Option → Invert Mouse** exchanges the two mouse buttons. Click walkable terrain or a model surface to move there while keeping the selected target. **F12** and **Print Screen** save a PNG in the `screenshot` directory next to the executable. The capture is written in the background, and the system chat shows the filename once it is saved.
 
@@ -130,6 +130,10 @@ camera controls work with either setting.
 
 Both chat histories remain visible. Press Enter to open the chat entry row. Auto-run and click-to-move continue while typing, and the chat panel handles clicks on its own controls.
 
+To send a single message to another channel, type `~ message` for Area,
+`@ message` for Party, `# message` for Guild, `$ message` for Trade or
+`! name message` for Whisper. Include the space after `~`.
+
 **Banned words Filter** in User Options masks matching text in received player chat and
 speech bubbles. Edit `data/Filter.INI` next to `sysmsg-uni.txt` and restart the
 client to load your rules. Add one `Word=` line per word or phrase under
@@ -146,7 +150,7 @@ Golden frames, Alpha/filter/help panels and the separate native whisper-recipien
 | Whisper | `F3A0A0` |
 | Guild | `EEA4ED` |
 | Trade | `F3DEA0` |
-| Area | `FF3000` |
+| Area | `7875E6` |
 
 System notices retain runtime wording and the native base palette. Combat amounts are highlighted in yellow; HP damage omits its HP suffix by explicit user request. Healing and MP/SP labels remain localized. Skill-use/area announcements, additional damage and user periodic effects now have their missing chat paths connected. Native mob-periodic and reflection callbacks do not emit chat and retain their floating-number presentation. The picker remains above movable action bars and owns its pointer gestures.
 
@@ -298,7 +302,7 @@ three seconds; membership changes follow ACKs.
 
 Open **Sub Skill** with **B** and choose **Setup Market**. This action can also be assigned to a shortcut. Drag items from a bag into any of the 20 listing slots and enter a gold price per unit. Select an existing listing to change its price or remove it. Enter a market message and choose **Open Market**. The seller sits and the message appears above the character. **Stop selling** returns to setup with unsold offers available for editing. Standing, moving, dying, changing maps or logging out closes the market. The last sale closes an empty market.
 
-To buy, right-click a nearby seller and choose **View markets**. Select a listing, choose **Buy**, and confirm the quantity and total. The server updates both inventories and balances in one SQLite transaction, then updates the visible stock. Available space, both gold balances, the original item's identity and the buyer's distance are checked on purchase. The closing notice also dismisses the purchase dialog if a seller stops while someone is browsing.
+Click a seller or the ground beside them to open their market. If they are out of reach, the character approaches first. A nearby seller also offers **View markets** in the right-click menu. Listing tooltips show the price per unit and the full stack total. When buying a stack, the quantity selector shows the live cost and caps the quantity at what the buyer can afford. The server updates both inventories and balances in one SQLite transaction, then updates the visible stock. Available space, both gold balances, the original item's identity and the buyer's distance are checked on purchase. The closing notice also dismisses the purchase dialog if a seller stops while someone is browsing.
 
 Markets can be opened in maps 35, 36 and 42. Buyers must be within ten world units of the seller. Map 42 allows buyers from either faction. A market has up to 16 active browsers.
 
@@ -366,7 +370,7 @@ shadow captures and the water option in a rendered map.
 
 ## Local presentation adjustments after gx-v0.1.4
 
-The blue cast column grows from its bottom edge. Player guild captions are
+Player guild captions are
 centred 15px above character names. Player plates use the native standing or
 lowered height, with adjustments for race, creature forms and mounts. The raw guild
 name has no added brackets: members use `#E4E4E4`, and the guild master uses
@@ -457,6 +461,13 @@ optional loading artwork falls back to a plain progress bar. The local data uses
 Phoenix's existing random_loading01/loadbar_bg/loadbar/loadbar_light PNG assets.
 
 
+## Disconnect grace period
+
+Closing the client or losing the connection keeps a character already on the
+map in the world for ten seconds. The character can still take damage during
+that period. The account becomes available for login after World saves the
+character.
+
 ## Current shadow scope
 
 Only the local character casts a dynamic shadow, onto terrain or dungeon floor
@@ -477,7 +488,9 @@ Merchant sales that would exceed the 4,000,000,000 gold cap are refused with
 SysMsg 467. Sale and drop quantity fields accept digits from the number row
 and numeric keypad.
 Player portrait clicks still select self, while a drag moves its frame. The whole
-target frame and minimap surface/information plate can be dragged; minimap buttons
+target frame and minimap surface/information plate can be dragged. Selecting
+an NPC hides the target frame. Approaching an actor or dropped item clears the
+previous ground destination marker. Minimap buttons
 and wheel zoom retain their functions. The original clock plate is preserved unchanged; only its text displays
 `dd/mm/yyyy hh:mm:ss`, fitted to its existing interior with the same white text and shadow as the portrait resource values.
 
@@ -508,8 +521,9 @@ map, patrol or interaction rules are changed.
 
 Chat palette bytes now follow `Game.exe` 0x41cfe0, rather than Phoenix colour
 approximations: Normal `D5D4D3`, Party `A8F3A0`, Whisper `F3A0A0`, Guild `EEA4ED`,
-Trade `F3DEA0`, Area `FF3000`. SysMsg colours retain their corresponding original
-style rows. Raid is removed from this chat selector and no longer overrides Party
+Trade `F3DEA0`, Area `7875E6` (map-chat style 31). Shout keeps `FF3000` as a
+separate channel. SysMsg colours retain their corresponding original style rows.
+Raid is removed from this chat selector and no longer overrides Party
 colour. Older saved channel selections are ignored at startup.
 The histories use the native `9A1D1F24` background, eight-pixel separation and
 `rows+2`/`rows+4` visual-line capacities on the 16px grid. Footer button labels and
@@ -578,6 +592,10 @@ lapisia, material and rune positions follow those panels. Changing operation
 clears stale selections without sending requests. Repair actions and durability
 information are removed.
 
+In Link Lapis, right-click compatible equipment, a hammer or a lapis in the inventory
+to place it in the corresponding slot. Dropping a lapis on any socket stages it
+for the first free socket. An equipment piece cannot link another copy of a
+lapis it already contains.
 
 Item Mall reads native `Cash.SData`; the server uses SQL ProductList. Purchases,
 gifts and claims use the original workflow without a catalog hash handshake.
@@ -588,7 +606,8 @@ the arrows at the numbered end of each bar to change its page. The +/− buttons
 on the first and second bars show or hide the next bar. The third bar starts
 hidden and opens on page three. The number row controls the primary bar, the
 keypad controls the visible secondary bar, and **Ctrl + 1–0** controls the
-visible third bar. The native icon overlay placement comes from EP5.4
+visible third bar. Either mouse button uses a consumable or swaps equipment
+from an action-bar slot. The native icon overlay placement comes from EP5.4
 `0x4df520`, `0x4e0160`, and `0x4a1810`.
 
 The Revolver bar displays the previous, current and next actions in a sequence.

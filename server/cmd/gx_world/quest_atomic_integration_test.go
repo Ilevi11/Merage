@@ -114,6 +114,7 @@ func TestQuestWriteFailureRetryAndDurableAckAgainstSQLite(t *testing.T) {
 	}
 	check()
 	wire.conn.Close()
+	waitForProtocolCharacterExit(t, id)
 	wire, _ = selectProtocolCharacter(t, id, uid)
 	defer wire.conn.Close()
 	check()

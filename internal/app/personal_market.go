@@ -8,6 +8,7 @@ import (
 	"github.com/Spelunkern/Shaiya-GX/internal/itemtype"
 	"github.com/Spelunkern/Shaiya-GX/internal/platform"
 	"github.com/Spelunkern/Shaiya-GX/internal/proto"
+	"github.com/Spelunkern/Shaiya-GX/internal/render"
 	"github.com/Spelunkern/Shaiya-GX/internal/ui"
 )
 
@@ -68,15 +69,23 @@ func (a *App) viewPersonalMarket(id uint32) {
 	}
 }
 
-func (a *App) canViewPersonalMarket(id uint32) bool {
+func (a *App) personalMarketSeller(id uint32) *game.Entity {
 	if a.state.Self.Dead || a.state.Exchange.Active || a.state.MyShop.Phase != proto.MyShopInactive || id == a.state.SelfID {
-		return false
+		return nil
 	}
 	e := a.state.Entities[id]
-	if e == nil || e.Kind != game.KindUser || e.ShopTitle == "" {
-		return false
+	if e == nil || e.Kind != game.KindUser || e.Dead || e.ShopTitle == "" {
+		return nil
 	}
 	if a.state.MapID != 42 && e.Shape != nil && e.Shape.Faction <= 1 && e.Shape.Faction != a.state.Faction.Faction {
+		return nil
+	}
+	return e
+}
+
+func (a *App) canViewPersonalMarket(id uint32) bool {
+	e := a.personalMarketSeller(id)
+	if e == nil {
 		return false
 	}
 	x, z := a.state.Self.X, a.state.Self.Z
@@ -85,6 +94,53 @@ func (a *App) canViewPersonalMarket(id uint32) bool {
 	}
 	dx, dz := x-e.X, z-e.Z
 	return dx*dx+dz*dz <= proto.MyShopReach*proto.MyShopReach
+}
+
+func (a *App) interactPersonalMarket(id uint32) bool {
+	if a.world == nil || a.wv == nil || a.personalMarketSeller(id) == nil {
+		return false
+	}
+	if a.personalMarket.pending != 0 || a.state.ShopView.Open && a.state.ShopView.Seller == id {
+		return true
+	}
+	inReach := a.canViewPersonalMarket(id)
+	v := a.wv
+	if !inReach && (a.state.CompulsionSource != 0 || a.state.Self.Sitting || v.sitPending) {
+		return true
+	}
+	if !a.abandonAttack() {
+		return true
+	}
+	v.travel, v.autoRun, v.travelEffect = false, false, nil
+	v.approachTarget, v.approachSkill = 0, nil
+	v.approachInteract, v.approachLoot = false, false
+	if inReach {
+		a.viewPersonalMarket(id)
+	} else {
+		v.approachTarget, v.approachInteract = id, true
+		a.updateActionApproach(&platform.Input{})
+	}
+	return true
+}
+
+// A destination click beside a seller counts as a shop interaction.
+func (a *App) personalMarketAt(point render.V3) uint32 {
+	const clickRadius = 2
+	best, seller := float32(clickRadius*clickRadius), uint32(0)
+	for id := range a.state.ShopSigns {
+		e := a.personalMarketSeller(id)
+		if e == nil {
+			continue
+		}
+		pos := a.visualEntityPosition(e)
+		delta := pos.Sub(point)
+		dist := delta.Dot(delta)
+		if (dist < best || dist == best && (seller == 0 || id < seller)) &&
+			a.wv.world.SegmentVisible(point.Add(render.V3{0, .5, 0}), pos.Add(render.V3{0, .5, 0})) {
+			best, seller = dist, id
+		}
+	}
+	return seller
 }
 
 func (a *App) personalMarketNotice(id int, args map[string]string) {
@@ -107,11 +163,7 @@ func (a *App) confirmedPersonalMarket(op proto.Opcode) {
 				a.personalMarketUI.CancelHeld()
 			}
 		case proto.MyShopBeginWrongMap:
-			id := 459
-			if a.state.Faction.Faction == 1 {
-				id = 460
-			}
-			a.personalMarketNotice(id, nil)
+			a.personalMarketNotice(12403, nil)
 		default:
 			a.personalMarketNotice(12162, nil)
 		}
@@ -327,6 +379,17 @@ func (a *App) updatePersonalMarketModal(in *platform.Input, w, h int) bool {
 			a.personalMarketNotice(413, nil)
 			return true
 		}
+		limit := personalMarketBuyLimit(entry.Item.Count, entry.Price, a.state.Details.Money)
+		if limit == 0 || v.confirming && int(d.item.Count) > limit {
+			notice := 12165
+			if entry.Item.Count == 0 || v.confirming && d.item.Count > entry.Item.Count {
+				notice = 413
+			}
+			v.dialog, v.confirming = marketDialog{}, false
+			a.marketConfirm.Visible = false
+			a.personalMarketNotice(notice, nil)
+			return true
+		}
 		if v.confirming {
 			result := a.marketConfirm.Update(in, w, h)
 			if result == ui.MessageNone {
@@ -339,6 +402,7 @@ func (a *App) updatePersonalMarketModal(in *platform.Input, w, h int) bool {
 			}
 			return true
 		}
+		a.quantityUI.SetLimit(limit)
 		count := a.quantityUI.Update(in)
 		if count == 0 {
 			return true
@@ -408,10 +472,15 @@ func (a *App) updatePersonalMarketBuyer(in *platform.Input, w, h int) bool {
 		ix, iy := a.inventoryUI.Origin(w, h)
 		if a.inventory.open && pointInside(in, ix, iy, ui.InventoryWidth, ui.InventoryHeight) && b.Present[cell] {
 			entry := b.Items[cell]
+			limit := personalMarketBuyLimit(entry.Item.Count, entry.Price, a.state.Details.Money)
+			if limit == 0 {
+				a.personalMarketNotice(12165, nil)
+				return true
+			}
 			v.selected = cell
 			v.dialog = marketDialog{op: proto.MyShopBuy, index: entry.Index, price: entry.Price, item: entry.Item, seller: b.Seller}
 			if entry.Item.Count > 1 {
-				a.quantityUI.OpenWithValue(in.MouseX, in.MouseY, w, h, int(entry.Item.Count), 1)
+				a.quantityUI.OpenWithValue(in.MouseX, in.MouseY, w, h, limit, 1)
 			} else {
 				a.confirmPersonalMarketPurchase()
 			}
@@ -421,14 +490,20 @@ func (a *App) updatePersonalMarketBuyer(in *platform.Input, w, h int) bool {
 	return capture || v.held >= 0
 }
 
-// confirmPersonalMarketPurchase opens SysMsg 839 for the chosen units.
+func personalMarketBuyLimit(stock uint16, price, balance uint32) int {
+	if price == 0 {
+		return 0
+	}
+	return int(min(uint32(stock), min(balance, proto.MoneyCap)/price))
+}
+
+// confirmPersonalMarketPurchase shows the total for the selected units.
 func (a *App) confirmPersonalMarketPurchase() {
 	v := &a.personalMarket
 	d := v.dialog
 	name := a.personalMarketItemName(d.item)
-	total := uint64(d.price) * uint64(d.item.Count)
-	text := strings.ReplaceAll(a.msg.Get(839), `\n`, "\n")
-	text = strings.NewReplacer("<i>", name, "<b>", ui.GoldText(uint32(min(total, uint64(^uint32(0)))))).Replace(text)
+	total := ui.GoldAmountText(uint64(d.price) * uint64(d.item.Count))
+	text := a.msg.Format(12406, map[string]string{"v": fmt.Sprint(d.item.Count), "i": name, "b": total})
 	v.confirming = true
-	a.marketConfirm.OpenMarkup(text, true, a.font)
+	a.marketConfirm.OpenMarkup(strings.ReplaceAll(text, `\n`, "\n"), true, a.font)
 }

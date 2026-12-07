@@ -56,9 +56,11 @@ func (s *fieldStream) rebuildTerrainBatches(dirty map[terrainBatchKey]bool) {
 					if batch == nil {
 						var cpu *terrainBatchCPU
 						if s.loader != nil {
-							state := s.loader.states[terrainAssetKey(group)]
+							key := terrainAssetKey(group)
+							state := s.loader.states[key]
 							if state != nil && state.result != nil {
 								cpu, state.result = state.result.terrain, nil
+								delete(s.loader.states, key)
 							}
 						}
 						if cpu == nil {
@@ -71,12 +73,9 @@ func (s *fieldStream) rebuildTerrainBatches(dirty map[terrainBatchKey]bool) {
 				}
 			}
 		}
-		if batch != nil && !resident {
+		if batch != nil && !resident && s.loader == nil {
 			s.retireMesh(batch.mesh)
 			delete(s.terrainBatches, group)
-			if s.loader != nil {
-				delete(s.loader.states, terrainAssetKey(group))
-			}
 		}
 	}
 }

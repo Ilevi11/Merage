@@ -49,3 +49,54 @@ func TestSkillBookRowsAndControls(t *testing.T) {
 		t.Fatal("close did not activate")
 	}
 }
+
+// Only the skill icon picks a skill up; the name and the rest of the row move
+// the window like its background (0x502604..0x502626).
+func TestSkillBookRowTextMovesTheWindow(t *testing.T) {
+	b, err := NewSkillBook(marketTextures{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	x, y := SkillBookOrigin(1024, 768)
+	rx, ry, _ := SkillBookRow(2)
+	if row, ok := SkillBookIconHit(rx+32, ry+32); !ok || row != 2 {
+		t.Fatal("the icon corner did not pick the skill", row, ok)
+	}
+	if b.FreeAt(x+rx+10, y+ry+10, 1024, 768) {
+		t.Fatal("a press on the icon would move the window")
+	}
+	if _, ok := SkillBookIconHit(rx+60, ry+10); ok {
+		t.Fatal("the skill name picked the skill up")
+	}
+	if !b.FreeAt(x+rx+60, y+ry+10, 1024, 768) {
+		t.Fatal("a press on the skill name does not move the window")
+	}
+}
+
+func TestSkillBookSelectionRequiresPressAndReleaseOnSameIcon(t *testing.T) {
+	const w, h = 1024, 768
+	for _, tc := range []struct {
+		name                               string
+		pressX, releaseX, releaseRow, want int
+	}{
+		{"same icon", 31, 32, 0, 0},
+		{"release on name", 31, 34, 0, -1},
+		{"press on name", 34, 31, 0, -1},
+		{"different icon", 31, 31, 1, -1},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			b, err := NewSkillBook(marketTextures{})
+			if err != nil {
+				t.Fatal(err)
+			}
+			x, y := b.Origin(w, h)
+			rx, ry, _ := SkillBookRow(0)
+			_, releaseY, _ := SkillBookRow(tc.releaseRow)
+			b.Update(&platform.Input{MouseX: x + rx + tc.pressX, MouseY: y + ry + 10, Pressed: true, MouseDown: true}, w, h, 0, 0, 2, [SkillBookRows]bool{})
+			got := b.Update(&platform.Input{MouseX: x + rx + tc.releaseX, MouseY: y + releaseY + 10, Clicked: true}, w, h, 0, 0, 2, [SkillBookRows]bool{})
+			if got.Select != tc.want {
+				t.Fatalf("selected row %d, want %d", got.Select, tc.want)
+			}
+		})
+	}
+}

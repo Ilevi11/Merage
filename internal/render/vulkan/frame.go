@@ -372,6 +372,16 @@ func (f *Frame) HoverDepthAt(x, y, width, height int) (float32, bool) {
 	return value, err == nil
 }
 
+// SettledHoverDepthAt waits for the frame's submission before reading its
+// hover sample. The client only uses it on the frame whose slot it waits for
+// next anyway, so the wait moves earlier instead of adding one.
+func (f *Frame) SettledHoverDepthAt(x, y, width, height int) (float32, bool) {
+	if pending := f.pending; pending != nil && pending.wait() != nil {
+		return 0, false
+	}
+	return f.HoverDepthAt(x, y, width, height)
+}
+
 // DepthAt samples the completed frame in top-left window coordinates.
 func (f *Frame) DepthAt(x, y, width, height int) (float32, bool) {
 	if width != int(f.target.width) || height != int(f.target.height) || x < 0 || y < 0 || x >= width || y >= height {

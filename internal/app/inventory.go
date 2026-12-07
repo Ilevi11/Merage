@@ -114,11 +114,13 @@ func (a *App) updateInventory(in *platform.Input, w, h int) bool {
 		}
 	}
 	v.hover, v.hovered = ui.InventoryHit(in.MouseX-x, in.MouseY-y, v.bag)
-	// Clicking uses an item; dragging keeps native bag positions authoritative.
-	// Right click uses an item (modern-client habit, not the original's):
-	// equipment is worn, everything else is used.
+	// Right click places linking materials at the forge. Elsewhere it equips
+	// equipment or uses the item.
 	if in.RightPressed && v.hovered && !a.state.Self.Dead {
 		if it, ok := a.state.Inventory[v.hover]; ok {
+			if a.selectBlacksmithLapisItem(v.hover, it) {
+				return true
+			}
 			if v.hover[0] != 0 && len(inventoryEquipSlots(it.Type)) > 0 {
 				a.equipInventoryItem(v.hover)
 			} else {
@@ -164,8 +166,7 @@ func (a *App) updateInventory(in *platform.Input, w, h int) bool {
 				}
 				v.pending, v.deadline = true, a.clock+10
 			case pressedItem && key == v.source:
-				// A left click only selects, except the equipped mount: it is
-				// used with the left button (right click keeps working too).
+				// The equipped mount also supports a left click.
 				if key == [2]uint8{0, 13} && !a.state.Self.Dead {
 					if it, ok := a.state.Inventory[key]; ok && it.Type == 42 {
 						a.useInventoryItem(key)

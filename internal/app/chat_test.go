@@ -1,16 +1,21 @@
 package app
 
 import (
+	"bufio"
 	"bytes"
+	"net"
 	"os"
 	"path/filepath"
 	"testing"
+	"time"
 
 	"github.com/Spelunkern/Shaiya-GX/internal/data/text"
 	"github.com/Spelunkern/Shaiya-GX/internal/data/world"
 	"github.com/Spelunkern/Shaiya-GX/internal/game"
+	"github.com/Spelunkern/Shaiya-GX/internal/netx"
 	"github.com/Spelunkern/Shaiya-GX/internal/platform"
 	"github.com/Spelunkern/Shaiya-GX/internal/proto"
+	"github.com/Spelunkern/Shaiya-GX/internal/session"
 	"github.com/Spelunkern/Shaiya-GX/internal/ui"
 )
 
@@ -126,6 +131,60 @@ func TestWhisperCommandUsesTargetAndText(t *testing.T) {
 	}
 }
 
+func TestChatPrefixesSendToClassicChannels(t *testing.T) {
+	listener, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer listener.Close()
+	client, err := netx.Dial(listener.Addr().String(), time.Second)
+	if err != nil {
+		t.Fatal(err)
+	}
+	a := &App{world: session.NewWorld(client), chatUI: &ui.ChatPanel{}}
+	defer a.world.Close()
+	server, err := listener.Accept()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer server.Close()
+	reader := bufio.NewReader(server)
+	enter := &platform.Input{Keys: []platform.Key{platform.KeyEnter}}
+
+	for _, tc := range []struct {
+		text, body string
+		op         proto.Opcode
+	}{
+		{"~ hello", "hello", proto.ChatMap},
+		{"~hello", "~hello", proto.ChatNormal},
+		{"~ ", "", 0},
+		{"@ hello", "hello", proto.ChatParty},
+		{"# hello", "hello", proto.ChatGuild},
+		{"$ hello", "hello", proto.ChatWorld},
+		{"@hello", "hello", proto.ChatParty},
+		{"hello ~", "hello ~", proto.ChatNormal},
+	} {
+		a.updateChat(enter)
+		a.updateChat(&platform.Input{Chars: []rune(tc.text)})
+		a.updateChat(enter)
+		if a.chatOpen || a.chatUI.Channel != proto.ChannelNormal {
+			t.Fatalf("%q changed the selected channel or left the composer open", tc.text)
+		}
+		if tc.op == 0 {
+			continue // An unexpected packet will be read by the next case.
+		}
+		if err := server.SetReadDeadline(time.Now().Add(time.Second)); err != nil {
+			t.Fatal(err)
+		}
+		got, err := netx.ReadFrame(reader)
+		want := proto.NewWriter(tc.op)
+		want.Text(tc.body)
+		if err != nil || !bytes.Equal(got, want.Bytes()) {
+			t.Fatalf("%q sent %x (%v), want %x", tc.text, got, err, want.Bytes())
+		}
+	}
+}
+
 func TestChatCapturesTypingAndCancel(t *testing.T) {
 	a := &App{}
 	if a.updateChat(&platform.Input{}) {
@@ -207,7 +266,7 @@ func TestPhoenixChatClickFocusAndChannelAliases(t *testing.T) {
 		value   string
 		channel uint8
 		body    string
-	}{{"/p hello", 3, "hello"}, {"/g hello", 2, "hello"}, {"/1 hello", 4, "hello"}, {"/trade hello", 1, "hello"}, {"/say hello", 0, "hello"}} {
+	}{{"/p hello", proto.ChannelParty, "hello"}, {"/g hello", proto.ChannelGuild, "hello"}, {"/1 hello", proto.ChannelArea, "hello"}, {"/area hello", proto.ChannelArea, "hello"}, {"/shout hello", proto.ChannelShout, "hello"}, {"/trade hello", proto.ChannelTrade, "hello"}, {"/say hello", proto.ChannelNormal, "hello"}} {
 		channel, body, ok := phoenixChannelCommand(tc.value)
 		if !ok || channel != tc.channel || body != tc.body {
 			t.Fatal(tc, channel, body, ok)

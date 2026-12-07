@@ -197,3 +197,88 @@ func TestOwnSkillClipHoldsTheNextAction(t *testing.T) {
 		t.Fatal("Rising Crash clip floor missing from the generated table")
 	}
 }
+
+func TestAutoAttackPausesForSpellThenResumesOnSameTarget(t *testing.T) {
+	for _, tc := range []struct {
+		name     string
+		castTime uint8
+	}{{"instant", 0}, {"prepared", 4}} {
+		t.Run(tc.name, func(t *testing.T) {
+			s := cadenceSession(t, tc.castTime)
+			id, _ := lapisMob(t, s, db.MustDefs())
+			s.dispatch(packet.CharacterMobAutoAttack, proto.MobAttackPacket(id))
+			if !s.autoAttack || s.nextBasicAttackAt.IsZero() {
+				t.Fatal("basic attack did not start")
+			}
+			basic := s.lastActionAt
+			s.handleUseSkill(packet.SkillUseNoTarget, proto.UseSkillPacket(1, s.char.ID, true))
+			if !s.autoAttack || s.pendingSkill == nil {
+				t.Fatal("early spell lost the attack order or was not held")
+			}
+			due := time.Now().Add(-time.Millisecond)
+			s.nextBasicAttackAt = due
+			s.tickAutoAttack()
+			if !s.autoAttack || s.lastActionAt != basic || s.nextBasicAttackAt != due {
+				t.Fatal("basic attack consumed the held spell's slot")
+			}
+
+			interval, _ := s.actionRecovery()
+			s.lastActionAt = time.Now().Add(-interval)
+			s.processPendingSkill()
+			if tc.castTime != 0 {
+				if s.cast == nil {
+					t.Fatal("prepared spell did not start")
+				}
+				start := s.lastActionAt
+				s.tickAutoAttack()
+				if !s.autoAttack || s.lastActionAt != start || s.nextBasicAttackAt != due {
+					t.Fatal("basic attack ran or canceled while casting")
+				}
+				s.cast.readyAt = due
+				s.processPendingCast()
+			}
+			if s.char.CurrentHP <= 1 || !s.autoAttack || s.autoAttackTarget != id {
+				t.Fatal("spell did not resolve or changed the attack order")
+			}
+			deadline := s.nextBasicAttackAt
+			s.tickAutoAttack()
+			if !deadline.After(time.Now()) || s.nextBasicAttackAt != deadline {
+				t.Fatal("basic attack overlapped spell recovery")
+			}
+
+			s.nextBasicAttackAt = due
+			s.tickAutoAttack()
+			if !s.autoAttack || s.autoAttackTarget != id || !s.nextBasicAttackAt.After(time.Now()) {
+				t.Fatal("basic attack did not resume on the original target")
+			}
+
+			sh := shard(s.char.MapID)
+			sh.mu.Lock()
+			sh.entities.Mobs[0].CurrentHP = 0
+			sh.mu.Unlock()
+			s.nextBasicAttackAt = due
+			s.tickAutoAttack()
+			if s.autoAttack {
+				t.Fatal("auto-attack survived defeat of its target")
+			}
+		})
+	}
+}
+
+func TestExplicitStopDuringCastDoesNotRestartAutoAttack(t *testing.T) {
+	s := cadenceSession(t, 4)
+	id, _ := lapisMob(t, s, db.MustDefs())
+	s.autoAttack, s.autoAttackTarget = true, id
+	s.handleUseSkill(packet.SkillUseNoTarget, proto.UseSkillPacket(1, s.char.ID, true))
+	if s.cast == nil || !s.autoAttack {
+		t.Fatal("cast did not preserve the attack until the stop")
+	}
+	s.dispatch(packet.AutoAttackStop, proto.StopAttackPacket())
+	s.cast.readyAt = time.Now().Add(-time.Second)
+	s.processPendingCast()
+	s.nextBasicAttackAt = time.Now().Add(-time.Second)
+	s.tickAutoAttack()
+	if s.autoAttack || s.nextBasicAttackAt.After(time.Now()) {
+		t.Fatal("cast completion restarted a stopped attack")
+	}
+}

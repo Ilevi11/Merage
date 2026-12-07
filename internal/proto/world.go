@@ -92,27 +92,33 @@ func MovePacket(motion uint8, dir uint16, x, y, z float32) []byte {
 	return w.Bytes()
 }
 
-// Chat channels of writer 0x599a60 (normal, trade, guild, party, shout);
-// admin accounts use the 0xF1xx variants.
+// Chat channels selected by the UI. Area uses the map chat opcode; shout is
+// retained for explicit /shout commands. Admin accounts use the 0xF1xx variants.
 const (
 	ChannelNormal uint8 = iota
 	ChannelTrade
 	ChannelGuild
 	ChannelParty
-	ChannelShout
+	ChannelArea
 	// ChannelWhisper is 5 in the UI; 6 is the raid notice (0x59ca70, sent as
 	// "/raid text" by a raid leader or sub-leader).
-	ChannelRaid uint8 = 6
+	ChannelRaid  uint8 = 6
+	ChannelShout uint8 = 7
 )
 
-// ChatPacket is writer 0x599a60: opcode by channel, len:u8 + text + NUL.
+// ChatPacket maps the selected UI channel to its protocol opcode and native
+// text layout: len:u8 + text + NUL.
 func ChatPacket(channel uint8, admin bool, text string) []byte {
-	ops := [...]Opcode{ChatNormal, ChatWorld, ChatGuild, ChatParty, ChatShout}
+	ops := [...]Opcode{ChatNormal, ChatWorld, ChatGuild, ChatParty}
 	admins := [...]Opcode{ChatNormalAdmin, ChatWorldAdmin, 0xF104, 0xF105}
 	var op Opcode
 	switch {
 	case channel == ChannelRaid:
 		op = ChatRaid
+	case channel == ChannelArea:
+		op = ChatMap
+	case channel == ChannelShout:
+		op = ChatShout
 	case admin && int(channel) < len(admins):
 		op = admins[channel]
 	case !admin && int(channel) < len(ops):

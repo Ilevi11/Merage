@@ -217,7 +217,7 @@ func TestClickApproachAgainstIsolatedGX(t *testing.T) {
 	v.place(render.V3{npc.X + 8, v.world.Height(npc.X+8, npc.Z), npc.Z})
 	send(v.movePacket(0))
 	a.openNPC(npc.ID)
-	if !v.approachNPC || !v.travel || a.shop.npcID != 0 {
+	if !v.approachInteract || !v.travel || a.shop.npcID != 0 {
 		t.Fatal("merchant opened without approaching")
 	}
 	for i := 0; i < 600 && v.approachTarget != 0; i++ {

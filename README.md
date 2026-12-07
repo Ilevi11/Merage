@@ -5,9 +5,9 @@ development tools inspired by Shaiya 5.4. It provides a foundation for
 building MMORPGs.
 
 GX is written in Go for its readable syntax and straightforward development
-workflow. The client uses Vulkan 1.3 on Linux and Windows. The Windows client
-can also use Direct3D 11 on older graphics hardware. The server uses SQLite as
-its embedded database.
+workflow. The client supports Vulkan 1.3 and OpenGL 3.3 Core on Linux and
+Windows, plus Direct3D 11 on Windows. The server uses SQLite as its embedded
+database.
 
 See the [build guide](docs/building.md) to get started. GX Studio is the
 companion editor for game data and maps.
@@ -19,7 +19,7 @@ companion editor for game data and maps.
 
 ## Download and play
 
-The [gx-v0.1.30 complete portable build](https://drive.google.com/file/d/1rckUugsoWFXZZRJaSd24tw7zVmYEpsoS/view?usp=sharing)
+The [gx-v0.1.32 complete portable build](https://drive.google.com/file/d/1DzgA49oN1a1FeUOtninwYuB8TAJRwc7y/view?usp=sharing)
 bundles the Windows and Linux clients, GX Server, game data, a development
 database for local play, and tools including GX Studio. Everything is ready
 to use after extraction. You can get started without building from source
@@ -72,10 +72,10 @@ built with this code.
 
 | Platform | Processor and system | Graphics requirement |
 | --- | --- | --- |
-| Windows | x86-64 processor, Windows 10 or later | Hardware Vulkan 1.3 with dynamic rendering and synchronization2, or Direct3D feature level 11_0 |
-| Linux | x86-64 processor, desktop Linux with X11 or Wayland and ALSA. The published portable build targets Ubuntu 24.04 (glibc 2.39) | Hardware Vulkan 1.3 with dynamic rendering and synchronization2 |
+| Windows | x86-64 processor, Windows 10 or later | Hardware Vulkan 1.3 with dynamic rendering and synchronization2, Direct3D feature level 11_0, or OpenGL 3.3 Core |
+| Linux | x86-64 processor, desktop Linux with X11 or Wayland and ALSA. The published portable build targets Ubuntu 24.04 (glibc 2.39) | Hardware Vulkan 1.3 with dynamic rendering and synchronization2 or OpenGL 3.3 Core |
 
-### Oldest GPU families by vendor
+### Vulkan and Direct3D minimum GPU families
 
 These are the oldest families whose drivers offer the required API. Newer GPUs
 qualify when their driver exposes the features above. Meeting the API
@@ -99,8 +99,8 @@ folder. Allow about 2 GB for the client and standard game data. The complete
 portable package also includes the server and tools and requires additional space.
 Memory and frame rate vary with resolution, graphics settings and crowd size.
 
-The Windows client built from this branch defaults to `AUTO`. It tries Vulkan
-first and switches to Direct3D 11 if Vulkan fails during startup. Set
-`RENDERER=VULKAN` or `RENDERER=DX11` under `[GX]` in `CONFIG.INI` to force
-an API. The Linux client always uses Vulkan. See the
+The client defaults to `AUTO`. During startup it tries Vulkan first, then
+Direct3D 11 on Windows, then OpenGL 3.3 Core. Set `RENDERER=VULKAN`,
+`RENDERER=OPENGL` or, on Windows, `RENDERER=DX11` under `[GX]` in
+`CONFIG.INI` to force an API. See the
 [portable setup guide](docs/client-portable.md) for details.
