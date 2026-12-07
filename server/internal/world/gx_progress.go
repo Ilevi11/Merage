@@ -62,6 +62,7 @@ type gxProgressState struct {
 	pendingAt time.Time
 	topAt     time.Time
 	greeted   bool
+	victims   map[string]time.Time
 }
 
 const (
@@ -276,11 +277,21 @@ func (s *Session) gxPvPDeath() uint32 {
 }
 
 // gxPvPKill credits a player kill; victimStreak pays the bounty on it.
-func (s *Session) gxPvPKill(victim string, victimStreak uint32) {
+func (s *Session) gxPvPKill(victim string, victimLevel uint16, victimStreak uint32) {
 	g := &s.gxp
 	if !g.loaded || s.char == nil {
 		return
 	}
+	// No progression for far lower victims or the same victim again within
+	// ten minutes: kills between friends or on low alts earn nothing.
+	now := time.Now()
+	if victimLevel+gxprog.LowLevelMargin < s.char.Level || now.Sub(g.victims[victim]) < 10*time.Minute {
+		return
+	}
+	if g.victims == nil {
+		g.victims = map[string]time.Time{}
+	}
+	g.victims[victim] = now
 	d := &g.d
 	d.PvP++
 	d.PvPStreak++

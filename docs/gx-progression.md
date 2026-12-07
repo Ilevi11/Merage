@@ -34,6 +34,8 @@ The "monster log" tab lists the counters and the next milestone.
 - Kills chained within 90 seconds build a streak; death or a pause breaks it.
   Streaks of 50, 100, 250, 500 and 1,000 pay a bonus; 250+ is announced.
 - The first kill of each boss pays a one-time reward.
+- Player kills count only when the victim is at most 20 levels lower and was
+  not killed by the same player in the last ten minutes.
 - Five player kills without dying put a bounty on the player (10 points per
   kill, up to 300). Whoever kills them collects it; it is announced.
 
