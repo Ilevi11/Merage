@@ -158,9 +158,11 @@ func (s *fieldStream) trim() {
 			delete(s.vanis, file)
 		}
 	}
-	for id := range s.materials {
-		if !sections[id] {
-			delete(s.materials, id)
+	if s.loader == nil {
+		for id := range s.materials {
+			if !sections[id] {
+				delete(s.materials, id)
+			}
 		}
 	}
 	used := map[*render.Texture]bool{}

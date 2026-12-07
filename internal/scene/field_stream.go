@@ -51,8 +51,9 @@ type terrainBatch struct {
 	cells    [terrainBatchCells * terrainBatchCells]render.TerrainRange
 }
 type fieldCell struct {
-	parts   []cellPart
-	objects []int
+	parts        []cellPart
+	objects      []int
+	objectsReady bool
 }
 type modelBatchKey struct {
 	file string
@@ -124,7 +125,9 @@ type fieldStream struct {
 	materials                          map[int]Section
 	terrainBatches                     map[terrainBatchKey]*terrainBatch
 	visibleTerrain                     []*terrainBatch
-	order, pending                     []cellKey
+	order, pending, terrainPending     []cellKey
+	mapTerrainBatches                  []terrainBatchKey
+	allTerrainResident                 bool
 	drawObjects                        []int
 	center                             cellKey
 	cameraLeeway                       float32
@@ -181,6 +184,50 @@ func (s *fieldStream) indexAvailableCells() {
 	s.available = s.available[:0]
 	for key := range available {
 		s.available = append(s.available, key)
+	}
+	s.indexTerrainBatches()
+}
+
+func (s *fieldStream) hasTerrain() bool {
+	return s.world != nil && s.world.WLD != nil && s.world.side > 1
+}
+
+func (s *fieldStream) indexTerrainBatches() {
+	s.mapTerrainBatches = s.mapTerrainBatches[:0]
+	if !s.hasTerrain() {
+		return
+	}
+	w := s.world
+	side := (w.side-2)/terrainCellSamples + 1
+	n := w.sectionsPerSide()
+	section := (w.side - 1) / n
+	seen := make(map[terrainBatchKey]bool)
+	for cz := 0; cz < side; cz++ {
+		z0, z1 := cz*terrainCellSamples, min((cz+1)*terrainCellSamples, w.side-1)
+		if z0 >= z1 {
+			continue
+		}
+		for cx := 0; cx < side; cx++ {
+			x0, x1 := cx*terrainCellSamples, min((cx+1)*terrainCellSamples, w.side-1)
+			if x0 >= x1 {
+				continue
+			}
+			for sz := 0; sz < n; sz++ {
+				if max(z0, sz*section) >= min(z1, (sz+1)*section) {
+					continue
+				}
+				for sx := 0; sx < n; sx++ {
+					if max(x0, sx*section) >= min(x1, (sx+1)*section) {
+						continue
+					}
+					group := terrainBatchKey{cx / terrainBatchCells, cz / terrainBatchCells, sz*n + sx}
+					if !seen[group] {
+						seen[group] = true
+						s.mapTerrainBatches = append(s.mapTerrainBatches, group)
+					}
+				}
+			}
+		}
 	}
 }
 
@@ -248,7 +295,7 @@ func (w *World) updateVisible(eye render.V3, radius, leeway float32) {
 	if changed {
 		s.center, s.radius, s.planned = center, radius, true
 		s.cameraLeeway = leeway
-		s.order, s.pending = nil, nil
+		s.order, s.pending, s.terrainPending = nil, nil, nil
 		wanted := map[cellKey]bool{}
 		// The frustum may shift along both axes while the anchor is held.
 		for _, key := range desiredCells(s.available, eye, radius+leeway*math.Sqrt2, s.size()) {
@@ -258,7 +305,15 @@ func (w *World) updateVisible(eye render.V3, radius, leeway float32) {
 			}
 			wanted[key] = true
 			s.order = append(s.order, key)
-			if s.cells[key] == nil {
+			if s.loader != nil {
+				c := s.cells[key]
+				if inside && (c == nil || len(c.parts) == 0) {
+					s.terrainPending = append(s.terrainPending, key)
+				}
+				if c == nil || !c.objectsReady {
+					s.pending = append(s.pending, key)
+				}
+			} else if s.cells[key] == nil {
 				s.pending = append(s.pending, key)
 			}
 		}
@@ -267,8 +322,10 @@ func (w *World) updateVisible(eye render.V3, radius, leeway float32) {
 		}
 		for key, c := range s.cells {
 			if !wanted[key] {
-				for _, p := range c.parts {
-					dirtyTerrain[p.batch] = true
+				if s.loader == nil {
+					for _, p := range c.parts {
+						dirtyTerrain[p.batch] = true
+					}
 				}
 				delete(s.cells, key)
 			}
@@ -278,24 +335,38 @@ func (w *World) updateVisible(eye render.V3, radius, leeway float32) {
 	deadline := workStart.Add(2 * time.Millisecond)
 	if s.loader != nil {
 		s.pollAssets(deadline)
-	}
-	for i := 0; i < cellsPerFrame && len(s.pending) > 0; i++ {
-		if s.loader != nil && (!s.prepareCellAssets(s.pending[0], deadline) || !time.Now().Before(deadline)) {
-			break
+		if s.advanceAsyncTerrain(deadline) {
+			changed = true
 		}
-		key := s.pending[0]
-		s.pending = s.pending[1:]
-		s.cells[key] = s.loadCell(key)
-		for _, p := range s.cells[key].parts {
-			dirtyTerrain[p.batch] = true
+		if len(s.terrainPending) == 0 {
+			for i := 0; i < cellsPerFrame && len(s.pending) > 0; i++ {
+				if !s.prepareCellObjects(s.pending[0], deadline) || !time.Now().Before(deadline) {
+					break
+				}
+				key := s.pending[0]
+				s.pending = s.pending[1:]
+				s.attachCellObjects(key)
+				changed = true
+			}
 		}
-		changed = true
+	} else {
+		for i := 0; i < cellsPerFrame && len(s.pending) > 0; i++ {
+			key := s.pending[0]
+			s.pending = s.pending[1:]
+			s.cells[key] = s.loadCell(key)
+			for _, p := range s.cells[key].parts {
+				dirtyTerrain[p.batch] = true
+			}
+			changed = true
+		}
 	}
 	s.lastPrepare = time.Since(workStart)
 	if changed {
 		s.revision++
 		t := time.Now()
-		s.rebuildTerrainBatches(dirtyTerrain)
+		if len(dirtyTerrain) > 0 {
+			s.rebuildTerrainBatches(dirtyTerrain)
+		}
 		s.lastTerrain = time.Since(t)
 		t = time.Now()
 		s.trim()
@@ -309,7 +380,7 @@ func (w *World) updateVisible(eye render.V3, radius, leeway float32) {
 		w.mapBatch.Trim()
 		w.vaniBatch.Trim()
 	}
-	if len(s.pending) == 0 {
+	if len(s.pending) == 0 && len(s.terrainPending) == 0 {
 		s.assets.meshPool.Trim()
 	}
 	for file := range s.assets.Missing {
@@ -330,10 +401,29 @@ func (w *World) LoadProgress() float32 {
 	if !s.planned || len(s.order) == 0 {
 		return 0
 	}
-	return float32(len(s.order)-len(s.pending)) / float32(len(s.order))
+	if s.loader == nil || !s.hasTerrain() {
+		return float32(len(s.order)-len(s.pending)) / float32(len(s.order))
+	}
+	total := len(s.order) + len(s.mapTerrainBatches)
+	remaining := len(s.pending) + max(0, len(s.mapTerrainBatches)-len(s.terrainBatches))
+	if remaining == 0 && (!s.allTerrainResident || len(s.terrainPending) > 0) {
+		remaining = 1
+	}
+	remaining = min(remaining, total)
+	return float32(total-remaining) / float32(total)
 }
 func (w *World) Ready() bool {
-	return w == nil || w.stream == nil || w.stream.planned && len(w.stream.pending) == 0
+	if w == nil || w.stream == nil {
+		return true
+	}
+	s := w.stream
+	if !s.planned || len(s.pending) != 0 || len(s.terrainPending) != 0 {
+		return false
+	}
+	if s.loader != nil && s.hasTerrain() && !s.allTerrainResident {
+		return false
+	}
+	return true
 }
 
 // StreamRevision changes when the resident field geometry changes.
@@ -344,35 +434,63 @@ func (w *World) StreamRevision() uint64 {
 	return w.stream.revision
 }
 
-func (s *fieldStream) loadCell(key cellKey) *fieldCell {
+func (s *fieldStream) attachCellTerrain(key cellKey) {
 	w := s.world
-	c := &fieldCell{objects: s.index[key]}
+	c := s.cells[key]
+	if c == nil {
+		c = &fieldCell{}
+		s.cells[key] = c
+	}
+	if len(c.parts) != 0 || !s.hasTerrain() {
+		return
+	}
 	x0, z0 := key.x*terrainCellSamples, key.z*terrainCellSamples
 	x1, z1 := min(x0+terrainCellSamples, w.side-1), min(z0+terrainCellSamples, w.side-1)
+	if x0 < 0 || z0 < 0 || x0 >= x1 || z0 >= z1 {
+		return
+	}
 	n := w.sectionsPerSide()
 	section := (w.side - 1) / n
-	if x0 >= 0 && z0 >= 0 && x0 < x1 && z0 < z1 {
-		for sz := 0; sz < n; sz++ {
-			for sx := 0; sx < n; sx++ {
-				ax, az, bx, bz := max(x0, sx*section), max(z0, sz*section), min(x1, (sx+1)*section), min(z1, (sz+1)*section)
-				if ax >= bx || az >= bz {
-					continue
-				}
-				id := sz*n + sx
-				mat, ok := s.materials[id]
-				if !ok {
-					mat = s.loadMaterial(sx, sz)
-					s.materials[id] = mat
-				}
-				part := cellPart{section: id, terrain: mat, x: ax, z: az, nx: bx - ax, nz: bz - az, sx: sx, sz: sz, batch: terrainBatchKey{key.x / terrainBatchCells, key.z / terrainBatchCells, id}}
-				w.refreshTerrainPartBounds(&part)
-				c.parts = append(c.parts, part)
+	dx, dz := key.x%terrainBatchCells, key.z%terrainBatchCells
+	for sz := 0; sz < n; sz++ {
+		for sx := 0; sx < n; sx++ {
+			ax, az, bx, bz := max(x0, sx*section), max(z0, sz*section), min(x1, (sx+1)*section), min(z1, (sz+1)*section)
+			if ax >= bx || az >= bz {
+				continue
 			}
+			id := sz*n + sx
+			mat, ok := s.materials[id]
+			if !ok {
+				mat = s.loadMaterial(sx, sz)
+				s.materials[id] = mat
+			}
+			group := terrainBatchKey{key.x / terrainBatchCells, key.z / terrainBatchCells, id}
+			part := cellPart{section: id, terrain: mat, x: ax, z: az, nx: bx - ax, nz: bz - az, sx: sx, sz: sz, batch: group}
+			if batch := s.terrainBatches[group]; batch != nil && dx >= 0 && dz >= 0 {
+				part.rangeInBatch = batch.cells[dz*terrainBatchCells+dx]
+			}
+			w.refreshTerrainPartBounds(&part)
+			c.parts = append(c.parts, part)
 		}
 	}
+}
+
+func (s *fieldStream) attachCellObjects(key cellKey) {
+	c := s.cells[key]
+	if c == nil {
+		c = &fieldCell{}
+		s.cells[key] = c
+	}
+	c.objects = s.index[key]
+	c.objectsReady = true
 	s.loadCellObjects(c.objects)
 	s.loadCellObjects(s.global)
-	return c
+}
+
+func (s *fieldStream) loadCell(key cellKey) *fieldCell {
+	s.attachCellTerrain(key)
+	s.attachCellObjects(key)
+	return s.cells[key]
 }
 
 func (s *fieldStream) loadCellObjects(objects []int) {

@@ -12,7 +12,7 @@ func (w *World) PrepareTerrainOcclusion(s *render.Scene3D, eye render.V3) {
 		w.prepareDungeonOcclusion(s, eye)
 		return
 	}
-	if w == nil || !w.HasTerrain() || w.stream == nil || len(w.stream.pending) != 0 || w.WLD == nil || eye[0] < 0 || eye[2] < 0 || eye[0] > float32(w.WLD.MapSize) || eye[2] > float32(w.WLD.MapSize) || eye[1] <= w.Height(eye[0], eye[2])+.1 {
+	if w == nil || !w.HasTerrain() || w.stream == nil || len(w.stream.pending) != 0 || len(w.stream.terrainPending) != 0 || w.WLD == nil || eye[0] < 0 || eye[2] < 0 || eye[0] > float32(w.WLD.MapSize) || eye[2] > float32(w.WLD.MapSize) || eye[1] <= w.Height(eye[0], eye[2])+.1 {
 		return
 	}
 	if w.occlusion != nil && w.occlusionRevision == w.stream.revision && w.occlusionEye == eye && w.occlusion.Matches(s.View, s.VisibilityProjection()) {

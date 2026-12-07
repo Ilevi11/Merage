@@ -113,6 +113,9 @@ func (w *World) updatePreviewTerrain(before *world.WLD, masks map[string][]byte)
 			batch.mesh.Delete()
 			delete(s.terrainBatches, key)
 		}
+		if s.loader != nil {
+			delete(s.loader.states, terrainAssetKey(key))
+		}
 	}
 	s.rebuildTerrainBatches(dirtyGeometry)
 	retiredBlocks.Delete()

@@ -10,6 +10,7 @@ import (
 	"path"
 	"runtime"
 	"testing"
+	"time"
 	"unsafe"
 
 	"github.com/Spelunkern/Shaiya-GX/internal/data/archive"
@@ -228,4 +229,203 @@ func TestDX11FieldTerrain(t *testing.T) {
 		t.Fatal("the terrain did not cover the center of the view")
 	}
 	t.Logf("DX11 map 1 drew %d triangles on %s", len(indices)/3, device.AdapterName())
+}
+
+func TestDX11RapidMap1TeleportsConverge(t *testing.T) {
+	data := os.Getenv("SHAIYA_DATA")
+	if data == "" {
+		t.Skip("set SHAIYA_DATA to a loose GX data directory")
+	}
+	arc, err := archive.OpenDirectory(data)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer arc.Close()
+
+	runtime.LockOSThread()
+	defer runtime.UnlockOSThread()
+	win, err := platform.Open(platform.Config{Title: "GX DX11 rapid teleport", Width: 640, Height: 360, Hidden: true, NoClientAPI: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer win.Close()
+	width, height := win.GetFramebufferSize()
+	device, err := dx11.Open(unsafe.Pointer(win.GetWin32Window()), width, height)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer device.Close()
+
+	assets := NewDX11Assets(arc, device, "")
+	w, err := loadStreamedField(assets, "1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer w.Close()
+	w.EnableAsyncStreaming()
+
+	scene3d := render.NewDX11Scene3D(device)
+	scene3d.Proj = render.PerspectiveFovLH(0.785398, float32(width)/float32(height), 0.1, 1000)
+
+	stepAt := func(x, z float32) int {
+		t.Helper()
+		y := w.Height(x, z)
+		eye := render.V3{x, y + 3, z - 5}
+		target := render.V3{x, y + 1, z}
+		scene3d.SetCameraView(eye, target, render.V3{0, 1, 0})
+		w.UpdateVisibleCamera(eye, 500)
+		w.PrepareTerrainOcclusion(scene3d, eye)
+		if err := device.Clear([4]float32{0, 0, 0, 1}); err != nil {
+			t.Fatal(err)
+		}
+		scene3d.Begin()
+		terrainDraws := w.DrawOpaque(scene3d)
+		scene3d.End()
+		if err := scene3d.DX11Error(); err != nil {
+			t.Fatalf("DX11 scene error: %v", err)
+		}
+		if err := assets.RenderError(); err != nil {
+			t.Fatalf("DX11 asset error: %v", err)
+		}
+		return terrainDraws
+	}
+
+	jumps := [][2]float32{
+		{932, 824},
+		{616, 1540},
+		{1412, 1542},
+		{1676, 1468},
+		{1748, 1808},
+		{1504, 928},
+		{1568, 412},
+		{960, 792},
+		{808, 1016},
+	}
+	for _, pos := range jumps {
+		stepAt(pos[0], pos[1])
+		time.Sleep(5 * time.Millisecond)
+		stepAt(pos[0], pos[1])
+	}
+
+	last := jumps[len(jumps)-1]
+	lastY := w.Height(last[0], last[1])
+	lastEye := render.V3{last[0], lastY + 3, last[1] - 5}
+	convergeStart := time.Now()
+	lastProgress := convergeStart
+	prevPending := len(w.stream.pending)
+	prevTextures := len(w.stream.assets.textures)
+	prevModels := len(w.stream.assets.models)
+	prevBatches := len(w.stream.terrainBatches)
+	frames := 0
+	for !w.Ready() {
+		if frames%32 == 0 {
+			stepAt(last[0], last[1])
+		} else {
+			w.UpdateVisibleCamera(lastEye, 500)
+			if err := assets.RenderError(); err != nil {
+				t.Fatalf("DX11 asset error: %v", err)
+			}
+		}
+		frames++
+		curPending := len(w.stream.pending)
+		curTextures := len(w.stream.assets.textures)
+		curModels := len(w.stream.assets.models)
+		curBatches := len(w.stream.terrainBatches)
+		if curPending != prevPending || curTextures != prevTextures || curModels != prevModels || curBatches != prevBatches {
+			lastProgress = time.Now()
+		}
+		if curPending == prevPending {
+			time.Sleep(1 * time.Millisecond)
+		}
+		prevPending, prevTextures, prevModels, prevBatches = curPending, curTextures, curModels, curBatches
+		if time.Since(lastProgress) > 5*time.Second {
+			var front any
+			if len(w.stream.pending) > 0 {
+				front = w.stream.pending[0]
+			}
+			keys := make([]fieldAssetKey, 0, len(w.stream.loader.states))
+			for k := range w.stream.loader.states {
+				keys = append(keys, k)
+			}
+			t.Fatalf("rapid teleports stalled for 5s: pending=%d/%d front=%v decodedModels=%d outstanding=%d loaderStates=%d keys=%v",
+				len(w.stream.pending), len(w.stream.order), front, w.stream.loader.decodedModels, w.stream.loader.outstanding, len(w.stream.loader.states), keys)
+		}
+		if time.Since(convergeStart) > 90*time.Second {
+			t.Fatalf("rapid teleports exceeded 90s cap: pending=%d/%d decodedModels=%d outstanding=%d",
+				len(w.stream.pending), len(w.stream.order), w.stream.loader.decodedModels, w.stream.loader.outstanding)
+		}
+	}
+	if !w.stream.allTerrainResident {
+		t.Fatal("allTerrainResident is false after initial convergence")
+	}
+	if len(w.stream.materials) != 4 {
+		t.Fatalf("resident materials = %d, want 4", len(w.stream.materials))
+	}
+	if len(w.stream.terrainBatches) == 0 || len(w.stream.terrainBatches) != len(w.stream.mapTerrainBatches) {
+		t.Fatalf("resident terrain batches = %d, want %d", len(w.stream.terrainBatches), len(w.stream.mapTerrainBatches))
+	}
+
+	// Verify single-frame (Frame 0) complete ground rendering across all 4 quadrants.
+	quadrants := [][2]float32{
+		{1748, 1808},
+		{1568, 412},
+		{616, 1540},
+		{932, 824},
+		{808, 1016},
+	}
+	for _, pos := range quadrants {
+		draws := stepAt(pos[0], pos[1])
+		if len(w.stream.terrainPending) != 0 {
+			t.Fatalf("teleport to %v left terrainPending=%d on Frame 0", pos, len(w.stream.terrainPending))
+		}
+		for _, key := range w.stream.order {
+			if key.x < 0 || key.z < 0 || key.x*terrainCellSamples >= w.side-1 || key.z*terrainCellSamples >= w.side-1 {
+				continue
+			}
+			cell := w.stream.cells[key]
+			if cell == nil || len(cell.parts) == 0 {
+				t.Fatalf("teleport to %v missing terrain cell %v on Frame 0", pos, key)
+			}
+			for _, part := range cell.parts {
+				if w.stream.terrainBatches[part.batch] == nil || part.rangeInBatch.Count == 0 {
+					t.Fatalf("teleport to %v cell %v has invalid batch %v (%+v) on Frame 0", pos, key, part.batch, part.rangeInBatch)
+				}
+			}
+		}
+		if draws <= 0 {
+			t.Fatalf("teleport to %v drew %d terrain batches on Frame 0, want > 0", pos, draws)
+		}
+	}
+
+	for deadline := time.Now().Add(60 * time.Second); !w.Ready(); {
+		if time.Now().After(deadline) {
+			t.Fatalf("post-quadrant objects did not converge within 60s: pending=%d/%d decodedModels=%d outstanding=%d",
+				len(w.stream.pending), len(w.stream.order), w.stream.loader.decodedModels, w.stream.loader.outstanding)
+		}
+		w.UpdateVisibleCamera(lastEye, 500)
+		if err := assets.RenderError(); err != nil {
+			t.Fatalf("DX11 asset error: %v", err)
+		}
+		time.Sleep(1 * time.Millisecond)
+	}
+	terrainDraws := stepAt(last[0], last[1])
+	if len(w.stream.cells) == 0 || len(w.stream.cells) != len(w.stream.order) {
+		t.Fatalf("resident cells mismatch: cells=%d order=%d", len(w.stream.cells), len(w.stream.order))
+	}
+	for _, key := range w.stream.order {
+		cell := w.stream.cells[key]
+		if cell == nil {
+			t.Fatalf("missing resident cell %v", key)
+		}
+		for _, part := range cell.parts {
+			if w.stream.terrainBatches[part.batch] == nil || part.rangeInBatch.Count == 0 {
+				t.Fatalf("cell %v has invalid terrain batch %v (%+v)", key, part.batch, part.rangeInBatch)
+			}
+		}
+	}
+	if terrainDraws <= 0 {
+		t.Fatalf("final frame drew %d terrain batches, want > 0", terrainDraws)
+	}
+	t.Logf("rapid teleports converged in %v (%d frames, %d cells, %d terrain batches, %d terrain draws)",
+		time.Since(convergeStart), frames, len(w.stream.cells), len(w.stream.terrainBatches), terrainDraws)
 }
