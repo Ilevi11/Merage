@@ -350,6 +350,7 @@ func (a *App) updateCharacters(in *platform.Input, w, h int, dt float64) {
 			return
 		}
 		in = a.adminInput(in, w, h)
+		in = a.progressInput(in, w, h)
 		in = a.windowScaleInput(in, w, h)
 		allowsChat := a.shop.quantity == nil && !a.drop.active && !a.personalMarket.modal()
 		if allowsChat && a.updateChatItemDrag(in, w, h) {
@@ -503,6 +504,7 @@ func (a *App) drawCharacters(w, h int) {
 	if a.gameMenu != nil && a.state != nil {
 		a.gxPanel.Draw(a.sprites, a.font, a.white, a.gameMenu.Settings, w, h)
 	}
+	a.drawProgressHUD(w, h)
 	a.drawAdminPanel(w, h)
 	if a.menuOpen && a.gameMenu != nil {
 		if !a.menuDrawn { // outside the world it stays above everything

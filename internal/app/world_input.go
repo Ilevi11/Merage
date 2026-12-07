@@ -248,6 +248,9 @@ func (a *App) worldControls(in *platform.Input, w, h int) platform.Input {
 		}
 	}
 
+	if !captured && (hasChar(in, 'j') || hasChar(in, 'ت')) {
+		a.toggleProgress()
+	}
 	rightWindow, wheelZoom := false, false
 	a.skills.barPointer = false
 	stackTop := a.topPersonalAt(in.MouseX, in.MouseY, w, h)

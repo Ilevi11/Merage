@@ -596,6 +596,7 @@ func rewardKill(killer *ConnectedPlayer, killerID uint32, mapID uint16, m *MapMo
 		}
 		return
 	}
+	gxCreditKill(killer, rewards, m.MobID, m.Level)
 	for _, reward := range rewards {
 		reward.member.QueueQuestKill(m.MobID)
 		if reward.exp > 0 {

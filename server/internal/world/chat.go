@@ -45,6 +45,9 @@ func (s *Session) handleChat(op packet.Opcode, p []byte) {
 	if err != nil {
 		return
 	}
+	if s.handleGXPCommand(msg) {
+		return
+	}
 	if s.handleGMCommand(msg) {
 		return
 	}

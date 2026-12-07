@@ -1,0 +1,77 @@
+package db
+
+import (
+	"database/sql"
+	"errors"
+)
+
+// GX progression (battle pass, monster mastery, dailies, achievements): one
+// JSON document per character, owned by the world session of that character.
+
+const gxProgressTable = `CREATE TABLE IF NOT EXISTS GX_Progress (CharID INTEGER PRIMARY KEY, Data TEXT NOT NULL)`
+
+// LoadGXProgress returns the saved progression document of a character, or
+// "" when it has none yet.
+func LoadGXProgress(charID uint32) (string, error) {
+	pool, err := Pool(GameData)
+	if err != nil {
+		return "", err
+	}
+	c, cancel := ctx()
+	defer cancel()
+	if _, err := pool.ExecContext(c, gxProgressTable); err != nil {
+		return "", err
+	}
+	var data string
+	err = pool.QueryRowContext(c, `SELECT Data FROM GX_Progress WHERE CharID = ?1`, int64(charID)).Scan(&data)
+	if errors.Is(err, sql.ErrNoRows) {
+		return "", nil
+	}
+	return data, err
+}
+
+// SaveGXProgress stores the progression document of a character.
+func SaveGXProgress(charID uint32, data string) error {
+	pool, err := Pool(GameData)
+	if err != nil {
+		return err
+	}
+	c, cancel := ctx()
+	defer cancel()
+	if _, err := pool.ExecContext(c, gxProgressTable); err != nil {
+		return err
+	}
+	_, err = pool.ExecContext(c, `INSERT INTO GX_Progress (CharID, Data) VALUES (?1, ?2)
+		ON CONFLICT(CharID) DO UPDATE SET Data = excluded.Data`, int64(charID), data)
+	return err
+}
+
+// AddPoints changes an account's cash points by delta (negative spends) and
+// returns the new balance. A spend larger than the balance changes nothing
+// and reports ok=false.
+func AddPoints(userUID uint32, delta int64) (balance uint32, ok bool, err error) {
+	pool, err := Pool(UserData)
+	if err != nil {
+		return 0, false, err
+	}
+	c, cancel := ctx()
+	defer cancel()
+	err = withTx(c, pool, func(tx *sql.Tx) error {
+		var p int64
+		if err := tx.QueryRowContext(c, `SELECT COALESCE(Point, 0) FROM PS_UserData_Users_Master WHERE UserUID = ?1`, int32(userUID)).Scan(&p); err != nil {
+			return err
+		}
+		next := p + delta
+		if next < 0 {
+			balance = uint32(max(p, 0))
+			return nil
+		}
+		next = min(next, 2_000_000_000)
+		if _, err := tx.ExecContext(c, `UPDATE PS_UserData_Users_Master SET Point = ?2 WHERE UserUID = ?1`, int32(userUID), next); err != nil {
+			return err
+		}
+		balance, ok = uint32(next), true
+		return nil
+	})
+	return balance, ok, err
+}

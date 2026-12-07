@@ -36,7 +36,8 @@ type Session struct {
 	replySink         func(string) // GX GM panel: forwards this session's GM replies to the issuing GM
 	kickReason        string       // GX GM panel: set to close this connection
 	kickClosing       bool
-	dailyReward       uint32      // GX daily login reward granted at this entry
+	dailyReward       uint32 // GX daily login reward granted at this entry
+	gxp               gxProgressState
 	spawnCenter       *[2]float32 // GX GM panel: /mmakeat centre for the current spawn
 	gmForced          bool        // a GM's /asummon is moving this user: no party or guild instance redirection
 	assisted          [3]uint32   // HP, SP, MP of the last hit after Health Assistant
@@ -321,6 +322,7 @@ func (s *Session) leaveWorld(disconnect bool) bool {
 		s.tickPvP()
 		s.applyDuelWins()
 	}
+	s.saveGXProgress()
 	s.reviveOnExit(s.exitDeathLoss())
 	if err := db.SaveCharacterExit(*s.char, s.buffSnapshot(), s.skillDelaySnapshot(), s.questSnapshot()); err != nil {
 		s.logErr("save character exit", err)
@@ -528,6 +530,7 @@ func (s *Session) tick(idle bool) {
 	s.tickMovementRune(time.Now())
 	s.tickForcedTeleport()
 	s.tickAdminQueue()
+	s.tickGXProgress(time.Now())
 	s.completePendingGuild()
 	s.tickRebirth(time.Now())
 	if s.char == nil {
@@ -947,6 +950,7 @@ func (s *Session) selectCharacter(id uint32) {
 		return
 	}
 	s.claimDailyReward()
+	s.loadGXProgress()
 	if err := s.loadQuests(); err != nil {
 		failed("load quests", err)
 		return
@@ -1084,6 +1088,7 @@ func (s *Session) handleMapLoaded() {
 	near := EntitiesInView(ch.MapID, cellFor(ch.PosX, ch.PosZ))
 	others := s.player.knownIDs(viewUser)
 	s.log.Printf("GX Server World map loaded map=%d npcs=%d mobs=%d players=%d", ch.MapID, len(near.NPCs), len(near.Mobs), len(others))
+	s.gxMapEntered()
 }
 
 // handleMotion (0x0506): sit/stand persist; other motions are one-shot.

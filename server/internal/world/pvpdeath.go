@@ -206,6 +206,8 @@ func (s *Session) deathByUser() {
 	if s.duelDeath(killer) || s.guildDuelDeath(killer) {
 		return // PvPGetDeathType 4/5: PvPChkLoseDeath, no rewards
 	}
+	bounty, victim := s.gxPvPDeath(), s.char.Name
+	killer.queueAdmin(func(t *Session) { t.gxPvPKill(victim, bounty) })
 	partyMu.Lock()
 	pt := partyOf(killer)
 	var members []*ConnectedPlayer

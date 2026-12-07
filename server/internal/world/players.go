@@ -105,6 +105,7 @@ type ConnectedPlayer struct {
 	summonOffer      *partySummonOffer
 	forced           *forcedTeleport  // a GM's /asummon waiting for this user's session
 	adminQueue       []func(*Session) // GX GM panel actions to run in this user's session
+	gxTitle          atomic.Int32     // GX progression title shown over the name (0: none)
 	tradeRefresh     *tradeRefresh
 	damage           []pendingDamage
 	lifeSkill        *pendingLifeSkill

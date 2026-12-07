@@ -787,6 +787,13 @@ func (a *App) drawPlayerNames(w, h int) {
 				caption = e.Shape.Guild
 			}
 			label(caption, pos, guildCaptionColor(a.state, e.GuildID, e.ID, name), offset+captionOffset, playerPlate{}, "", "")
+			if title := a.playerTitle(e.ID); title != "" {
+				lift := captionOffset
+				if caption != "" {
+					lift *= 2
+				}
+				label("« "+title+" »", pos, progressTitleColor, offset+lift, playerPlate{}, "", "")
+			}
 		case game.KindMob:
 			actor := v.mobs[e.ID]
 			if (!settings.MonsterNames || e.ID != a.state.Target && e.ID != hoveredMob) || a.visiblyDead(e) || actor == nil || actor.actor == nil || actor.pos.Sub(v.pos).Len() > 100 {
@@ -825,7 +832,15 @@ func (a *App) drawPlayerNames(w, h int) {
 			pos, offset = a.playerNameplateAnchor(a.state.SelfID, v.selfGhost, slot.Race, false, a.state.Self.Vehicle)
 		}
 		label(slot.Name, pos, white, offset, playerPlate{gm: a.state.Self.IsGM, kills: a.state.Details.Kills, party: a.partyBadgeKind(a.state.SelfID)}, targetMarker(a.state.SelfID), "")
-		label(guildCaption(a.state, a.state.Guild.ID), pos, guildCaptionColor(a.state, a.state.Guild.ID, a.state.SelfID, slot.Name), offset+captionOffset, playerPlate{}, "", "")
+		ownCaption := guildCaption(a.state, a.state.Guild.ID)
+		label(ownCaption, pos, guildCaptionColor(a.state, a.state.Guild.ID, a.state.SelfID, slot.Name), offset+captionOffset, playerPlate{}, "", "")
+		if title := a.playerTitle(a.state.SelfID); title != "" {
+			lift := captionOffset
+			if ownCaption != "" {
+				lift *= 2
+			}
+			label("« "+title+" »", pos, progressTitleColor, offset+lift, playerPlate{}, "", "")
+		}
 	}
 	slices.SortStableFunc(icons, func(x, y plateIcon) int { return cmp.Compare(x.tex.ID, y.tex.ID) })
 	for _, icon := range icons {

@@ -1,0 +1,641 @@
+package world
+
+import (
+	"encoding/json"
+	"fmt"
+	"slices"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/Spelunkern/Shaiya-GX/internal/gxprog"
+	"github.com/Spelunkern/Shaiya-GX/server/internal/db"
+)
+
+// GX progression: the season battle pass, monster mastery (50/100/200...
+// kills of one monster), kill streaks, PvP bounties, daily missions and
+// achievements with titles. The rules live in internal/gxprog so the client
+// draws exactly what the server pays. Every change runs in the character's
+// own session; kills credited by other goroutines arrive through the admin
+// mailbox. Answers for the client start with "GXP|" and never reach chat.
+
+type gxProgressData struct {
+	Season     uint32              `json:"season"`
+	XP         uint32              `json:"xp"`
+	Premium    bool                `json:"premium"`
+	FreeTier   int                 `json:"freeTier"`
+	PremTier   int                 `json:"premTier"`
+	Mobs       map[uint16]uint32   `json:"mobs"`
+	Kills      uint32              `json:"kills"`
+	Bosses     uint32              `json:"bosses"`
+	PvP        uint32              `json:"pvp"`
+	PvPStreak  uint32              `json:"pvpStreak"`
+	Dailies    uint32              `json:"dailies"`
+	BestStreak uint32              `json:"bestStreak"`
+	FirstBoss  []uint16            `json:"firstBoss"`
+	Achieved   uint64              `json:"achieved"`
+	Title      int                 `json:"title"`
+	Day        int                 `json:"day"`
+	Daily      [3]gxprog.DailyKind `json:"daily"`
+	DailyHave  [3]uint32           `json:"dailyHave"`
+	DailyDone  [3]bool             `json:"dailyDone"`
+	DailyBonus bool                `json:"dailyBonus"`
+	Pending    []gxprog.Item       `json:"pending"`
+}
+
+type gxProgressState struct {
+	d         gxProgressData
+	loaded    bool
+	dirty     bool
+	savedAt   time.Time
+	streak    uint32
+	lastKill  time.Time
+	wasDead   bool
+	syncDue   bool
+	syncAt    time.Time
+	pendingAt time.Time
+}
+
+const (
+	gxProgressSaveEvery = 30 * time.Second
+	gxProgressSyncEvery = time.Second
+)
+
+func gxDayNumber(t time.Time) int {
+	y, m, d := t.Date()
+	return int(time.Date(y, m, d, 0, 0, 0, 0, time.UTC).Unix() / 86400)
+}
+
+// gxIsBoss treats the GX Claudian bosses and the long-respawn or one-off
+// named monsters as bosses.
+func gxIsBoss(def *db.MobDef) bool {
+	if def == nil {
+		return false
+	}
+	if _, ok := claudianBosses[def.MobID]; ok {
+		return true
+	}
+	if def.RespawnSeconds >= 3600 && def.Level >= 15 && def.MaxHP >= 20000 {
+		return true
+	}
+	return def.RespawnSeconds == 0 && def.MaxHP >= 1_000_000
+}
+
+// loadGXProgress reads the character's progression at world entry.
+func (s *Session) loadGXProgress() {
+	s.gxp = gxProgressState{}
+	if s.char == nil {
+		return
+	}
+	raw, err := db.LoadGXProgress(s.char.ID)
+	if err != nil {
+		s.log.Printf("GX progress load character_id=%d: %v", s.char.ID, err)
+		return
+	}
+	d := &s.gxp.d
+	if raw != "" {
+		if err := json.Unmarshal([]byte(raw), d); err != nil {
+			s.log.Printf("GX progress decode character_id=%d: %v", s.char.ID, err)
+			*d = gxProgressData{}
+		}
+	}
+	if d.Mobs == nil {
+		d.Mobs = map[uint16]uint32{}
+	}
+	if d.Season != gxprog.Season {
+		// A new season restarts the pass; mastery, stats and titles stay.
+		d.Season, d.XP, d.Premium, d.FreeTier, d.PremTier = gxprog.Season, 0, false, 0, 0
+		s.gxp.dirty = true
+	}
+	s.gxp.loaded = true
+	s.gxp.savedAt = time.Now()
+	s.gxRollDay(time.Now())
+}
+
+func (s *Session) saveGXProgress() {
+	if !s.gxp.loaded || !s.gxp.dirty || s.char == nil {
+		return
+	}
+	raw, err := json.Marshal(&s.gxp.d)
+	if err != nil {
+		return
+	}
+	if err := db.SaveGXProgress(s.char.ID, string(raw)); err != nil {
+		s.log.Printf("GX progress save character_id=%d: %v", s.char.ID, err)
+		return
+	}
+	s.gxp.dirty, s.gxp.savedAt = false, time.Now()
+}
+
+// gxRollDay gives the character new daily missions on a new day.
+func (s *Session) gxRollDay(now time.Time) {
+	d := &s.gxp.d
+	day := gxDayNumber(now)
+	if d.Day == day && d.Daily[0] != 0 {
+		return
+	}
+	d.Day = day
+	d.Daily = gxprog.PickDailies(s.char.ID, day)
+	d.DailyHave, d.DailyDone, d.DailyBonus = [3]uint32{}, [3]bool{}, false
+	s.gxp.dirty, s.gxp.syncDue = true, true
+}
+
+// tickGXProgress runs every session tick.
+func (s *Session) tickGXProgress(now time.Time) {
+	g := &s.gxp
+	if !g.loaded || s.char == nil {
+		return
+	}
+	if s.dead && !g.wasDead {
+		if g.streak >= 10 {
+			s.gxToast(fmt.Sprintf("انقطعت سلسلة القتل عند %d", g.streak))
+		}
+		g.streak = 0
+		if g.d.PvPStreak > 0 {
+			g.d.PvPStreak, g.dirty = 0, true
+		}
+		g.syncDue = true
+	}
+	g.wasDead = s.dead
+	if g.streak > 0 && now.Sub(g.lastKill) > gxprog.StreakWindow*time.Second {
+		g.streak, g.syncDue = 0, true
+	}
+	if gxDayNumber(now) != g.d.Day {
+		s.gxRollDay(now)
+		s.gxToast("مهام يومية جديدة جاهزة! افتح نافذة التقدم (J)")
+	}
+	if len(g.d.Pending) > 0 && now.Sub(g.pendingAt) > time.Minute {
+		g.pendingAt = now
+		s.gxDeliverPending(false)
+	}
+	if g.syncDue && now.Sub(g.syncAt) >= gxProgressSyncEvery {
+		s.sendGXSnapshot()
+	}
+	if g.dirty && now.Sub(g.savedAt) >= gxProgressSaveEvery {
+		s.saveGXProgress()
+	}
+}
+
+// ---------------------------------------------------------------- events
+
+// gxMobKill credits one monster kill to this character (killer or party).
+func (s *Session) gxMobKill(mobID, level uint16) {
+	g := &s.gxp
+	if !g.loaded || s.char == nil {
+		return
+	}
+	def := db.MustDefs().Mobs[mobID]
+	boss := gxIsBoss(def)
+	low := level+gxprog.LowLevelMargin < s.char.Level
+	now := time.Now()
+	d := &g.d
+	d.Kills++
+	g.dirty, g.syncDue = true, true
+
+	// Kill streak.
+	if g.streak > 0 && now.Sub(g.lastKill) > gxprog.StreakWindow*time.Second {
+		g.streak = 0
+	}
+	g.streak++
+	g.lastKill = now
+	if g.streak > d.BestStreak {
+		d.BestStreak = g.streak
+	}
+	for i, m := range gxprog.StreakMilestones {
+		if g.streak == m {
+			s.gxGrant(gxprog.StreakReward(i, s.char.Level), fmt.Sprintf("سلسلة قتل %d!", m))
+			if i >= 2 {
+				gxNews(fmt.Sprintf("%s وصل سلسلة قتل %d بدون ما يموت!", s.char.Name, m))
+			}
+		}
+	}
+	s.gxDailyAdd(gxprog.DailyStreak, 0, g.streak)
+
+	// Battle pass XP.
+	if !low {
+		xp := uint32(gxprog.MobXPBase) + uint32(level)/10
+		if boss {
+			xp += gxprog.BossXP
+		}
+		s.gxAddXP(xp, true)
+	}
+
+	// Monster mastery: 50, 100, 200 ... kills of this monster.
+	before := d.Mobs[mobID]
+	d.Mobs[mobID] = before + 1
+	if after := gxprog.MilestoneIndex(before + 1); after > gxprog.MilestoneIndex(before) {
+		name := strconv.Itoa(int(mobID))
+		if def != nil && def.Name != "" {
+			name = def.Name
+		}
+		r := gxprog.MasteryReward(after-1, level, low)
+		s.gxGrant(r, fmt.Sprintf("إتقان %s: %d قتلة", name, gxprog.Milestones[after-1]))
+		s.gxDailyAdd(gxprog.DailyMastery, 1, 0)
+	}
+
+	if boss {
+		d.Bosses++
+		s.gxDailyAdd(gxprog.DailyBoss, 1, 0)
+		if !slices.Contains(d.FirstBoss, mobID) {
+			d.FirstBoss = append(d.FirstBoss, mobID)
+			name := "زعيم"
+			if def != nil {
+				name = def.Name
+			}
+			s.gxGrant(gxprog.FirstBossReward, "أول قتلة لـ "+name)
+		}
+	}
+	s.gxDailyAdd(gxprog.DailyKill, 1, 0)
+	s.gxDailyAdd(gxprog.DailyKillMany, 1, 0)
+	s.gxCheckAchievements()
+}
+
+// gxPvPDeath runs on the dead player's session and returns the bounty its
+// streak carried.
+func (s *Session) gxPvPDeath() uint32 {
+	g := &s.gxp
+	if !g.loaded {
+		return 0
+	}
+	streak := g.d.PvPStreak
+	g.d.PvPStreak, g.dirty, g.syncDue = 0, true, true
+	return streak
+}
+
+// gxPvPKill credits a player kill; victimStreak pays the bounty on it.
+func (s *Session) gxPvPKill(victim string, victimStreak uint32) {
+	g := &s.gxp
+	if !g.loaded || s.char == nil {
+		return
+	}
+	d := &g.d
+	d.PvP++
+	d.PvPStreak++
+	g.dirty, g.syncDue = true, true
+	s.gxAddXP(gxprog.PvPXP, true)
+	s.gxDailyAdd(gxprog.DailyPvP, 1, 0)
+	if bounty := gxprog.BountyPoints(victimStreak); bounty > 0 {
+		s.gxGrant(gxprog.Reward{Points: bounty}, "جائزة رأس "+victim)
+		gxNews(fmt.Sprintf("%s أسقط %s وأخذ جائزة رأسه (%d نقطة)", s.char.Name, victim, bounty))
+	}
+	if d.PvPStreak >= gxprog.BountyStart && d.PvPStreak%gxprog.BountyStart == 0 {
+		gxNews(fmt.Sprintf("مطلوب: %s قتل %d لاعب بدون ما يموت. جائزة رأسه %d نقطة!", s.char.Name, d.PvPStreak, gxprog.BountyPoints(d.PvPStreak)))
+	}
+	s.gxCheckAchievements()
+}
+
+// gxAddXP adds battle pass XP (with the streak and peak hour bonuses when
+// boosted) and pays every newly reached tier.
+func (s *Session) gxAddXP(xp uint32, boosted bool) {
+	g := &s.gxp
+	if xp == 0 {
+		return
+	}
+	if boosted {
+		xp += xp * gxprog.StreakBonus(g.streak) / 100
+		if time.Now().Hour() == gxprog.PeakHour {
+			xp *= 2
+		}
+	}
+	d := &g.d
+	d.XP = min(d.XP+xp, uint32(gxprog.Tiers*gxprog.TierXP))
+	g.dirty, g.syncDue = true, true
+	s.gxDailyAdd(gxprog.DailyPassXP, xp, 0)
+	s.gxPayTiers()
+}
+
+func (s *Session) gxPayTiers() {
+	d := &s.gxp.d
+	tier := gxprog.TierOf(d.XP)
+	for d.FreeTier < tier {
+		d.FreeTier++
+		s.gxGrant(gxprog.FreeReward(d.FreeTier), fmt.Sprintf("باتل باس: المستوى %d", d.FreeTier))
+	}
+	for d.Premium && d.PremTier < tier {
+		d.PremTier++
+		s.gxGrant(gxprog.PremiumReward(d.PremTier), fmt.Sprintf("باتل باس المميز: المستوى %d", d.PremTier))
+	}
+	s.gxCheckAchievements()
+}
+
+// gxDailyAdd advances the day's missions of kind k by add, or raises them to
+// at least value.
+func (s *Session) gxDailyAdd(k gxprog.DailyKind, add, value uint32) {
+	d := &s.gxp.d
+	for i, kind := range d.Daily {
+		if kind != k || d.DailyDone[i] {
+			continue
+		}
+		def, ok := gxprog.DailyDefOf(k)
+		if !ok {
+			continue
+		}
+		d.DailyHave[i] = max(d.DailyHave[i]+add, value)
+		if d.DailyHave[i] < def.Target {
+			continue
+		}
+		d.DailyHave[i], d.DailyDone[i] = def.Target, true
+		d.Dailies++
+		s.gxp.dirty = true
+		s.gxGrant(gxprog.DailyReward(s.char.Level), "مهمة يومية: "+def.Name)
+		if d.DailyDone[0] && d.DailyDone[1] && d.DailyDone[2] && !d.DailyBonus {
+			d.DailyBonus = true
+			s.gxGrant(gxprog.DailyAllReward, "أنهيت كل مهام اليوم!")
+		}
+	}
+}
+
+func (s *Session) gxSnapshot() gxprog.Snapshot {
+	g := &s.gxp
+	d := &g.d
+	var bestiary, mastered uint32
+	for _, n := range d.Mobs {
+		if n >= gxprog.Milestones[0] {
+			bestiary++
+		}
+		if n >= 1000 {
+			mastered++
+		}
+	}
+	return gxprog.Snapshot{Season: d.Season, XP: d.XP, Premium: d.Premium, Streak: g.streak, BestStreak: d.BestStreak,
+		Peak: time.Now().Hour() == gxprog.PeakHour, Title: d.Title, Kills: d.Kills, Bosses: d.Bosses, PvP: d.PvP,
+		Dailies: d.Dailies, PvPStreak: d.PvPStreak, Achieved: d.Achieved, Bestiary: bestiary, Mastered: mastered,
+		DailyDay: d.Day, Daily: d.Daily, DailyHave: d.DailyHave, DailyDone: d.DailyDone, DailyBonus: d.DailyBonus}
+}
+
+func (s *Session) gxCheckAchievements() {
+	d := &s.gxp.d
+	snap := s.gxSnapshot()
+	for i, a := range gxprog.Achievements {
+		bit := uint64(1) << uint(i)
+		if d.Achieved&bit != 0 || snap.StatValue(a.Stat) < a.Target {
+			continue
+		}
+		d.Achieved |= bit
+		s.gxp.dirty = true
+		s.gxGrant(gxprog.AchievementReward(i), "إنجاز جديد: "+a.Name+" — لقب: "+a.Title)
+		if i == 3 || i == 6 || i == 9 || i == 11 || i == 15 {
+			gxNews(fmt.Sprintf("%s حصل على لقب «%s»!", s.char.Name, a.Title))
+		}
+	}
+}
+
+// ---------------------------------------------------------------- rewards
+
+// gxGrant pays a reward and tells the player why.
+func (s *Session) gxGrant(r gxprog.Reward, why string) {
+	if r.Empty() || s.char == nil {
+		return
+	}
+	if r.Money > 0 {
+		s.gxAddMoney(r.Money)
+	}
+	if r.Points > 0 && s.accountID != 0 {
+		if balance, ok, err := db.AddPoints(uint32(s.accountID), int64(r.Points)); err != nil {
+			s.log.Printf("GX progress points character_id=%d: %v", s.char.ID, err)
+		} else if ok {
+			s.points = balance
+			s.send(buildAccountPoints(s.points), "0x2601 account points (GX progress)")
+		}
+	}
+	if len(r.Items) > 0 {
+		s.gxp.d.Pending = append(s.gxp.d.Pending, r.Items...)
+		s.gxp.dirty = true
+		s.gxDeliverPending(true)
+	}
+	s.gxToast(why + "  ←  " + r.Text())
+	s.log.Printf("GX progress reward character_id=%d reason=%q reward=%q", s.char.ID, why, r.Text())
+	if r.XP > 0 {
+		s.gxAddXP(r.XP, false)
+	}
+}
+
+func (s *Session) gxAddMoney(n uint32) {
+	next := *s.char
+	next.Money = uint32(min(uint64(next.Money)+uint64(n), uint64(db.MoneyCap)))
+	if next.Money == s.char.Money {
+		return
+	}
+	if err := db.SaveCharacter(&next); err != nil {
+		s.log.Printf("GX progress money character_id=%d: %v", s.char.ID, err)
+		return
+	}
+	*s.char = next
+	s.syncPlayer()
+	s.send(buildSetMoney(next.Money), "GX progress money")
+}
+
+// gxDeliverPending gives the waiting reward items that fit; the rest wait
+// for free bag space.
+func (s *Session) gxDeliverPending(quiet bool) {
+	d := &s.gxp.d
+	if len(d.Pending) == 0 || s.char == nil || tradeFor(s.char.ID) != nil {
+		return
+	}
+	var left []gxprog.Item
+	for _, it := range d.Pending {
+		def := db.MustDefs().Item(it.Type, it.ID)
+		if def == nil {
+			// Not in this server's catalog: pay its worth in gold instead.
+			s.gxAddMoney(uint32(max(it.Count, 1)) * 20000)
+			continue
+		}
+		sim, changed, added, err := planGMGrant(s.items, def, max(it.Count, 1))
+		if err == nil {
+			err = db.ApplyGMItemGrant(s.char.ID, changed, added)
+		}
+		if err != nil {
+			left = append(left, it)
+			continue
+		}
+		s.items = sim
+		for i := range changed {
+			s.send(buildAddItem(&changed[i]), "GX progress item stack")
+		}
+		for i := range added {
+			s.send(buildAddItem(&added[i]), "GX progress item")
+		}
+	}
+	if s.player != nil {
+		s.player.UpdateItems(s.items)
+	}
+	if len(left) != len(d.Pending) {
+		s.gxp.dirty = true
+	}
+	d.Pending = left
+	if len(left) > 0 && !quiet {
+		s.gxToast(fmt.Sprintf("عندك %d جائزة تنتظر مكان فارغ بالشنطة", len(left)))
+	} else if len(left) > 0 {
+		s.gxToast("الشنطة ممتلئة: الجوائز محفوظة لك وتوصلك أول ما تفضّي مكان")
+	}
+}
+
+// ---------------------------------------------------------------- client wire
+
+func (s *Session) gxToast(text string) {
+	s.gmReply("GXP|toast|" + gxaField(text))
+}
+
+// gxNews tells every player in the world about a big moment.
+func gxNews(text string) {
+	text = gxaField(text)
+	for _, p := range AllPlayers() {
+		p.queueAdmin(func(t *Session) { t.gmReply("GXP|news|" + text) })
+	}
+}
+
+func (s *Session) sendGXSnapshot() {
+	if !s.gxp.loaded {
+		return
+	}
+	s.gxp.syncDue, s.gxp.syncAt = false, time.Now()
+	s.gmReply("GXP|s|" + s.gxSnapshot().Encode())
+}
+
+func (s *Session) sendGXBestiary() {
+	d := &s.gxp.d
+	ids := make([]int, 0, len(d.Mobs))
+	for id := range d.Mobs {
+		ids = append(ids, int(id))
+	}
+	slices.Sort(ids)
+	var b strings.Builder
+	for i, id := range ids {
+		if i > 0 {
+			b.WriteByte(';')
+		}
+		b.WriteString(strconv.Itoa(id))
+		b.WriteByte('~')
+		b.WriteString(strconv.FormatUint(uint64(d.Mobs[uint16(id)]), 10))
+		if b.Len() > 50000 {
+			break
+		}
+	}
+	s.gmReply("GXP|m|" + b.String())
+}
+
+// handleGXPCommand serves the GX client's progression window ("/gxp ...").
+func (s *Session) handleGXPCommand(text string) bool {
+	f := strings.Fields(text)
+	if len(f) == 0 || !strings.EqualFold(f[0], "/gxp") {
+		return false
+	}
+	if s.char == nil || !s.gxp.loaded {
+		return true
+	}
+	arg := ""
+	if len(f) > 1 {
+		arg = strings.ToLower(f[1])
+	}
+	switch arg {
+	case "", "sync":
+		s.sendGXSnapshot()
+	case "mobs":
+		s.sendGXBestiary()
+	case "premium":
+		d := &s.gxp.d
+		if d.Premium {
+			s.gxToast("الباتل باس المميز مفعّل عندك من قبل")
+			break
+		}
+		if s.accountID == 0 {
+			break
+		}
+		balance, ok, err := db.AddPoints(uint32(s.accountID), -gxprog.PremiumCost)
+		if err != nil {
+			s.log.Printf("GX progress premium character_id=%d: %v", s.char.ID, err)
+			break
+		}
+		if !ok {
+			s.gxToast(fmt.Sprintf("تحتاج %d نقطة لتفعيل الباتل باس المميز", gxprog.PremiumCost))
+			break
+		}
+		s.points = balance
+		s.send(buildAccountPoints(s.points), "0x2601 account points (GX premium pass)")
+		d.Premium = true
+		s.gxp.dirty, s.gxp.syncDue = true, true
+		s.log.Printf("GX progress premium pass character_id=%d", s.char.ID)
+		s.gxToast("تم تفعيل الباتل باس المميز! جوائز المستويات اللي وصلتها توصلك الحين")
+		s.gxPayTiers()
+		s.saveGXProgress()
+	case "title":
+		n := 0
+		if len(f) > 2 {
+			n, _ = strconv.Atoi(f[2])
+		}
+		d := &s.gxp.d
+		if n < 0 || n > len(gxprog.Achievements) || n > 0 && d.Achieved&(uint64(1)<<uint(n-1)) == 0 {
+			s.gxToast("هذا اللقب ما انفتح لك بعد")
+			break
+		}
+		d.Title = n
+		s.gxp.dirty, s.gxp.syncDue = true, true
+		if n == 0 {
+			s.gxToast("شلت اللقب")
+		} else {
+			s.gxToast("لقبك الحين: " + gxprog.TitleName(n))
+		}
+		if s.player != nil {
+			s.player.gxTitle.Store(int32(n))
+		}
+		s.gxBroadcastTitle()
+	case "claim":
+		s.gxDeliverPending(false)
+		s.gxp.syncDue = true
+	}
+	return true
+}
+
+// gxCreditKill credits a monster kill to the killer and the party members
+// that shared its reward, each in its own session.
+func gxCreditKill(killer *ConnectedPlayer, rewards []killReward, mobID, level uint16) {
+	seen := make(map[*ConnectedPlayer]bool, len(rewards)+1)
+	credit := func(p *ConnectedPlayer) {
+		if p == nil || seen[p] {
+			return
+		}
+		seen[p] = true
+		p.queueAdmin(func(t *Session) { t.gxMobKill(mobID, level) })
+	}
+	credit(killer)
+	for _, r := range rewards {
+		credit(r.member)
+	}
+}
+
+// gxMapEntered shares titles with the players of the map just entered.
+func (s *Session) gxMapEntered() {
+	if s.player == nil || s.char == nil || !s.gxp.loaded {
+		return
+	}
+	s.player.gxTitle.Store(int32(s.gxp.d.Title))
+	var b strings.Builder
+	for _, p := range PlayersOnMap(s.char.MapID) {
+		if n := p.gxTitle.Load(); n > 0 && p != s.player {
+			if b.Len() > 0 {
+				b.WriteByte(';')
+			}
+			fmt.Fprintf(&b, "%d~%d", p.CharacterID, n)
+		}
+	}
+	s.gmReply("GXP|tl|" + b.String())
+	if s.gxp.d.Title > 0 {
+		s.gxBroadcastTitle()
+	}
+	s.sendGXSnapshot()
+}
+
+// gxBroadcastTitle tells the players of this map about this title.
+func (s *Session) gxBroadcastTitle() {
+	if s.player == nil || s.char == nil {
+		return
+	}
+	msg := fmt.Sprintf("GXP|t|%d~%d", s.char.ID, s.gxp.d.Title)
+	for _, p := range PlayersOnMap(s.char.MapID) {
+		if p == s.player {
+			s.gmReply(msg)
+			continue
+		}
+		p.queueAdmin(func(t *Session) { t.gmReply(msg) })
+	}
+}

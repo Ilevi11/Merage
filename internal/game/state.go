@@ -146,8 +146,9 @@ type State struct {
 	questNPCStagingActive  bool
 	GMTurbo                bool
 	AdminReplies           []string // GX admin panel: structured "GXA|" GM replies, oldest first
+	ProgressReplies        []string // GX progression: "GXP|" records for the progress window, oldest first
 	AdminLog               []string // GX admin panel: recent plain GM replies
-	GMConcealed, GMImmune  bool // /char on and /attack on, published by GXGMModes
+	GMConcealed, GMImmune  bool     // /char on and /attack on, published by GXGMModes
 	Social                 SocialState
 	LastDetectInfo         proto.DetectInfo
 	LastPeriodicEffect     proto.PeriodicEffect
@@ -1339,7 +1340,13 @@ func (s *State) Apply(p []byte) (result Event, applyErr error) {
 			if !g.GM {
 				s.GMConcealed, s.GMImmune = false, false
 			}
-			if strings.HasPrefix(g.Message, "GXA|") {
+			if strings.HasPrefix(g.Message, "GXP|") {
+				// GX progression data: kept for the progress window and toasts.
+				s.ProgressReplies = append(s.ProgressReplies, g.Message)
+				if len(s.ProgressReplies) > 256 {
+					s.ProgressReplies = s.ProgressReplies[len(s.ProgressReplies)-256:]
+				}
+			} else if strings.HasPrefix(g.Message, "GXA|") {
 				// GX admin panel data: kept for the panel, never shown in chat.
 				s.AdminReplies = append(s.AdminReplies, g.Message)
 				if len(s.AdminReplies) > 32 {

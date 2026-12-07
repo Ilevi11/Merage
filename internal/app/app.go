@@ -113,8 +113,9 @@ type App struct {
 	buffLayout                          ui.BuffLayout
 	gameMenu                            *ui.GameMenu
 	menuOpen                            bool
-	gxPanel                             ui.GXPanel // GX graphics centre (']' / 'د')
-	admin                               adminPanel // GX GM admin panel (F12)
+	gxPanel                             ui.GXPanel     // GX graphics centre (']' / 'د')
+	admin                               adminPanel     // GX GM admin panel (F12)
+	progress                            progressWindow // GX progress window (J): battle pass, dailies, achievements
 	raidOnce                            bool
 	raidReturn                          uint8
 	menuConfirm                         *ui.Message
