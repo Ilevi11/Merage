@@ -251,6 +251,21 @@ func (s *Session) handleAdminCommand(command string, args []string, text string)
 		s.spawnCenter = &[2]float32{float32(x), float32(z)}
 		defer func() { s.spawnCenter = nil }()
 		return true, s.gmSpawn(uint16(n[0]), int(n[1]), 0)
+	case "/bossevent":
+		// /bossevent [mobid]: awaken a Claudian Hunt boss now.
+		var id uint64
+		if len(args) == 1 {
+			v, err := strconv.ParseUint(args[0], 10, 16)
+			if err != nil {
+				return true, fmt.Errorf("usage: /bossevent [mobid]")
+			}
+			id = v
+		}
+		msg, err := startBossEvent(uint16(id))
+		if err != nil {
+			return true, err
+		}
+		s.gmReply("GM: " + msg)
 	case "/tp":
 		// /tp x z [mapid]: teleport to world coordinates.
 		if len(args) != 2 && len(args) != 3 {

@@ -73,6 +73,8 @@ func StartSweeps(ctx context.Context, log *logx.Logger, onFatal ...context.Cance
 	add("guilds", 5*time.Second, func(now time.Time) { TickGuildRanking(now, log) })
 	add("killcount", time.Second, func(now time.Time) { TickKillCount(now, log) })
 	add("relics", 250*time.Millisecond, func(now time.Time) { TickRelics(now, log) })
+	logBossEvent = log.Printf
+	add("gx boss event", time.Second, tickBossEvent)
 	add("instances", instanceSweepTick, func(now time.Time) { TickInstances(now, log) })
 	add("combat", mobNavigationTick, func(now time.Time) {
 		tick := tickMobCombat(now, snapshotCombatPlayers(AllPlayers()), 256)

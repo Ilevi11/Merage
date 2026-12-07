@@ -37,5 +37,13 @@ replies that the client hides from chat.
 | `/players` / `/pinfo name` | Online list; stats, money, points and items |
 | `/mmakeat mobid qty x z` | Spawn monsters around a point of the current map |
 | `/tp x z [mapid]` | Teleport to world coordinates |
+| `/bossevent [mobid]` | Start a Claudian Hunt now (random GX boss when no id) |
 
 Fly mode is client presentation for turbo GMs: no gravity, Space rises, Ctrl sinks.
+
+## Claudian Hunt
+
+Thirty minutes after start and then every two hours (while players are
+online), one of the GX Claudian bosses awakens in its home map and a server
+notice tells everyone where. The boss does not respawn and leaves after 90
+minutes; the player who kills it is announced to the world.

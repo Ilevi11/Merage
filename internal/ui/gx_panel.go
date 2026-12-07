@@ -29,7 +29,8 @@ const (
 	gxCellH       = 16
 	gxFooterH     = 46
 	gxCloseSize   = 18
-	gxControlBase = 100 // footer buttons: base+0 reset, base+1 close, base+2 title close
+	gxControlBase = 100 // footer buttons: base+0 reset, base+1 close, base+2 title close, base+3.. presets
+	gxPresetH     = 40
 )
 
 type gxRow struct {
@@ -64,7 +65,7 @@ var (
 )
 
 func (p *GXPanel) Size() (int, int) {
-	return gxPanelW, gxTitleH + 10 + len(gxRows)*gxRowH + gxFooterH
+	return gxPanelW, gxTitleH + 10 + len(gxRows)*gxRowH + gxPresetH + gxFooterH
 }
 
 // Toggle opens or closes the panel.
@@ -104,6 +105,18 @@ func (p *GXPanel) footer() (resetX, closeX, y, bw, bh int) {
 	return p.X + gxPad, p.X + gxPanelW - gxPad - bw, y, bw, bh
 }
 
+// GX one-click presets: every row to this level, clamped to the row's range.
+var gxPresets = []struct {
+	label string
+	level int
+}{{"منخفض", 0}, {"متوسط", 1}, {"عالي", 2}, {"ألترا", 3}}
+
+func (p *GXPanel) presetButton(i int) (x, y, w, h int) {
+	_, ph := p.Size()
+	w = (gxPanelW - 2*gxPad - 3*6) / len(gxPresets)
+	return p.X + gxPanelW - gxPad - (i+1)*w - i*6, p.Y + ph - gxFooterH - gxPresetH + 8, w, 26
+}
+
 // control returns the control under the pointer: row*8+cell for value cells,
 // gxControlBase+n for buttons, -1 for none.
 func (p *GXPanel) control(in *platform.Input) int {
@@ -113,6 +126,11 @@ func (p *GXPanel) control(in *platform.Input) int {
 			if inRect(in, x+c*(gxCellW+4), y-4, gxCellW+4, gxCellH+8) {
 				return r*8 + c
 			}
+		}
+	}
+	for i := range gxPresets {
+		if x, y, w, h := p.presetButton(i); inRect(in, x, y, w, h) {
+			return gxControlBase + 3 + i
 		}
 	}
 	rx, cx, fy, bw, bh := p.footer()
@@ -166,6 +184,17 @@ func (p *GXPanel) Update(in *platform.Input, s *ClientSettings, w, h int) (chang
 					*row.value(s) = *row.value(&d)
 				}
 				changed = true
+			case p.pressed >= gxControlBase+3:
+				level := gxPresets[p.pressed-gxControlBase-3].level
+				for _, row := range gxRows {
+					v := min(level, row.max)
+					if row.max == 4 { // brightness keeps its own scale
+						continue
+					}
+					if *row.value(s) != v {
+						*row.value(s), changed = v, true
+					}
+				}
 			case p.pressed >= gxControlBase+1:
 				p.Open = false
 			default:
@@ -271,6 +300,12 @@ func (p *GXPanel) Draw(sp render.QuadDrawer, f *Font, solid *render.Texture, s C
 			}
 			f.Draw(sp, label, bx+(gxCellW-f.Width(label))/2, cellY+1, tc, 0)
 		}
+	}
+	// presets
+	for i, preset := range gxPresets {
+		bx, by, bw, bh := p.presetButton(i)
+		id := gxControlBase + 3 + i
+		gxButton(sp, f, solid, bx, by, bw, bh, preset.label, p.hover == id, p.pressed == id)
 	}
 	// footer
 	gxRect(sp, solid, x+16, y+ph-gxFooterH, pw-32, 1, gxDim)

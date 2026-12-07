@@ -176,6 +176,11 @@ func (a *App) adminInput(in *platform.Input, w, h int) *platform.Input {
 		if p.open {
 			if p.scrolls == nil {
 				p.init()
+				if a.gameMenu != nil {
+					if s := a.gameMenu.Settings; s.AdminW > 0 && s.AdminH > 0 {
+						p.x, p.y, p.w, p.h, p.placed = s.AdminX, s.AdminY, s.AdminW, s.AdminH, true
+					}
+				}
 			}
 			p.anim, p.nextPoll = 0, 0
 		}
@@ -618,6 +623,7 @@ func (a *App) drawAdminPanel(w, h int) {
 			p.place(w, h)
 		} else {
 			p.dragging = false
+			a.adminSaveLayout()
 		}
 	}
 	gx, gy := x+W-adminGripSz-3, y+H-adminGripSz-3
@@ -630,6 +636,7 @@ func (a *App) drawAdminPanel(w, h int) {
 			p.place(w, h)
 		} else {
 			p.resizing = false
+			a.adminSaveLayout()
 		}
 	}
 
@@ -675,6 +682,7 @@ func (a *App) adminQuickBar(g *adminGUI, x, y, W int) {
 		}},
 		{"q-hide", "إخفاء", st.GMConcealed, true, func() { a.adminCommand("/char %s", onOff(!st.GMConcealed)) }},
 		{"q-immune", "حصانة", st.GMImmune, true, func() { a.adminCommand("/attack %s", onOff(!st.GMImmune)) }},
+		{"q-hunt", "صيد Claudian", false, false, func() { a.adminCommand("/bossevent") }},
 		{"q-cure", "علاج كامل", false, false, func() { a.adminCommand("/cure") }},
 		{"q-bless", "مباركة", false, false, func() { a.adminCommand("/bless") }},
 		{"q-clear", "صافي", false, false, func() { a.adminCommand("/weather clear") }},
@@ -747,4 +755,18 @@ func (a *App) adminSelfName() string {
 		return slot.Name
 	}
 	return ""
+}
+
+// adminSaveLayout keeps the dashboard's place and size in CONFIG.INI.
+func (a *App) adminSaveLayout() {
+	if a.gameMenu == nil {
+		return
+	}
+	p := &a.admin
+	s := &a.gameMenu.Settings
+	if s.AdminX == p.x && s.AdminY == p.y && s.AdminW == p.w && s.AdminH == p.h {
+		return
+	}
+	s.AdminX, s.AdminY, s.AdminW, s.AdminH = p.x, p.y, p.w, p.h
+	a.saveClientSettings()
 }

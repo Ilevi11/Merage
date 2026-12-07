@@ -106,7 +106,9 @@ type ClientSettings struct {
 	Bloom                   int // GX bloom, 0-3
 	SunShadow               int // GX screen-space sun shadows, 0-3
 	Fog, Rays, Clouds       int // GX atmosphere: haze, sun shafts, drifting clouds, 0-3
-	BagLock                 int // GX: bit per bag (1-5) kept out of the sort
+	// GX admin panel window (F12); a zero width keeps the centred default.
+	AdminX, AdminY, AdminW, AdminH int `json:",omitempty"`
+	BagLock                        int // GX: bit per bag (1-5) kept out of the sort
 }
 
 func DefaultClientSettings() ClientSettings {

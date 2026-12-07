@@ -179,6 +179,7 @@ func (s *Session) resolveMobDamage(r *MobDamageResult) bool {
 }
 
 func sendMobDeath(mapID uint16, m *MapMob, killerID uint32, label string) {
+	bossEventDeath(m, killerID)
 	if stop := m.deathPositionPacket(); stop != nil {
 		sendNear(mapID, m.PosX, m.PosZ, CombatRadius, stop, "mob death position")
 	}
