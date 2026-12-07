@@ -254,7 +254,9 @@ func (s *Session) handleGMCommand(text string) bool {
 	if err != nil {
 		s.gmReply("GM: " + err.Error())
 	}
-	if s.log != nil {
+	// The F12 dashboard polls these read-only queries every few seconds.
+	quiet := err == nil && (command == "/players" || command == "/pinfo" || command == "/bans")
+	if s.log != nil && !quiet {
 		s.log.Printf("GX GM account_id=%d character_id=%d command=%q error=%v", s.accountID, s.char.ID, text, err)
 	}
 	return true
