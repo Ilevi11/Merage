@@ -75,3 +75,47 @@ func AddPoints(userUID uint32, delta int64) (balance uint32, ok bool, err error)
 	})
 	return balance, ok, err
 }
+
+// GXRankEntry is one row of a GX progression leaderboard.
+type GXRankEntry struct {
+	Name               string
+	Level, Job, Family int
+	Value              int64
+}
+
+// gxRankKeys are the progression fields a leaderboard may sort by.
+var gxRankKeys = map[string]bool{"xp": true, "kills": true, "pvp": true, "bestStreak": true}
+
+// GXLeaderboard returns the top characters by a progression field.
+func GXLeaderboard(key string, limit int) ([]GXRankEntry, error) {
+	if !gxRankKeys[key] {
+		return nil, errors.New("unknown leaderboard")
+	}
+	pool, err := Pool(GameData)
+	if err != nil {
+		return nil, err
+	}
+	c, cancel := ctx()
+	defer cancel()
+	if _, err := pool.ExecContext(c, gxProgressTable); err != nil {
+		return nil, err
+	}
+	rows, err := pool.QueryContext(c, `SELECT c.CharName, c.Level, c.Job, c.Family,
+			CAST(COALESCE(json_extract(p.Data, '$.' || ?1), 0) AS INTEGER) AS v
+		FROM GX_Progress p JOIN PS_GameData_Chars c ON c.CharID = p.CharID
+		WHERE COALESCE(c.Del, 0) = 0 AND v > 0
+		ORDER BY v DESC, c.Level DESC LIMIT ?2`, key, limit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []GXRankEntry
+	for rows.Next() {
+		var e GXRankEntry
+		if err := rows.Scan(&e.Name, &e.Level, &e.Job, &e.Family, &e.Value); err != nil {
+			return nil, err
+		}
+		out = append(out, e)
+	}
+	return out, rows.Err()
+}

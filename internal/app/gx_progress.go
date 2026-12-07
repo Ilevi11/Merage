@@ -27,7 +27,15 @@ const (
 	progressPoll   = 3
 )
 
-var progressTabs = []string{"الباتل باس", "المهام اليومية", "الإنجازات والألقاب", "سجل الوحوش"}
+var progressTabs = []string{"الباتل باس", "المهام اليومية", "الإنجازات والألقاب", "سجل الوحوش", "لوحة الصدارة"}
+
+var progressRankTabs = []string{"خبرة الموسم", "قتل الوحوش", "قتل اللاعبين", "أطول سلسلة"}
+
+type progressRank struct {
+	name               string
+	level, job, family int
+	value              int
+}
 
 type progressMob struct {
 	id    uint16
@@ -54,6 +62,10 @@ type progressWindow struct {
 	nextMobs float64
 	achSel   int
 	titles   map[uint32]int // other players' titles on this map
+	rankCat  int
+	ranks    []progressRank
+	ranksCat int
+	nextTop  float64
 	toasts   []progressToast
 	streak   float32 // shown streak HUD alpha
 }
@@ -151,6 +163,21 @@ func (a *App) progressConsume() {
 				p.mobs = append(p.mobs, m)
 			}
 			slices.SortFunc(p.mobs, func(x, y progressMob) int { return int(y.kills) - int(x.kills) })
+		case "top":
+			cat, rows, ok := strings.Cut(parts[2], "|")
+			if !ok {
+				continue
+			}
+			p.ranksCat, _ = strconv.Atoi(cat)
+			p.ranks = p.ranks[:0]
+			for _, rec := range strings.Split(rows, ";") {
+				f := strings.Split(rec, "~")
+				if len(f) != 5 {
+					continue
+				}
+				n := atoiAll(f[1:])
+				p.ranks = append(p.ranks, progressRank{f[0], n[0], n[1], n[2], n[3]})
+			}
 		case "toast", "news":
 			p.toasts = append(p.toasts, progressToast{text: parts[2], news: parts[1] == "news", at: a.clock})
 			if len(p.toasts) > 6 {
@@ -286,6 +313,10 @@ func (a *App) drawProgressWindow(w, h int) {
 		p.nextMobs = a.clock + 6
 		a.progressCommand("/gxp mobs")
 	}
+	if p.tab == 4 && a.clock >= p.nextTop {
+		p.nextTop = a.clock + 10
+		a.progressCommand(fmt.Sprintf("/gxp top %d", p.rankCat))
+	}
 	p.place(w, h)
 	p.anim = min(1, p.anim+float32(a.frameDT)*7)
 	ease := 1 - (1-p.anim)*(1-p.anim)
@@ -341,7 +372,7 @@ func (a *App) drawProgressWindow(w, h int) {
 			tx -= bw
 			if g.chip(fmt.Sprintf("p-tab%d", i), tx, ty, bw, 26, t, p.tab == i) {
 				p.tab = i
-				p.nextMobs = 0
+				p.nextMobs, p.nextTop = 0, 0
 			}
 			tx -= 6
 		}
@@ -356,6 +387,8 @@ func (a *App) drawProgressWindow(w, h int) {
 			a.progressAchievementsTab(g, cx, top, cw, ch)
 		case 3:
 			a.progressMobsTab(g, cx, top, cw, ch)
+		case 4:
+			a.progressRanksTab(g, cx, top, cw, ch)
 		}
 	}
 	for i := 0; i < 3; i++ {
@@ -567,4 +600,57 @@ func orDash(s string) string {
 		return "بدون"
 	}
 	return s
+}
+
+func (a *App) progressRanksTab(g *adminGUI, x, y, W, H int) {
+	p := &a.progress
+	bx := x + W
+	for i, t := range progressRankTabs {
+		bw := a.font.Width(t) + 26
+		bx -= bw
+		if g.chip(fmt.Sprintf("p-rank%d", i), bx, y, bw, 24, t, p.rankCat == i) {
+			p.rankCat, p.nextTop = i, 0
+		}
+		bx -= 6
+	}
+	g.text("تتحدث كل 10 ثواني", x, y+5, ui.GXDim)
+	rows := p.ranks
+	if p.ranksCat != p.rankCat {
+		rows = nil
+	}
+	self := a.adminSelfName()
+	sel := -1
+	for i, r := range rows {
+		if r.name == self {
+			sel = i
+		}
+	}
+	g.list("p-ranks", x, y+34, W, H-34, len(rows), sel, func(i, rx, ry, rw int) {
+		r := rows[i]
+		c := ui.GXText
+		switch i {
+		case 0:
+			c = [4]float32{1, .84, .3, 1}
+		case 1:
+			c = [4]float32{.85, .88, .95, 1}
+		case 2:
+			c = [4]float32{.9, .6, .35, 1}
+		}
+		g.textR(fmt.Sprintf("%d", i+1), rx+rw-8, ry+5, c)
+		faction := [4]float32{.55, .8, 1, 1}
+		if r.family >= 2 {
+			faction = [4]float32{1, .45, .4, 1}
+		}
+		g.textR(g.fit(r.name, rw/3), rx+rw-44, ry+5, faction)
+		class := ""
+		if r.job >= 0 && r.job < len(adminClassNames) {
+			class = adminClassNames[r.job]
+		}
+		g.textR(fmt.Sprintf("Lv %d  %s", r.level, class), rx+rw-44-rw/3-10, ry+5, ui.GXDim)
+		value := gxprog.Group(r.value)
+		if p.rankCat == 0 {
+			value = fmt.Sprintf("المستوى %d  (%s)", gxprog.TierOf(uint32(r.value)), gxprog.Group(r.value))
+		}
+		g.text(value, rx+8, ry+5, c)
+	})
 }

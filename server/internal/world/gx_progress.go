@@ -54,6 +54,7 @@ type gxProgressState struct {
 	syncDue   bool
 	syncAt    time.Time
 	pendingAt time.Time
+	topAt     time.Time
 }
 
 const (
@@ -579,6 +580,29 @@ func (s *Session) handleGXPCommand(text string) bool {
 			s.player.gxTitle.Store(int32(n))
 		}
 		s.gxBroadcastTitle()
+	case "top":
+		cat := 0
+		if len(f) > 2 {
+			cat, _ = strconv.Atoi(f[2])
+		}
+		if cat < 0 || cat >= len(gxRankKeys) || time.Since(s.gxp.topAt) < 2*time.Second {
+			break
+		}
+		s.gxp.topAt = time.Now()
+		s.saveGXProgress() // the board shows this character's latest numbers
+		rows, err := db.GXLeaderboard(gxRankKeys[cat], 20)
+		if err != nil {
+			s.log.Printf("GX progress leaderboard: %v", err)
+			break
+		}
+		var b strings.Builder
+		for i, r := range rows {
+			if i > 0 {
+				b.WriteByte(';')
+			}
+			fmt.Fprintf(&b, "%s~%d~%d~%d~%d", gxaField(r.Name), r.Level, r.Job, r.Family, r.Value)
+		}
+		s.gmReply(fmt.Sprintf("GXP|top|%d|%s", cat, b.String()))
 	case "claim":
 		s.gxDeliverPending(false)
 		s.gxp.syncDue = true
@@ -639,3 +663,6 @@ func (s *Session) gxBroadcastTitle() {
 		p.queueAdmin(func(t *Session) { t.gmReply(msg) })
 	}
 }
+
+// gxRankKeys are the leaderboard categories of "/gxp top N".
+var gxRankKeys = []string{"xp", "kills", "pvp", "bestStreak"}
