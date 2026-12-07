@@ -60,6 +60,10 @@ The zone scheduler at `0x407646` calls `CMob::UpdateIdle` via
 GX evaluates the file-driven cases at that cadence while retaining the
 faster movement scheduler. In AI 36, the unconditional transitions
 between Battle and UseMobSkill1 take two updates per repeat of skill 174.
+For this AI, scripted casts reuse the last selected attack slot for their
+animation. Native `PAI_AttackSkill` (0x004afc80) leaves the slot intact, and
+`SendUseSkill` (0x004a3f50) reads it from `CMob+0x130`. The scripted skill
+ID remains independent of that slot.
 Its Idle state acquires players by proximity through `IsFirstAttack`, which
 calls `CMob::FindTarget`. GX resets the FSM when the boss loses or kills its
 target. The unconditional combat transitions would otherwise keep it from

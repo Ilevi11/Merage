@@ -54,6 +54,7 @@ type mobAIState struct {
 	initialized                                  bool
 	fault                                        error
 	lastTarget                                   uint32
+	lastAttackSlot                               uint8
 	suppressHelp                                 bool
 	needReset                                    bool
 	damage, speed, defense, recovery             float32
@@ -692,6 +693,7 @@ func (h *mobAIHost) attack(stationary, chaseOnly bool) {
 				m.AggroTarget = weakest.CharacterID
 			}
 			m.lastAttackAt = h.now
+			m.lua.lastAttackSlot = slot
 			// It stays where it is while the attack animation plays.
 			m.nextChaseAt = later(m.nextChaseAt, h.now.Add(min(time.Duration(m.def.Attacks[slot].TimeMS)*time.Millisecond, mobAttackAnimation)))
 			if heal := m.useSlot(slot, h.now); heal != nil {
@@ -723,10 +725,16 @@ func (h *mobAIHost) skill(id uint16) {
 		return
 	}
 	slot := uint8(0)
-	for i, attack := range m.def.Attacks {
-		if attack.Type == id {
-			slot = uint8(i)
-			break
+	if m.AI == 36 {
+		// PAI_AttackSkill leaves the current attack slot intact. SendUseSkill
+		// uses it for the animation of Freezing's scripted skills.
+		slot = m.lua.lastAttackSlot
+	} else {
+		for i, attack := range m.def.Attacks {
+			if attack.Type == id {
+				slot = uint8(i)
+				break
+			}
 		}
 	}
 	pos := m.positionAt(h.now)

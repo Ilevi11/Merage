@@ -677,6 +677,33 @@ func TestFreezingFSMAcquiresByProximityAndUsesNativeIdleCadence(t *testing.T) {
 	}
 }
 
+func TestFreezingScriptedSkillKeepsLastAttackAnimation(t *testing.T) {
+	_, h := luaWorldFixture(t, 36)
+	db.MustDefs().NPCSkills = map[db.SkillKey]*db.SkillDef{
+		{SkillID: 174, Level: 1}: {TypeEffect: 3, AttackRange: 40, ResetTimeSeconds: 20},
+		{SkillID: 173, Level: 1}: {TypeEffect: 3, AttackRange: 30, ResetTimeSeconds: 50},
+	}
+	m := h.mob
+	m.def.Attacks[1] = db.MobAttack{Type: 257, OK: 1, Range: 2}
+	m.def.Attacks[2] = db.MobAttack{Type: 173, OK: 6, Range: 2}
+	m.AggroTarget = h.players[0].CharacterID
+
+	h.skill(174)
+	if len(h.tick.Attacks) != 1 || h.tick.Attacks[0].Slot != 0 {
+		t.Fatal("first scripted cast should use the initial attack slot")
+	}
+	h.now = m.nextAttackAt
+	h.attack(true, false)
+	if len(h.tick.Attacks) != 2 || h.tick.Attacks[1].Slot != 2 {
+		t.Fatal("routine attack did not select the third slot")
+	}
+	h.now = h.now.Add(time.Second)
+	h.skill(174)
+	if len(h.tick.Attacks) != 3 || h.tick.Attacks[2].SkillID != 174 || h.tick.Attacks[2].Slot != 2 {
+		t.Fatalf("scripted cast did not retain the third slot: %+v", h.tick.Attacks)
+	}
+}
+
 func TestGenericMobRespectsSpawnAcquisitionDelay(t *testing.T) {
 	_, h := luaWorldFixture(t, 1)
 	h.mob.noTargetUntil = h.now.Add(5 * time.Second)
