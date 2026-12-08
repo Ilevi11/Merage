@@ -126,3 +126,19 @@ dailies (250).
 - Admin console (F12): dashboard and season editor.
 - Window theme: optional recolour of the original window art to the GX night blue (`internal/app/gx_theme.go`), off by default; Settings > Interface > Blue window colours, after a restart.
 - Inventory rebuilt in the GX style (`internal/app/gx_inventory.go`, layout in `internal/ui/inventory.go`). Next windows to rebuild: skills, character status, quests, guild, warehouse, shops.
+
+## 9. Engagement systems (GX menu > Events & Rewards)
+
+All in `internal/gxprog/gxevents.go` (values) and
+`server/internal/world/gx_events.go` (state, stored as GX_Season ID 2).
+
+- **Golden hour** (On): every day a random 30-minute window between 12:00 and 23:00 server time doubles battle pass XP (stacks with the 21:00 peak hour); announced when it starts.
+- **Wanted monster** (On): one regular monster of level 10-80 per day, the same for everyone; the first hunter gets (level + 10) × 2,000 gold, 50 points, 500 XP and a Lucky Bag; announced.
+- **Weekly server challenge** (On): 100,000 monster kills by the whole server per week; every player with 50+ kills that week collects 100 points, 1,500 XP, Big Lucky Bag and Small Sun EXP Stone.
+- **Boss timetable**: the Claudian bosses and every boss slain since the server started, with respawn countdowns and last killer (in memory, resets with the server).
+- **Lucky wheel** (On): one spin per day. Weights: 30K gold 30, Healing ×20 18, Mini Sun Stone 15, 100K gold 12, 20 points 9, Linking Hammer 7, Lucky Bag 5, 100 points 3, Ultimate Pocket 1. The two rarest are announced.
+- **GX Journey** (On): 10 steps in order (100 kills, tier 3, 5 quests, 3 dailies, a boss, 5 bestiary milestones, 1,000 kills, tier 10, 5 PvP kills, 1 mastered monster), each with a reward; completion announced.
+- **Collections** (On): Healer's Satchel (+1 %), Sun Seeker (+2 %), Fortune's Favour (+1 %), Smith's Hammers (+2 %), Treasure Hunter (+3 %), Guardian Charms (+2 %). Registering uses the item up; a complete set adds its % damage against monsters permanently; completion announced.
+- **Rare drop news** (On): picking up a monster drop whose name contains Heroic, Dread, Legendary, Ultimate, Divine, Ancient or Epic is announced.
+- **Player card**: click a player in the leaderboards (online players only).
+- **Guild leaderboard**: guilds ranked by members' kills + 50 × bosses + 5 × PvP kills.
