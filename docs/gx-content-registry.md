@@ -124,3 +124,4 @@ dailies (250).
 - Forge without NPC: Lapisia, Lapis and Recreation Rune open from the menu (the forge NPCs can be removed).
 - Battle Pass window (Y), Journal (J: achievements, bestiary, leaderboards), dock buttons, tier-up splash, toasts.
 - Admin console (F12): dashboard and season editor.
+- Window theme: the original window art is recoloured to the GX night blue at load (`internal/app/gx_theme.go`); Settings > Interface > Classic window colours turns it off after a restart.
