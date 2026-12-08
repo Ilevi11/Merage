@@ -114,3 +114,18 @@ server applies it to basic attacks and to the first hit of skills.
 - **Storage.**
   - Each character's progress is one JSON document in `GX_Progress` (`CharID`, `Data`), saved every 30 seconds while it changes and when the character leaves the world.
   - The season is stored in `GX_Season` (`ID` 1).
+
+## GX menu (Escape)
+
+Escape opens a side menu listing every window as a tile: Character,
+Inventory, Skills, Actions, Quests, Battle Pass, Achievements, Bestiary,
+Leaderboards, the forge pages (Lapisia, Lapis, Recreation Rune), World Map,
+Guild, Item Mall and, for GMs only, the Admin Console and Season Editor.
+Tiles can be dragged to another position or section; the order is stored per
+computer in `<user config>/shaiya-go/gx_menu.json` and "Reset layout" restores
+the default. The footer opens Settings (still also on O), Character Select
+and Exit. When another window is open, Escape closes it first.
+
+The forge tiles open the blacksmith window on that page without an NPC
+(`gxForge`); the server's enchant, link and recreation handlers never required
+NPC proximity, so the forge NPCs can be removed.

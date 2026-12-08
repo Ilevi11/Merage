@@ -31,6 +31,7 @@ var (
 
 type gxMenuItem struct {
 	id, label, key string
+	desc           string
 	act            func(a *App)
 	show           func(a *App) bool // nil: always
 	on             func(a *App) bool // window currently open
@@ -60,29 +61,29 @@ func gxMenuItems() map[string]gxMenuItem {
 		}
 	}
 	list := []gxMenuItem{
-		{id: "status", label: "Character", act: func(a *App) { a.toggleStatus() }, on: func(a *App) bool { return a.status.open }},
-		{id: "inventory", label: "Inventory", act: func(a *App) { a.toggleInventory() }, on: func(a *App) bool { return a.inventory.open }},
-		{id: "skills", label: "Skills", act: func(a *App) { a.toggleSkills(false) }, on: func(a *App) bool { return a.skills.open }},
-		{id: "actions", label: "Actions", act: func(a *App) { a.toggleSubActions() }, on: func(a *App) bool { return a.subActionsOpen }},
-		{id: "quests", label: "Quests", act: func(a *App) { a.toggleQuestLog() }, on: func(a *App) bool { return a.questLog.open }},
-		{id: "pass", label: "Battle Pass", key: "Y", act: func(a *App) { a.togglePass() }, on: func(a *App) bool { return a.passWin.open }},
-		{id: "achievements", label: "Achievements", key: "J", act: journalTab(0), on: func(a *App) bool { return a.journal.open && a.journalState.tab == 0 }},
-		{id: "bestiary", label: "Bestiary", act: journalTab(1), on: func(a *App) bool { return a.journal.open && a.journalState.tab == 1 }},
-		{id: "ranks", label: "Leaderboards", act: journalTab(2), on: func(a *App) bool { return a.journal.open && a.journalState.tab == 2 }},
-		{id: "lapisia", label: "Lapisia", act: func(a *App) { a.openGXForge(ui.ForgeEnchant) }, on: func(a *App) bool { return a.gxForgeMode(ui.ForgeEnchant) }},
-		{id: "lapis", label: "Lapis", act: func(a *App) { a.openGXForge(ui.ForgeLapis) }, on: func(a *App) bool { return a.gxForgeMode(ui.ForgeLapis) }},
-		{id: "recreation", label: "Recreation", act: func(a *App) { a.openGXForge(ui.ForgeRemake) }, on: func(a *App) bool { return a.gxForgeMode(ui.ForgeRemake) }},
-		{id: "warehouse", label: "Warehouse", act: func(a *App) { a.openRemoteWarehouse() }, show: func(a *App) bool { return a.hasWarehouseCall() }, on: func(a *App) bool { return a.remoteWarehouseOpen() }},
-		{id: "map", label: "World Map", key: "M", act: func(a *App) {
+		{id: "status", desc: "Stats, equipment and character details", label: "Character", act: func(a *App) { a.toggleStatus() }, on: func(a *App) bool { return a.status.open }},
+		{id: "inventory", desc: "Your bags and equipped gear", label: "Inventory", act: func(a *App) { a.toggleInventory() }, on: func(a *App) bool { return a.inventory.open }},
+		{id: "skills", desc: "Learn and assign skills", label: "Skills", act: func(a *App) { a.toggleSkills(false) }, on: func(a *App) bool { return a.skills.open }},
+		{id: "actions", desc: "Social and basic actions", label: "Actions", act: func(a *App) { a.toggleSubActions() }, on: func(a *App) bool { return a.subActionsOpen }},
+		{id: "quests", desc: "Active and available quests", label: "Quests", act: func(a *App) { a.toggleQuestLog() }, on: func(a *App) bool { return a.questLog.open }},
+		{id: "pass", desc: "Season rewards, missions and Pass XP", label: "Battle Pass", key: "Y", act: func(a *App) { a.togglePass() }, on: func(a *App) bool { return a.passWin.open }},
+		{id: "achievements", desc: "Goals, points and titles", label: "Achievements", key: "J", act: journalTab(0), on: func(a *App) bool { return a.journal.open && a.journalState.tab == 0 }},
+		{id: "bestiary", desc: "Monster mastery and kill milestones", label: "Bestiary", act: journalTab(1), on: func(a *App) bool { return a.journal.open && a.journalState.tab == 1 }},
+		{id: "ranks", desc: "Top players this season", label: "Leaderboards", act: journalTab(2), on: func(a *App) bool { return a.journal.open && a.journalState.tab == 2 }},
+		{id: "lapisia", desc: "Enchant weapons and armor with Lapisia", label: "Lapisia", act: func(a *App) { a.openGXForge(ui.ForgeEnchant) }, on: func(a *App) bool { return a.gxForgeMode(ui.ForgeEnchant) }},
+		{id: "lapis", desc: "Link and extract Lapis", label: "Lapis", act: func(a *App) { a.openGXForge(ui.ForgeLapis) }, on: func(a *App) bool { return a.gxForgeMode(ui.ForgeLapis) }},
+		{id: "recreation", desc: "Reroll item stats with Recreation Runes", label: "Recreation", act: func(a *App) { a.openGXForge(ui.ForgeRemake) }, on: func(a *App) bool { return a.gxForgeMode(ui.ForgeRemake) }},
+		{id: "warehouse", desc: "Open your warehouse anywhere", label: "Warehouse", act: func(a *App) { a.openRemoteWarehouse() }, show: func(a *App) bool { return a.hasWarehouseCall() }, on: func(a *App) bool { return a.remoteWarehouseOpen() }},
+		{id: "map", desc: "The world map", label: "World Map", key: "M", act: func(a *App) {
 			if v := a.mapState(); v != nil {
 				v.click = mapClick{}
 				v.full, v.dragging = !v.full, false
 			}
 		}, on: func(a *App) bool { v := a.mapState(); return v != nil && v.full }},
-		{id: "guild", label: "Guild", act: func(a *App) { a.toggleGuild() }, on: func(a *App) bool { return a.guild.open }},
-		{id: "mall", label: "Item Mall", act: func(a *App) { a.openMall() }},
-		{id: "admin", label: "Admin Console", key: "F12", show: isGM, act: func(a *App) { a.setAdminOpen(true); a.admin.section = 0 }, on: func(a *App) bool { return a.admin.open && a.admin.section == 0 }},
-		{id: "season", label: "Season Editor", show: isGM, act: func(a *App) { a.setAdminOpen(true); a.admin.section = 1 }, on: func(a *App) bool { return a.admin.open && a.admin.section == 1 }},
+		{id: "guild", desc: "Your guild, members and notice", label: "Guild", act: func(a *App) { a.toggleGuild() }, on: func(a *App) bool { return a.guild.open }},
+		{id: "mall", desc: "Browse the item mall", label: "Item Mall", act: func(a *App) { a.openMall() }},
+		{id: "admin", desc: "Players, items, monsters and weather", label: "Admin Console", key: "F12", show: isGM, act: func(a *App) { a.setAdminOpen(true); a.admin.section = 0 }, on: func(a *App) bool { return a.admin.open && a.admin.section == 0 }},
+		{id: "season", desc: "Battle pass tiers, rewards and dates", label: "Season Editor", show: isGM, act: func(a *App) { a.setAdminOpen(true); a.admin.section = 1 }, on: func(a *App) bool { return a.admin.open && a.admin.section == 1 }},
 	}
 	m := make(map[string]gxMenuItem, len(list))
 	for _, it := range list {
@@ -439,12 +440,16 @@ func (a *App) drawGXMenu(sw, sh int) {
 		}
 	}
 
+	hoverDesc := ""
 	for _, r := range rects {
 		if r.y+r.h < top || r.y > bottom {
 			continue
 		}
 		it := items[r.id]
 		hot := !m.dragging && u.hit(r.x, r.y, r.w, r.h) && inList
+		if hot {
+			hoverDesc = it.label + "  —  " + it.desc
+		}
 		t := u.hover("gxm-"+r.id, hot)
 		lifted := m.dragging && m.pressID == r.id
 		a.gxMenuTile(r.x, r.y-int(t*3), r.w, r.h, it, t, lifted)
@@ -477,8 +482,14 @@ func (a *App) drawGXMenu(sw, sh int) {
 	fy := sh - footH
 	a.kRect(px, fy, pw, footH, [4]float32{0, 0, 0, .25})
 	a.kRect(px+pad, fy, pw-2*pad, 1, mLine)
-	hint := "Drag tiles to arrange your menu"
-	a.kText(0, hint, px+pad, fy+14, kFaint)
+	hint, hc := "Drag tiles to arrange your menu", kFaint
+	if hoverDesc != "" {
+		hint, hc = hoverDesc, mSilver
+	}
+	if m.dragging {
+		hint, hc = "Drop on a section to move the tile", mCyan
+	}
+	a.kText(0, a.kFit(0, hint, pw-2*pad-140), px+pad, fy+14, hc)
 	reset := "Reset layout"
 	if a.clock < m.resetArm {
 		reset = "Click again to reset"
@@ -625,25 +636,30 @@ func (a *App) gxIcon(kind string, cx, cy, s int, c [4]float32) {
 	Y := func(v float32) float32 { return float32(cy) + v*f }
 	th := max(1.6, 2*f)
 	L := func(x0, y0, x1, y1 float32) { a.kLine(X(x0), Y(y0), X(x1), Y(y1), th, c) }
-	box := func(x0, y0, w, h, r float32) {
-		a.kBorder(int(X(x0)), int(Y(y0)), int(w*f), int(h*f), int(r*f), c)
-		if th > 1.6 {
-			a.kBorder(int(X(x0))+1, int(Y(y0))+1, int(w*f)-2, int(h*f)-2, max(0, int(r*f)-1), c)
-		}
-	}
-	ring := func(x, y, r float32) {
-		a.kRingCircle(int(X(x)), int(Y(y)), int(r*f), c)
-		a.kRingCircle(int(X(x)), int(Y(y)), int(r*f)-1, c)
-	}
-	dot := func(x, y, r float32) { a.kCircle(int(X(x)), int(Y(y)), max(1, int(r*f)), c) }
-	arc := func(r, a0, a1 float64) { // degrees, clockwise from +x
-		const n = 14
+	arcAt := func(x, y, r float32, a0, a1 float64, n int) { // degrees, clockwise from +x
 		for i := 0; i < n; i++ {
-			t0 := (a0 + (a1-a0)*float64(i)/n) * math.Pi / 180
-			t1 := (a0 + (a1-a0)*float64(i+1)/n) * math.Pi / 180
-			L(float32(r*math.Cos(t0)), float32(r*math.Sin(t0)), float32(r*math.Cos(t1)), float32(r*math.Sin(t1)))
+			t0 := (a0 + (a1-a0)*float64(i)/float64(n)) * math.Pi / 180
+			t1 := (a0 + (a1-a0)*float64(i+1)/float64(n)) * math.Pi / 180
+			L(x+r*float32(math.Cos(t0)), y+r*float32(math.Sin(t0)), x+r*float32(math.Cos(t1)), y+r*float32(math.Sin(t1)))
 		}
 	}
+	box := func(x0, y0, w, h, r float32) {
+		r = min(r, w/2, h/2)
+		x1, y1 := x0+w, y0+h
+		L(x0+r, y0, x1-r, y0)
+		L(x0+r, y1, x1-r, y1)
+		L(x0, y0+r, x0, y1-r)
+		L(x1, y0+r, x1, y1-r)
+		if r > .5 {
+			arcAt(x1-r, y0+r, r, -90, 0, 4)
+			arcAt(x1-r, y1-r, r, 0, 90, 4)
+			arcAt(x0+r, y1-r, r, 90, 180, 4)
+			arcAt(x0+r, y0+r, r, 180, 270, 4)
+		}
+	}
+	ring := func(x, y, r float32) { arcAt(x, y, r, 0, 360, max(16, int(r*2))) }
+	dot := func(x, y, r float32) { a.kCircle(int(X(x)), int(Y(y)), max(1, int(r*f)), c) }
+	arc := func(r, a0, a1 float64) { arcAt(0, 0, float32(r), a0, a1, 14) }
 	gear := func(r float32) {
 		ring(0, 0, r*.55)
 		for i := 0; i < 8; i++ {
