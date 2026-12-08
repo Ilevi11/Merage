@@ -81,7 +81,7 @@ func achGrade(i int) ([4]float32, string) {
 	return [4]float32{.55, .86, .98, 1}, "PLATINUM"
 }
 
-var rankTabs = []string{"Season XP", "Monster Kills", "Player Kills", "Best Streak"}
+var rankTabs = []string{"Season XP", "Monster Kills", "Player Kills", "Best Streak", "Guilds"}
 
 func (a *App) drawJournalWindow(sw, sh int) {
 	wd := &a.journal
@@ -436,7 +436,7 @@ func (a *App) journalRanks(u *kUI, area [4]int) {
 		}
 		px += w + 8
 	}
-	a.kTextR(0, "Updates every 10 seconds", x+W, y+8, kFaint)
+	a.kTextR(0, "Click a player to see their card", x+W, y+8, kFaint)
 	rows := p.ranks
 	if p.ranksCat != js.rankCat {
 		rows = nil
@@ -486,7 +486,14 @@ func (a *App) journalRanks(u *kUI, area [4]int) {
 		if r.job >= 0 && r.job < len(adminClassNames) {
 			class = adminClassNames[r.job]
 		}
-		a.kTextC(0, fmt.Sprintf("Lv %d  %s", r.level, class), cx, cy+66+a.kFontH(2), podW, kMuted)
+		sub := fmt.Sprintf("Lv %d  %s", r.level, class)
+		if js.rankCat == 4 {
+			sub = fmt.Sprintf("%d members", r.level)
+		}
+		a.kTextC(0, sub, cx, cy+66+a.kFontH(2), podW, kMuted)
+		if js.rankCat != 4 && u.clicked(fmt.Sprintf("j-pod%d", i), cx, cy, podW, ph) {
+			a.progressCommand("/gxp card " + r.name)
+		}
 		a.kTextC(2, value(r), cx, cy+ph-a.kFontH(2)-14, podW, c)
 	}
 	// The rest.
@@ -514,7 +521,14 @@ func (a *App) journalRanks(u *kUI, area [4]int) {
 		if r.job >= 0 && r.job < len(adminClassNames) {
 			class = adminClassNames[r.job]
 		}
-		a.kText(0, fmt.Sprintf("Lv %d  %s", r.level, class), x+70+W/3+20, ry+(rowH-a.kFontH(0))/2, kMuted)
+		sub := fmt.Sprintf("Lv %d  %s", r.level, class)
+		if js.rankCat == 4 {
+			sub = fmt.Sprintf("%d members", r.level)
+		}
+		a.kText(0, sub, x+70+W/3+20, ry+(rowH-a.kFontH(0))/2, kMuted)
+		if js.rankCat != 4 && ry+rowH > ly && u.clicked(fmt.Sprintf("j-row%d", i), x, ry, W, rowH) {
+			a.progressCommand("/gxp card " + r.name)
+		}
 		a.kTextR(1, value(r), x+W-20, ry+(rowH-a.kFontH(1))/2, kGold)
 	}
 	end()

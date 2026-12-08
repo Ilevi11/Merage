@@ -48,6 +48,14 @@ type progressData struct {
 	streak   float32 // streak HUD alpha
 	clockAt  float64 // a.clock when snap.Now was received
 	splash   progressSplash
+	ev       gxprog.Events
+	haveEv   bool
+	evClock  float64 // a.clock when ev arrived
+	evAsked  float64
+	spinTo   int     // wheel slot of the last spin
+	spinAt   float64 // a.clock when that spin started (0: idle)
+	spinWait bool    // a spin was requested
+	card     []string
 }
 
 // progressSplash is the big centre celebration for a new tier or achievement.
@@ -214,6 +222,19 @@ func (a *App) progressConsume() {
 				}
 				n := atoiAll(f[1:])
 				p.ranks = append(p.ranks, progressRank{f[0], n[0], n[1], n[2], n[3]})
+			}
+		case "ev":
+			if e, ok := gxprog.DecodeEvents(parts[2]); ok {
+				p.ev, p.haveEv, p.evClock = e, true, a.clock
+			}
+		case "spin":
+			p.spinTo, _ = strconv.Atoi(parts[2])
+			p.spinAt, p.spinWait = a.clock, false
+		case "card":
+			p.card = strings.Split(parts[2], "~")
+			a.gxMenu.open, a.gxMenu.page = true, "card"
+			if !a.gxMenu.loaded {
+				a.gxMenu.load()
 			}
 		case "toast":
 			f := strings.SplitN(parts[2], "~", 3)

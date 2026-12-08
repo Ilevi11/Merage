@@ -46,6 +46,7 @@ var gxMenuSections = []gxMenuSection{
 	{"character", "CHARACTER", []string{"status", "inventory", "skills", "actions", "quests"}},
 	{"growth", "PROGRESSION", []string{"checkin", "pass", "achievements", "bestiary", "ranks"}},
 	{"forge", "FORGE", []string{"lapisia", "lapis", "recreation", "warehouse"}},
+	{"fun", "EVENTS & REWARDS", []string{"events", "wheel", "journey", "collections"}},
 	{"world", "WORLD & SOCIAL", []string{"map", "guild", "mall"}},
 	{"admin", "ADMINISTRATION", []string{"admin", "season"}},
 }
@@ -69,6 +70,10 @@ func gxMenuItems() map[string]gxMenuItem {
 		{id: "checkin", desc: "Collect a gift every day you play", label: "Check-in", act: func(a *App) {
 			a.gxMenu.open, a.gxMenu.page = true, "attend"
 		}, on: func(a *App) bool { return a.gxMenu.open && a.gxMenu.page == "attend" }},
+		{id: "events", desc: "Golden hour, wanted monster, weekly challenge and bosses", label: "Events", act: gxPage("events"), on: gxOnPage("events")},
+		{id: "wheel", desc: "Spin once a day for a random prize", label: "Lucky Wheel", act: gxPage("wheel"), on: gxOnPage("wheel")},
+		{id: "journey", desc: "Ten steps of the GX adventure, each with a reward", label: "Journey", act: gxPage("journey"), on: gxOnPage("journey")},
+		{id: "collections", desc: "Register items for permanent damage bonuses", label: "Collections", act: gxPage("collections"), on: gxOnPage("collections")},
 		{id: "pass", desc: "Season rewards, missions and Pass XP", label: "Battle Pass", key: "Y", act: func(a *App) { a.togglePass() }, on: func(a *App) bool { return a.passWin.open }},
 		{id: "achievements", desc: "Goals, points and titles", label: "Achievements", key: "J", act: journalTab(0), on: func(a *App) bool { return a.journal.open && a.journalState.tab == 0 }},
 		{id: "bestiary", desc: "Monster mastery and kill milestones", label: "Bestiary", act: journalTab(1), on: func(a *App) bool { return a.journal.open && a.journalState.tab == 1 }},
@@ -187,6 +192,8 @@ func (a *App) toggleGXMenu() {
 		}
 		m.anim, m.pressID, m.dragging, m.page = 0, "", false, ""
 		a.playWindowSound()
+		a.progressCommand("/gxp events")
+		a.progress.evAsked = a.clock
 	}
 }
 
@@ -353,6 +360,8 @@ func (a *App) drawGXMenu(sw, sh int) {
 		a.drawGXSettings(u, px, pw, top, bottom)
 	} else if m.page == "attend" {
 		hoverDesc = a.drawGXAttend(u, px, pw, top, bottom)
+	} else if f := gxPages[m.page]; f != nil {
+		hoverDesc = f(a, u, px, pw, top, bottom)
 	} else {
 		// Visible items per section.
 		visible := func(sec string) []string {
@@ -507,8 +516,10 @@ func (a *App) drawGXMenu(sw, sh int) {
 	hint, hc := "Drag tiles to arrange your menu", kFaint
 	if settingsPage {
 		hint = "Changes apply and save at once"
-	} else if subPage {
+	} else if m.page == "attend" {
 		hint = "Missed days never reset your calendar"
+	} else if subPage {
+		hint = ""
 	}
 	if hoverDesc != "" {
 		hint, hc = hoverDesc, mSilver
@@ -660,7 +671,7 @@ func (a *App) gxMenuTile(x, y, w, h int, it gxMenuItem, t float32, alpha float32
 	if on {
 		a.kCircle(x+10, y+10, 3, withAlpha(kGold, alpha))
 	}
-	if it.id == "checkin" && a.progress.have && !a.progress.snap.AttendToday {
+	if a.gxTileAlert(it.id) {
 		pulse := float32(.6 + .4*math.Sin(a.clock*4))
 		a.kGlow(x+w-16, y+h/2-24, 14, withAlpha(kRed, .4*pulse*alpha))
 		a.kCircle(x+w-16, y+h/2-24, 6, withAlpha(kRed, alpha))
@@ -768,6 +779,31 @@ func (a *App) gxIcon(kind string, cx, cy, s int, c [4]float32) {
 		L(6, -13, 6, -7)
 		L(-5, 4, -1, 8)
 		L(-1, 8, 6, 0)
+	case "events": // star burst
+		ring(0, 0, 6)
+		for i := 0; i < 8; i++ {
+			an := float64(i) * math.Pi / 4
+			co, si := float32(math.Cos(an)), float32(math.Sin(an))
+			L(co*9, si*9, co*13, si*13)
+		}
+	case "wheel": // wheel with spokes
+		ring(0, 0, 12)
+		for i := 0; i < 4; i++ {
+			an := float64(i) * math.Pi / 4
+			co, si := float32(math.Cos(an)), float32(math.Sin(an))
+			L(-co*12, -si*12, co*12, si*12)
+		}
+		dot(0, 0, 3)
+	case "journey": // flag on a path
+		L(-9, 13, -9, -12)
+		L(-9, -12, 9, -8)
+		L(9, -8, -9, -3)
+		L(-14, 13, 4, 13)
+	case "collections": // grid of gems
+		box(-12, -12, 10, 10, 2)
+		box(2, -12, 10, 10, 2)
+		box(-12, 2, 10, 10, 2)
+		box(2, 2, 10, 10, 2)
 	case "achievements": // trophy
 		box(-8, -12, 16, 14, 6)
 		L(0, 2, 0, 8)
