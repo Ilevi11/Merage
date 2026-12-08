@@ -87,10 +87,13 @@ func (a *App) progressInput(in *platform.Input, w, h int) *platform.Input {
 	// The dock buttons at the right edge open the windows.
 	if i := a.dockHit(in.MouseX, in.MouseY, w, h); i >= 0 && (in.Pressed || in.Clicked || in.MouseDown) {
 		if in.Pressed {
-			if i == 0 {
+			switch i {
+			case 0:
 				a.togglePass()
-			} else {
+			case 1:
 				a.toggleJournal()
+			default:
+				a.toggleGXMenu()
 			}
 		}
 		out := *in
@@ -419,7 +422,7 @@ func (a *App) dockHit(mx, my, w, h int) int {
 	if a.state == nil || a.world == nil || a.state.Phase != game.PhaseInWorld {
 		return -1
 	}
-	for i := 0; i < 2; i++ {
+	for i := 0; i < 3; i++ {
 		cx, cy, r := dockRect(i, w, h)
 		if (mx-cx)*(mx-cx)+(my-cy)*(my-cy) <= r*r {
 			return i
@@ -432,12 +435,12 @@ func (a *App) drawDock(w, h int) {
 	if a.world == nil || a.state.Phase != game.PhaseInWorld {
 		return
 	}
-	labels := []string{"BP", "J"}
-	tips := []string{"Battle Pass  (Y)", "Journal  (J)"}
-	open := []bool{a.passWin.open, a.journal.open}
+	labels := []string{"BP", "J", ""}
+	tips := []string{"Battle Pass  (Y)", "Journal  (J)", "Menu  (Esc)"}
+	open := []bool{a.passWin.open, a.journal.open, a.gxMenu.open}
 	hover := a.dockHit(a.lastMouseX, a.lastMouseY, w, h)
 	claim := a.passClaimable()
-	for i := 0; i < 2; i++ {
+	for i := 0; i < 3; i++ {
 		cx, cy, r := dockRect(i, w, h)
 		hot := hover == i
 		bg := [4]float32{.05, .055, .07, .88}
@@ -451,7 +454,13 @@ func (a *App) drawDock(w, h int) {
 			ring = kGold
 		}
 		a.kRingCircle(cx, cy, r, ring)
-		a.kTextC(1, labels[i], cx-r, cy-a.kFontH(1)/2, 2*r, kGold)
+		if labels[i] != "" {
+			a.kTextC(1, labels[i], cx-r, cy-a.kFontH(1)/2, 2*r, kGold)
+		} else {
+			for k := -1; k <= 1; k++ { // menu glyph
+				a.kRound(cx-8, cy+k*6-1, 16, 2, 1, kGold)
+			}
+		}
 		if i == 0 && claim > 0 {
 			a.kCircle(cx+r-4, cy-r+4, 9, kRed)
 			a.kTextC(0, fmt.Sprintf("%d", min(claim, 99)), cx+r-13, cy-r+4-a.kFontH(0)/2, 18, kText)
