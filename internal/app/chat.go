@@ -57,7 +57,7 @@ func (a *App) updateChat(in *platform.Input) bool {
 		return true
 	}
 	if in.HasKey(platform.KeyEscape) {
-		empty := a.chatUI == nil || a.chatUI.Text == "" && a.chatUI.DraftItems.Len() == 0
+		empty := a.chatInput.Text == "" && len(a.chatItems) == 0
 		a.chatItems = nil
 		a.chatOpen = false
 		a.endRaidOnce()
