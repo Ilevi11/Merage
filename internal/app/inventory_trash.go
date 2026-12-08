@@ -14,7 +14,7 @@ import (
 // every bag whose tab lock is open.
 
 const (
-	trashWidth, trashHeight = 200, 150
+	trashWidth, trashHeight = 236, 186
 	trashSlots              = 10
 )
 
@@ -28,9 +28,9 @@ type trashView struct {
 	loaded     bool
 }
 
-func trashCell(i int) (x, y, size int) { return 16 + (i%5)*36, 32 + (i/5)*38, 32 }
+func trashCell(i int) (x, y, size int) { return 16 + (i%5)*42, 46 + (i/5)*42, 36 }
 
-var trashButtons = [2][4]int{{28, 118, 60, 20}, {112, 118, 60, 20}} // delete, cancel
+var trashButtons = [2][4]int{{16, 138, 98, 32}, {122, 138, 98, 32}} // delete, cancel
 
 func (a *App) trashOrigin(w, h int) (int, int) {
 	x, y := a.inventoryUI.Origin(w, h)
@@ -38,7 +38,7 @@ func (a *App) trashOrigin(w, h int) (int, int) {
 	if tx < 0 {
 		tx = min(x+ui.InventoryWidth+6, max(0, w-trashWidth))
 	}
-	return tx, y + 283
+	return tx, y + 392
 }
 
 // trashValid drops staged items that moved, changed or left the bags.
@@ -158,18 +158,37 @@ func (a *App) drawTrash(w, h int) {
 	if !t.open {
 		return
 	}
-	if !t.loaded {
-		t.loaded = true
-		t.tex, _ = a.Interface("gx_trash.png")
-	}
 	x, y := a.trashOrigin(w, h)
-	if t.tex != nil {
-		a.sprites.Draw(t.tex, float32(x), float32(y), trashWidth, trashHeight, 0, 0, 1, 1, white)
-	} else {
-		a.sprites.Draw(a.white, float32(x), float32(y), trashWidth, trashHeight, 0, 0, 1, 1, [4]float32{.08, .08, .1, .92})
-		a.font.Draw(a.sprites, "Trash", x+80, y+6, white, 100)
-		a.font.Draw(a.sprites, "Delete", x+trashButtons[0][0]+12, y+trashButtons[0][1]+3, white, 60)
-		a.font.Draw(a.sprites, "Cancel", x+trashButtons[1][0]+12, y+trashButtons[1][1]+3, white, 60)
+	mx, my := a.lastMouseX-x, a.lastMouseY-y
+	a.kShadowBox(x, y, trashWidth, trashHeight, 1)
+	a.kRound(x, y, trashWidth, trashHeight, 14, mBg)
+	a.kBorder(x, y, trashWidth, trashHeight, 14, withAlpha(kRed, .35))
+	a.kRound(x+16, y+14, 3, 16, 1, kRed)
+	a.kSpaced(1, "TRASH", x+26, y+12+(20-a.kFontH(1))/2, kText)
+	a.kTextR(0, fmt.Sprintf("%d / %d", len(t.staged), trashSlots), x+trashWidth-16, y+16, kMuted)
+	for i := 0; i < trashSlots; i++ {
+		cx, cy, size := trashCell(i)
+		hot := mx >= cx && mx < cx+size && my >= cy && my < cy+size
+		border := mLine
+		if hot && i < len(t.staged) {
+			border = withAlpha(kRed, .8)
+		}
+		a.kRound(x+cx, y+cy, size, size, 8, [4]float32{.015, .022, .04, .9})
+		a.kBorder(x+cx, y+cy, size, size, 8, border)
+	}
+	for i, b := range trashButtons {
+		hot := mx >= b[0] && mx < b[0]+b[2] && my >= b[1] && my < b[1]+b[3]
+		label, bg, fg := "Delete", withAlpha(kRed, .25), kRed
+		if i == 1 {
+			label, bg, fg = "Cancel", withAlpha(mPanel2, .95), mSilver
+		} else if len(t.staged) == 0 {
+			bg, fg = withAlpha(mPanel2, .6), kFaint
+		}
+		if hot {
+			bg = mix(bg, [4]float32{1, 1, 1, .2}, .3)
+		}
+		a.kRound(x+b[0], y+b[1], b[2], b[3], 10, bg)
+		a.kTextC(1, label, x+b[0], y+b[1]+(b[3]-a.kFontH(1))/2, b[2], fg)
 	}
 	for i, key := range t.staged {
 		it := a.state.Inventory[key]

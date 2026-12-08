@@ -230,6 +230,9 @@ func (a *App) progressConsume() {
 		case "spin":
 			p.spinTo, _ = strconv.Atoi(parts[2])
 			p.spinAt, p.spinWait = a.clock, false
+		case "evadmin":
+			a.admin.events = parts[2]
+			a.admin.eventsAt = a.clock
 		case "card":
 			p.card = strings.Split(parts[2], "~")
 			a.gxMenu.open, a.gxMenu.page = true, "card"

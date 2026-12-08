@@ -634,6 +634,7 @@ func (a *App) drawPlayerNames(w, h int) {
 		return
 	}
 	vp := a.scene3d.View.Mul(a.scene3d.Proj)
+	a.drawRareDrops(vp, w, h)
 	captured := false
 	// Names share the chat font (size and soft border); colours stay per entity.
 	nameFont := a.chatFont()

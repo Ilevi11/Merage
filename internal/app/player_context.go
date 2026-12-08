@@ -96,6 +96,9 @@ func (a *App) contextActions(id uint32) []contextAction {
 	if a.inspectUI != nil && a.inspectTarget(id) != nil {
 		out = append(out, contextAction{label: "Inspect"})
 	}
+	if id != a.state.SelfID && a.chatEntityName(id) != "" {
+		out = append(out, contextAction{label: "GX Card"})
+	}
 	return out
 }
 
@@ -149,6 +152,9 @@ func (a *App) contextLabels(actions []contextAction) []string {
 			id = 6510
 		}
 		labels[i] = a.tr(id)
+		if action.label == "GX Card" {
+			labels[i] = "Player Card"
+		}
 	}
 	return labels
 }
@@ -157,6 +163,9 @@ func (a *App) performContextAction(id uint32, action contextAction) {
 	switch action.label {
 	case "Inspect":
 		a.requestInspect(id)
+		return
+	case "GX Card":
+		a.progressCommand("/gxp card " + a.chatEntityName(id))
 		return
 	case "View market":
 		a.viewPersonalMarket(id)

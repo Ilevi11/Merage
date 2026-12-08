@@ -70,28 +70,30 @@ type adminScroll struct {
 }
 
 type adminPanel struct {
-	open               bool
-	anim               float32
-	x, y, w, h         int
-	placed             bool
-	dragging, resizing bool
-	dragDX, dragDY     int
-	frame              platform.Input
-	fresh              bool
-	section            int // 0 dashboard, 1 season editor
-	season             adminSeasonUI
-	pressed            string
-	focus              *adminField
-	lastClickList      string
-	lastClickRow       int
-	lastClickAt        float64
-	nextPoll           float64
-	showBans           bool
-	catalogMobs        bool
-	selName            string
-	itemCat, mobCat    int
-	itemSel, mobSel    int
-	banSel             int
+	open                  bool
+	anim                  float32
+	x, y, w, h            int
+	placed                bool
+	dragging, resizing    bool
+	dragDX, dragDY        int
+	frame                 platform.Input
+	fresh                 bool
+	section               int    // 0 dashboard, 1 season editor, 2 events
+	events                string // last "/gxevent" status JSON
+	eventsAt, eventsAsked float64
+	season                adminSeasonUI
+	pressed               string
+	focus                 *adminField
+	lastClickList         string
+	lastClickRow          int
+	lastClickAt           float64
+	nextPoll              float64
+	showBans              bool
+	catalogMobs           bool
+	selName               string
+	itemCat, mobCat       int
+	itemSel, mobSel       int
+	banSel                int
 
 	playerFilter, itemSearch, mobSearch, lvMin, lvMax adminField
 	itemQty, itemTarget, mobQty, mobX, mobZ           adminField
@@ -663,7 +665,7 @@ func (a *App) drawAdminPanel(w, h int) {
 		p.open, p.focus = false, nil
 	}
 	// Sections.
-	for i, label := range []string{"Dashboard", "Season & Battle Pass"} {
+	for i, label := range []string{"Dashboard", "Season & Battle Pass", "Events"} {
 		if g.chip(fmt.Sprintf("sec%d", i), x+300+i*190, y+5, 180, 24, label, p.section == i) {
 			p.section = i
 		}
@@ -694,8 +696,12 @@ func (a *App) drawAdminPanel(w, h int) {
 		}
 	}
 
-	if p.section == 1 {
-		a.adminSeasonEditor(g, x+adminGap, y+adminTitleH+12, W-2*adminGap, H-adminTitleH-24, w, h)
+	if p.section >= 1 {
+		if p.section == 2 {
+			a.adminEvents(g, x+adminGap, y+adminTitleH+12, W-2*adminGap, H-adminTitleH-24)
+		} else {
+			a.adminSeasonEditor(g, x+adminGap, y+adminTitleH+12, W-2*adminGap, H-adminTitleH-24, w, h)
+		}
 		for i := 0; i < 3; i++ {
 			a.kRect(gx+adminGripSz-4-i*5, gy+adminGripSz-1, 3, 2, admLine)
 			a.kRect(gx+adminGripSz-1, gy+adminGripSz-4-i*5, 2, 3, admLine)
