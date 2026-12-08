@@ -129,3 +129,17 @@ and Exit. When another window is open, Escape closes it first.
 The forge tiles open the blacksmith window on that page without an NPC
 (`gxForge`); the server's enchant, link and recreation handlers never required
 NPC proximity, so the forge NPCs can be removed.
+
+## Settings page and daily check-in
+
+The GX menu's Settings page (also O and the bottom-bar Options button)
+regroups the original options as Graphics, Effects, Sound, Interface and
+Gameplay tabs. Changes apply at once and are saved to CONFIG.INI; "Restore
+defaults" keeps key bindings, display mode, window places and bag locks. Key
+bindings still open the original key page.
+
+Daily check-in (`/gxp attend`, menu tile "Check-in"): one gift per server
+day along a 28-day calendar (`gxprog.AttendReward`). Missed days never reset
+progress; days 7, 14, 21 and 28 give points and pockets and are announced.
+Progress is stored as `attend` / `attendLast` in the character's GX_Progress
+JSON and sent in the snapshot as `attend` / `attendToday`.
