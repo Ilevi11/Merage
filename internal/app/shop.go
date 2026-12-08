@@ -53,13 +53,16 @@ func (a *App) merchantOrigin(w, h int) (int, int, bool) {
 func (a *App) updateShop(in *platform.Input, w, h int) bool {
 	v := &a.shop
 	if a.state.Self.Dead {
-		v.npcID = 0
+		v.npcID, a.gxForge = 0, false
 		return false
 	}
 	if a.state.Entities[v.npcID] == nil {
 		v.npcID = 0
 	}
 	if v.npcID == 0 {
+		if a.gxForgeOpen() {
+			return a.updateBlacksmith(in, w, h)
+		}
 		if a.remoteWarehouseOpen() {
 			return a.updateWarehouse(in, w, h)
 		}
@@ -165,6 +168,7 @@ func (a *App) openNPC(id uint32) {
 		return
 	}
 	a.shop.npcID, a.shop.page, a.shop.questMode, a.shop.talk = id, 0, false, false
+	a.gxForge = false
 	if a.auctionBoard(id) {
 		a.beginAuction(id)
 		return
@@ -182,6 +186,12 @@ func (a *App) drawShop(w, h int) {
 	v := &a.shop
 	e := a.state.Entities[v.npcID]
 	if e == nil {
+		if v.npcID == 0 && a.gxForgeOpen() {
+			a.inWindow("blacksmith", func() {
+				a.drawBlacksmith(w, h, "GX Forge", "Lapisia, Lapis and Recreation Runes, wherever you are.")
+			})
+			return
+		}
 		if v.npcID == 0 && a.remoteWarehouseOpen() {
 			a.inWindow("warehouse", func() { a.drawWarehouse(w, h, nil) })
 		}

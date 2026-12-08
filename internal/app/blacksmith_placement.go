@@ -154,6 +154,9 @@ func (a *App) nearBlacksmith() bool {
 	if !a.blacksmithOpen() || a.wv == nil {
 		return false
 	}
+	if a.gxForgeOpen() {
+		return true // the GX menu's forge needs no NPC
+	}
 	e := a.state.Entities[a.shop.npcID]
 	dx, dz := e.X-a.wv.pos[0], e.Z-a.wv.pos[2]
 	if dx*dx+dz*dz >= 100 {

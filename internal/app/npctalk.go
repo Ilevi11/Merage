@@ -89,6 +89,7 @@ func (a *App) checkNPCWindowRange() {
 
 func (a *App) closeNPC() {
 	a.shop.npcID, a.shop.talk, a.shop.questMode = 0, false, false
+	a.gxForge = false
 	a.resetBlacksmith()
 	if a.world != nil {
 		if err := a.world.Send(proto.NpcTalkPacket(0)); err != nil {

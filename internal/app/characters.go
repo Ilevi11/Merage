@@ -350,6 +350,7 @@ func (a *App) updateCharacters(in *platform.Input, w, h int, dt float64) {
 			return
 		}
 		in = a.adminInput(in, w, h)
+		in = a.gxMenuInput(in, w, h)
 		in = a.progressInput(in, w, h)
 		in = a.windowScaleInput(in, w, h)
 		allowsChat := a.shop.quantity == nil && !a.drop.active && !a.personalMarket.modal()

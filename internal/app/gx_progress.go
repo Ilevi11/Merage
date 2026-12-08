@@ -68,7 +68,7 @@ func (a *App) serverNow() int64 {
 
 // progressInput routes the pointer to the GX windows.
 func (a *App) progressInput(in *platform.Input, w, h int) *platform.Input {
-	a.gxEscEaten = false
+	// gxEscEaten is reset by gxMenuInput, which runs first.
 	if a.state == nil {
 		a.passWin.open, a.journal.open = false, false
 		return in
@@ -391,6 +391,7 @@ func (a *App) drawProgressHUD(w, h int) {
 		a.drawJournalWindow(w, h)
 		a.drawPassWindow(w, h)
 	}
+	a.drawGXMenu(w, h)
 }
 
 // fmtCountdown formats seconds as "3d 04h", "5h 12m" or "12m 08s".

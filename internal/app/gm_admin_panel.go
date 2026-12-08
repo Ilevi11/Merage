@@ -177,6 +177,27 @@ func (a *App) adminCommand(format string, args ...any) {
 	}
 }
 
+// setAdminOpen shows or hides the dashboard (F12, or the GX menu).
+func (a *App) setAdminOpen(open bool) {
+	p := &a.admin
+	if a.state == nil || !a.state.Self.IsGM {
+		return
+	}
+	p.open = open
+	p.focus, p.dragging, p.resizing, p.rotating, p.pressed = nil, false, false, false, ""
+	if p.open {
+		if p.scrolls == nil {
+			p.init()
+			if a.gameMenu != nil {
+				if s := a.gameMenu.Settings; s.AdminW > 0 && s.AdminH > 0 {
+					p.x, p.y, p.w, p.h, p.placed = s.AdminX, s.AdminY, s.AdminW, s.AdminH, true
+				}
+			}
+		}
+		p.anim, p.nextPoll = 0, 0
+	}
+}
+
 // adminInput runs before chat and the world: F12 toggles the dashboard, a
 // focused text field owns the keyboard and the window owns its own pointer.
 func (a *App) adminInput(in *platform.Input, w, h int) *platform.Input {
@@ -186,19 +207,7 @@ func (a *App) adminInput(in *platform.Input, w, h int) *platform.Input {
 		return in
 	}
 	if in.HasKey(platform.KeyF12) {
-		p.open = !p.open
-		p.focus, p.dragging, p.resizing, p.rotating, p.pressed = nil, false, false, false, ""
-		if p.open {
-			if p.scrolls == nil {
-				p.init()
-				if a.gameMenu != nil {
-					if s := a.gameMenu.Settings; s.AdminW > 0 && s.AdminH > 0 {
-						p.x, p.y, p.w, p.h, p.placed = s.AdminX, s.AdminY, s.AdminW, s.AdminH, true
-					}
-				}
-			}
-			p.anim, p.nextPoll = 0, 0
-		}
+		a.setAdminOpen(!p.open)
 	}
 	if !p.open {
 		return in

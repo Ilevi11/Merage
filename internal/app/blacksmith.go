@@ -23,6 +23,9 @@ type blacksmithView struct {
 }
 
 func (a *App) blacksmithOpen() bool {
+	if a.gxForgeOpen() {
+		return true
+	}
 	e := a.state.Entities[a.shop.npcID]
 	return a.blacksmithUI != nil && e != nil && e.NpcType == 3 && !a.shop.overlay() && !a.state.Self.Dead
 }
