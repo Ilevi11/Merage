@@ -75,7 +75,14 @@ func (a *App) worldControls(in *platform.Input, w, h int) platform.Input {
 	}
 	if a.gameMenu != nil {
 		if hasChar(in, ']') || hasChar(in, 'د') {
-			a.gxPanel.Toggle()
+			// The graphics centre now lives in the GX menu's settings page.
+			a.gxPanel.Open = false
+			if a.gxMenu.open && a.gxMenu.page == "settings" && a.gxMenu.setTab == 0 {
+				a.gxMenu.open = false
+			} else {
+				a.openGXSettings()
+				a.gxMenu.setTab = 0
+			}
 		}
 		changed, captured := a.gxPanel.Update(in, &a.gameMenu.Settings, w, h)
 		if changed {
