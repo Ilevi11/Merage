@@ -92,18 +92,19 @@ func gxMenuItems() map[string]gxMenuItem {
 }
 
 type gxMenuState struct {
-	open                bool
-	anim                float32
-	ui                  kitState
-	frame               platform.Input
-	fresh               bool
-	order               map[string][]string
-	loaded              bool
-	pressID             string
-	pressX, pressY      int
-	dragging            bool
-	dropSection, dropAt int
-	resetArm            float64
+	open           bool
+	anim           float32
+	ui             kitState
+	frame          platform.Input
+	fresh          bool
+	order          map[string][]string
+	loaded         bool
+	pressID        string
+	pressX, pressY int
+	dragging       bool
+	dropSection    string
+	dropAt         int
+	resetArm       float64
 }
 
 func gxMenuPath() string {
