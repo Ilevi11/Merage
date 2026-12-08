@@ -407,10 +407,18 @@ func (a *App) journalBestiary(u *kUI, area [4]int) {
 				prev = gxprog.Milestones[stage-1]
 			}
 			frac = float32(m.kills-prev) / float32(max(next-prev, 1))
-			label = fmt.Sprintf("Next milestone: %s  (%s to go)", gxprog.Group(int(next)), gxprog.Group(int(next-m.kills)))
+			label = fmt.Sprintf("%s to go  •  next: %s", gxprog.Group(int(next-m.kills)), gxprog.MasteryReward(stage, uint16(max(0, m.level)), false).Text(a.rewardItemName))
 		}
 		a.kBar(cx+16, cy+ch-20, cw-32, 8, frac, kGold)
-		a.kText(0, a.kFit(0, label, cw-32), cx+16, cy+ch-22-a.kFontH(0)-6, kMuted)
+		textW := cw - 32
+		if !mastered {
+			if r := gxprog.MasteryReward(stage, uint16(max(0, m.level)), false); len(r.Items) > 0 {
+				it := r.Items[0]
+				a.drawChatItem(it.Type, it.ID, cx+cw-16-24, cy+ch-26-24-2, 24, 1)
+				textW -= 30
+			}
+		}
+		a.kText(0, a.kFit(0, label, textW), cx+16, cy+ch-22-a.kFontH(0)-6, kMuted)
 	}
 	end()
 }
