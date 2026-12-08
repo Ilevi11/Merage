@@ -314,7 +314,7 @@ func (a *App) journalBestiary(u *kUI, area [4]int) {
 	cols := max(2, W/300)
 	gap := 14
 	cw := (W - gap*(cols-1)) / cols
-	ch := 132
+	ch := 140
 	off, end := u.vscroll("j-mobs", x, top, W, y+H-top, ((len(mobs)+cols-1)/cols)*(ch+gap))
 	for n, m := range mobs {
 		cx := x + (n%cols)*(cw+gap)
@@ -337,7 +337,7 @@ func (a *App) journalBestiary(u *kUI, area [4]int) {
 		a.kTextR(3, gxprog.Group(int(m.kills)), cx+cw-16, cy+10, kGold)
 		a.kTextR(0, "KILLS", cx+cw-16, cy+12+a.kFontH(3), kFaint)
 		// Milestone dots.
-		dy := cy + ch - 52
+		dy := cy + 74
 		for i := range gxprog.Milestones {
 			dx := cx + 22 + i*22
 			if i < stage {
@@ -360,8 +360,8 @@ func (a *App) journalBestiary(u *kUI, area [4]int) {
 			frac = float32(m.kills-prev) / float32(max(next-prev, 1))
 			label = fmt.Sprintf("Next milestone: %s  (%s to go)", gxprog.Group(int(next)), gxprog.Group(int(next-m.kills)))
 		}
-		a.kBar(cx+16, cy+ch-28, cw-32, 8, frac, kGold)
-		a.kText(0, a.kFit(0, label, cw-32), cx+16, cy+ch-28-a.kFontH(0)-14, kMuted)
+		a.kBar(cx+16, cy+ch-20, cw-32, 8, frac, kGold)
+		a.kText(0, a.kFit(0, label, cw-32), cx+16, cy+ch-22-a.kFontH(0)-6, kMuted)
 	}
 	end()
 }

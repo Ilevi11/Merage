@@ -67,7 +67,7 @@ func (a *App) drawPassWindow(sw, sh int) {
 	// ---------------------------------------------------------------- banner
 	m := 10
 	bx, by, bw := x+m, y+m, W-2*m
-	bh := min(236, max(190, H*30/100))
+	bh := min(236, max(150, H*27/100))
 	a.kRound(bx, by, bw, bh, 12, kPanel)
 	if t := a.seasonBanner(cfg); t != nil {
 		a.kImageCover(t, bx, by, bw, bh, [4]float32{1, 1, 1, 1})
@@ -601,7 +601,7 @@ func (a *App) passMissionsTab(u *kUI, area [4]int, s gxprog.Snapshot, now int64)
 		level = slot.Level
 	}
 	colW := (W - 24) / 2
-	cardH := min(104, (H-150)/3)
+	cardH := max(58, min(92, (H-140)/3))
 
 	// Daily resets at local midnight on the server.
 	local := now + int64(s.TZ)
@@ -642,26 +642,30 @@ func (a *App) passMissionsTab(u *kUI, area [4]int, s gxprog.Snapshot, now int64)
 			a.kRingCircle(cx+36, cy+cardH/2, 22, withAlpha(gc, .5))
 			a.kTextC(2, g, cx+14, cy+cardH/2-a.kFontH(2)/2, 44, gc)
 			tx := cx + 74
-			a.kText(1, a.kFit(1, def.Name, colW-200), tx, cy+14, kText)
+			rewardText := a.kFit(0, reward.Text(a.rewardItemName), colW/2-40)
+			a.kText(1, a.kFit(1, def.Name, colW-110-a.kWidth(0, rewardText)), tx, cy+cardH/2-a.kFontH(1)-2, kText)
+			a.kTextR(0, rewardText, cx+colW-16, cy+cardH/2-a.kFontH(0)-3, withAlpha(kGold, .85))
+			barY := cy + cardH/2 + 7
+			right := 120
 			if done {
-				a.kCircle(cx+colW-26, cy+24, 12, kGreen)
-				a.kCheck(cx+colW-26, cy+24, 15, [4]float32{.02, .15, .06, 1})
+				right = 70
+				a.kCircle(cx+colW-28, barY+4, 11, kGreen)
+				a.kCheck(cx+colW-28, barY+4, 14, [4]float32{.02, .15, .06, 1})
 			} else if col == 0 && !s.Rerolled {
-				label := "Swap  " + compactGold(gxprog.RerollCost(level))
-				bw := a.kWidth(1, label) + 24
-				if u.button(fmt.Sprintf("pass-swap%d", i), cx+colW-bw-12, cy+10, bw, 28, label, kGhost) {
+				label := "Swap " + compactGold(gxprog.RerollCost(level))
+				bw := a.kWidth(1, label) + 20
+				right = bw + 90
+				if u.button(fmt.Sprintf("pass-swap%d", i), cx+colW-bw-10, barY-9, bw, 26, label, kGhost) {
 					a.progressCommand(fmt.Sprintf("/gxp reroll %d", i))
 				}
 			}
-			barY := cy + 22 + a.kFontH(1)
-			bw := colW - 74 - 110
+			bw := colW - 74 - right
 			c := kGold
 			if done {
 				c = kGreen
 			}
-			a.kBar(tx, barY, bw, 10, float32(have)/float32(max(def.Target, 1)), c)
-			a.kText(0, fmt.Sprintf("%s / %s", gxprog.Group(int(have)), gxprog.Group(int(def.Target))), tx+bw+12, barY-3, kMuted)
-			a.kText(0, a.kFit(0, reward.Text(a.rewardItemName), colW-90), tx, barY+18, withAlpha(kGold, .85))
+			a.kBar(tx, barY, bw, 9, float32(have)/float32(max(def.Target, 1)), c)
+			a.kText(0, fmt.Sprintf("%s / %s", gxprog.Group(int(have)), gxprog.Group(int(def.Target))), tx+bw+10, barY-4, kMuted)
 			cy += cardH + 12
 		}
 		// Completion bonus.

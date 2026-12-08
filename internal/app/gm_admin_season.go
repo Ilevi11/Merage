@@ -80,9 +80,9 @@ func (a *App) adminSeasonEditor(g *adminGUI, x, y, W, H, sw, sh int) {
 		st.tiers.text, st.xp.text, st.price.text = strconv.Itoa(cfg.TierCount()), strconv.Itoa(int(cfg.TierXP)), strconv.Itoa(int(cfg.PremiumCost))
 	}
 	gap := 14
-	setW := 340
+	setW := 320
 	listW := 250
-	catW := max(340, W*26/100)
+	catW := max(380, W*28/100)
 	edW := W - setW - listW - catW - 3*gap
 
 	// ---------------------------------------------------------------- settings
@@ -289,18 +289,20 @@ func (a *App) adminSeasonEditor(g *adminGUI, x, y, W, H, sw, sh int) {
 		if item != nil {
 			addLabel = "Add " + g.fit(item.Name, 160)
 		}
-		if g.button("se-add"+tag, px+14, ay, 230, 28, addLabel) && item != nil && len(d.items) < 4 {
+		addW := (pw - 28) * 45 / 100
+		if g.button("se-add"+tag, px+14, ay, addW, 28, addLabel) && item != nil && len(d.items) < 4 {
 			n, _ := strconv.Atoi(st.qty.text)
 			d.items = append(d.items, gxprog.Item{Type: item.Type, ID: item.TypeID, Count: min(max(n, 1), 255)})
 			d.dirty = true
 		}
-		g.text("Qty", px+254, ay+6, admDim)
-		g.field(&st.qty, px+284, ay+1, 50, 26, "1")
+		g.text("Qty", px+24+addW, ay+6, admDim)
+		g.field(&st.qty, px+54+addW, ay+1, 46, 26, "1")
+		saveW := pw - 28 - addW - 100
 		saveLabel := "Save"
 		if d.dirty {
 			saveLabel = "Save changes"
 		}
-		if g.button("se-save"+tag, px+pw-14-150, ay, 150, 28, saveLabel) {
+		if g.button("se-save"+tag, px+pw-14-saveW, ay, saveW, 28, saveLabel) {
 			r := d.reward()
 			cmd := fmt.Sprintf("/gxseason tier %d %s %d %d %s", t, tag, r.Money, r.Points, gxprog.FormatItems(r.Items))
 			if len(cmd) > 120 {

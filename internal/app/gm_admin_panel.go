@@ -699,10 +699,10 @@ func (a *App) drawAdminPanel(w, h int) {
 	sideW := max(280, W*26/100)
 	previewW := max(290, W*27/100)
 	centerW := W - sideW - previewW - 4*adminGap
-	// Arabic reading order: players on the right, the preview on the left.
-	a.adminPlayersColumn(g, x+W-adminGap-sideW, top, sideW, bottom-top)
-	a.adminCatalogColumn(g, x+adminGap+previewW+adminGap, top, centerW, bottom-top)
-	a.adminPreviewColumn(g, x+adminGap, top, previewW, bottom-top, w, h)
+	// Players on the left, the catalog in the centre and the preview on the right.
+	a.adminPlayersColumn(g, x+adminGap, top, sideW, bottom-top)
+	a.adminCatalogColumn(g, x+adminGap+sideW+adminGap, top, centerW, bottom-top)
+	a.adminPreviewColumn(g, x+W-adminGap-previewW, top, previewW, bottom-top, w, h)
 	a.adminFooter(g, x, bottom+6, W)
 
 	for i := 0; i < 3; i++ {

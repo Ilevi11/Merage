@@ -16,7 +16,7 @@ import (
 // draw calls.
 
 var (
-	kBg     = [4]float32{.043, .046, .058, .975}
+	kBg     = [4]float32{.043, .046, .058, .99}
 	kPanel  = [4]float32{.078, .083, .1, 1}
 	kPanel2 = [4]float32{.105, .112, .135, 1}
 	kPanel3 = [4]float32{.14, .148, .175, 1}

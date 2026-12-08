@@ -763,6 +763,15 @@ func (s *Session) handleGXPCommand(text string) bool {
 		s.sendGXSnapshot()
 	case "season":
 		s.sendGXSeason()
+	case "addxp":
+		// GM testing aid: /gxp addxp <n> adds pass XP to the GM's own character.
+		if !s.isAdmin || len(f) < 3 {
+			break
+		}
+		if n, err := strconv.Atoi(f[2]); err == nil && n > 0 {
+			s.gxAddXP(uint32(min(n, 1_000_000)), false)
+			s.sendGXSnapshot()
+		}
 	}
 	return true
 }
