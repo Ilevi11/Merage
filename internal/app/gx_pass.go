@@ -387,10 +387,10 @@ func (a *App) passRewardsTab(u *kUI, area [4]int, cfg gxprog.SeasonConfig, s gxp
 		}
 		a.kRound(thumbX, sy, thumbW, 6, 3, c)
 		// Arrows.
-		if ps.pos > 1 && u.button("pass-left", vx-46, y+headH+cardH-10, 34, 34, "<", kSecondary) {
+		if ps.pos > 1 && u.button("pass-left", vx+4, y+headH+cardH-11, 30, 34, "<", kSecondary) {
 			ps.target -= float32(vw) * .8
 		}
-		if ps.pos < maxOff-1 && u.button("pass-right", vx+vw-40, y+headH+cardH-10, 34, 34, ">", kSecondary) {
+		if ps.pos < maxOff-1 && u.button("pass-right", vx+vw-34, y+headH+cardH-11, 30, 34, ">", kSecondary) {
 			ps.target += float32(vw) * .8
 		}
 	}
@@ -443,19 +443,11 @@ func (a *App) passCard(u *kUI, id string, x, y, w, h int, r gxprog.Reward, state
 		a.kTextC(0, "—", x, y+h/2-8, w, kFaint)
 		return false
 	}
-	// Main visual.
-	icon := min(58, h/3)
-	ix, iy := x+(w-icon)/2, y+18
-	a.kRound(ix-6, iy-6, icon+12, icon+12, 12, withAlpha([4]float32{0, 0, 0, .35}, alpha))
+	// Text first, so the icon takes the room that is left.
 	var main, extra string
 	switch {
 	case len(r.Items) > 0:
-		it := r.Items[0]
-		a.drawChatItem(it.Type, it.ID, ix, iy, icon, alpha)
-		if it.Count > 1 {
-			a.kTextR(0, fmt.Sprintf("x%d", it.Count), ix+icon+2, iy+icon-a.kFontH(0)+2, withAlpha(kText, alpha))
-		}
-		main = a.rewardItemName(it)
+		main = a.rewardItemName(r.Items[0])
 		var more []string
 		if len(r.Items) > 1 {
 			more = append(more, fmt.Sprintf("+%d more", len(r.Items)-1))
@@ -468,27 +460,49 @@ func (a *App) passCard(u *kUI, id string, x, y, w, h int, r gxprog.Reward, state
 		}
 		extra = strings.Join(more, "  •  ")
 	case r.Points > 0:
-		a.kCircle(ix+icon/2, iy+icon/2, icon/2-4, withAlpha(kPurple, alpha))
-		a.kVGrad(ix+4, iy+4, icon-8, icon/2, withAlpha([4]float32{1, 1, 1, .25}, alpha), true)
-		a.kTextC(2, "P", ix, iy+icon/2-a.kFontH(2)/2, icon, withAlpha([4]float32{.1, .05, .2, 1}, alpha))
 		main = gxprog.Group(int(r.Points)) + " Points"
 		if r.Money > 0 {
 			extra = "+ " + compactGold(r.Money)
 		}
 	default:
-		a.kCircle(ix+icon/2, iy+icon/2, icon/2-4, withAlpha(kGold, alpha))
-		a.kVGrad(ix+4, iy+4, icon-8, icon/2, withAlpha([4]float32{1, 1, 1, .3}, alpha), true)
-		a.kTextC(2, "G", ix, iy+icon/2-a.kFontH(2)/2, icon, withAlpha([4]float32{.25, .15, .02, 1}, alpha))
 		main = gxprog.Group(int(r.Money)) + " Gold"
 	}
-	ny := iy + icon + 14
-	a.kTextC(0, a.kFit(0, main, w-14), x, ny, w, withAlpha(kText, alpha))
+	bottomH := 0
+	if state == passReady || state == passClaimed || state == passNeedsPremium {
+		bottomH = 32
+	}
+	fh := a.kFontH(0)
+	textH := fh + 4
+	if extra != "" && h-bottomH-textH-fh-4 >= 64 {
+		textH += fh + 3
+	} else {
+		extra = ""
+	}
+	icon := max(26, min(56, h-bottomH-textH-28))
+	ix, iy := x+(w-icon)/2, y+12
+	a.kRound(ix-5, iy-5, icon+10, icon+10, 10, withAlpha([4]float32{0, 0, 0, .35}, alpha))
+	switch {
+	case len(r.Items) > 0:
+		it := r.Items[0]
+		a.drawChatItem(it.Type, it.ID, ix, iy, icon, alpha)
+		if it.Count > 1 {
+			a.kTextR(0, fmt.Sprintf("x%d", it.Count), ix+icon+3, iy+icon-fh+3, withAlpha(kText, alpha))
+		}
+	case r.Points > 0:
+		a.kCircle(ix+icon/2, iy+icon/2, icon/2-3, withAlpha(kPurple, alpha))
+		a.kTextC(2, "P", ix, iy+icon/2-a.kFontH(2)/2, icon, withAlpha([4]float32{.1, .05, .2, 1}, alpha))
+	default:
+		a.kCircle(ix+icon/2, iy+icon/2, icon/2-3, withAlpha(kGold, alpha))
+		a.kTextC(2, "G", ix, iy+icon/2-a.kFontH(2)/2, icon, withAlpha([4]float32{.25, .15, .02, 1}, alpha))
+	}
+	ny := iy + icon + 9
+	a.kTextC(0, a.kFit(0, main, w-12), x, ny, w, withAlpha(kText, alpha))
 	if extra != "" {
-		a.kTextC(0, a.kFit(0, extra, w-14), x, ny+a.kFontH(0)+3, w, withAlpha(kMuted, alpha))
+		a.kTextC(0, a.kFit(0, extra, w-12), x, ny+fh+3, w, withAlpha(kMuted, alpha))
 	}
 	clicked := false
-	bh := 28
-	byy := y + h - bh - 10
+	bh := 26
+	byy := y + h - bh - 6
 	switch state {
 	case passReady:
 		clicked = u.button(id+"-claim", x+10, byy, w-20, bh, "CLAIM", kPrimary)
