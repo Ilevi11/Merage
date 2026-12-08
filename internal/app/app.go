@@ -733,6 +733,9 @@ func (a *App) loadInterfaceTexture(name string) (*render.Texture, error) {
 	if err == nil {
 		t, err = img.DecodeResource("interface/"+name, b)
 	}
+	if err == nil && t.RGBA != nil && gxThemed(name) && !a.classicUI() {
+		gxRecolor(t.RGBA)
+	}
 	if err != nil {
 		// Interface artwork is presentation, never authoritative game data.
 		// Cache a visible substitute so an absent atlas cannot prevent startup
