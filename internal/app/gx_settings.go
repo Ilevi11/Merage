@@ -132,7 +132,7 @@ func (a *App) gxSettingsRows(tab int) []gxSettingRow {
 }
 
 // gxBindingNames label the 30 rebindable slots (platform.KeyBindings).
-var gxBindingNames = [...]string{"Strafe left", "Strafe right", "Move forward", "Move backward", "Turn left", "Turn right",
+var gxBindingNames = [...]string{"Turn left", "Turn right", "Move forward", "Move backward", "Strafe left", "Strafe right",
 	"Next target", "Auto run", "Sit / stand", "Jump", "Character", "Inventory",
 	"Skills", "Actions", "Quests", "Guild", "Settings", "World map", "Mini map", "Menu",
 	"Hotbar 2 slot 1", "Hotbar 2 slot 2", "Hotbar 2 slot 3", "Hotbar 2 slot 4", "Hotbar 2 slot 5",
