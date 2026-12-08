@@ -58,6 +58,7 @@ func (a *App) serverNow() int64 {
 
 // progressInput routes the pointer to the GX windows.
 func (a *App) progressInput(in *platform.Input, w, h int) *platform.Input {
+	a.gxEscEaten = false
 	if a.state == nil {
 		a.passWin.open, a.journal.open = false, false
 		return in
@@ -71,6 +72,7 @@ func (a *App) progressInput(in *platform.Input, w, h int) *platform.Input {
 		out := *in
 		out.Keys = slices.DeleteFunc(slices.Clone(in.Keys), func(k platform.Key) bool { return k == platform.KeyEscape })
 		in = &out
+		a.gxEscEaten = true
 	}
 	// The dock buttons at the right edge open the windows.
 	if i := a.dockHit(in.MouseX, in.MouseY, w, h); i >= 0 && (in.Pressed || in.Clicked || in.MouseDown) {

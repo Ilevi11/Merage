@@ -123,6 +123,7 @@ type App struct {
 	kitTex                              gxKit
 	fontM, fontL, fontXL                *ui.Font // GX kit text sizes
 	gxSW, gxSH                          int
+	gxEscEaten                          bool                       // a GX window took this frame's Escape
 	banners                             map[string]*render.Texture // GX season banners by file name
 	raidOnce                            bool
 	raidReturn                          uint8
