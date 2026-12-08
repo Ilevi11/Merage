@@ -6,6 +6,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/Spelunkern/Shaiya-GX/internal/game"
 	"github.com/Spelunkern/Shaiya-GX/internal/gxprog"
 	"github.com/Spelunkern/Shaiya-GX/internal/platform"
 )
@@ -306,6 +307,9 @@ func (a *App) drawProgressHUD(w, h int) {
 	if a.state == nil || a.white == nil || a.font == nil {
 		return
 	}
+	if a.state.Phase != game.PhaseInWorld {
+		a.passWin.open, a.journal.open = false, false
+	}
 	a.gxSW, a.gxSH = w, h
 	a.progressConsume()
 	p := &a.progress
@@ -411,7 +415,7 @@ func dockRect(i, w, h int) (int, int, int) {
 }
 
 func (a *App) dockHit(mx, my, w, h int) int {
-	if a.state == nil || a.world == nil {
+	if a.state == nil || a.world == nil || a.state.Phase != game.PhaseInWorld {
 		return -1
 	}
 	for i := 0; i < 2; i++ {
@@ -424,7 +428,7 @@ func (a *App) dockHit(mx, my, w, h int) int {
 }
 
 func (a *App) drawDock(w, h int) {
-	if a.world == nil {
+	if a.world == nil || a.state.Phase != game.PhaseInWorld {
 		return
 	}
 	labels := []string{"BP", "J"}
