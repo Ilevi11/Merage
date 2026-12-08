@@ -156,3 +156,72 @@ func SaveGXSeason(data string) error {
 		ON CONFLICT(ID) DO UPDATE SET Data = excluded.Data`, data)
 	return err
 }
+
+// LoadGXDoc returns a stored GX JSON document of the GX_Season table
+// (1: season, 2: world events), or "" when none.
+func LoadGXDoc(id int) (string, error) {
+	pool, err := Pool(GameData)
+	if err != nil {
+		return "", err
+	}
+	c, cancel := ctx()
+	defer cancel()
+	if _, err := pool.ExecContext(c, gxSeasonTable); err != nil {
+		return "", err
+	}
+	var data string
+	err = pool.QueryRowContext(c, `SELECT Data FROM GX_Season WHERE ID = ?1`, id).Scan(&data)
+	if errors.Is(err, sql.ErrNoRows) {
+		return "", nil
+	}
+	return data, err
+}
+
+// SaveGXDoc stores a GX JSON document (see LoadGXDoc).
+func SaveGXDoc(id int, data string) error {
+	pool, err := Pool(GameData)
+	if err != nil {
+		return err
+	}
+	c, cancel := ctx()
+	defer cancel()
+	if _, err := pool.ExecContext(c, gxSeasonTable); err != nil {
+		return err
+	}
+	_, err = pool.ExecContext(c, `INSERT INTO GX_Season (ID, Data) VALUES (?1, ?2)
+		ON CONFLICT(ID) DO UPDATE SET Data = excluded.Data`, id, data)
+	return err
+}
+
+// GXGuildLeaderboard ranks guilds by the GX progress of their members:
+// Name is the guild, Level its ranked member count, Family its faction.
+func GXGuildLeaderboard(limit int) ([]GXRankEntry, error) {
+	pool, err := Pool(GameData)
+	if err != nil {
+		return nil, err
+	}
+	c, cancel := ctx()
+	defer cancel()
+	if _, err := pool.ExecContext(c, gxProgressTable); err != nil {
+		return nil, err
+	}
+	rows, err := pool.QueryContext(c, `SELECT g.GuildName, COUNT(*), g.Country,
+			CAST(SUM(COALESCE(json_extract(p.Data,'$.kills'),0) + 50*COALESCE(json_extract(p.Data,'$.bosses'),0) + 5*COALESCE(json_extract(p.Data,'$.pvp'),0)) AS INTEGER) AS v
+		FROM GX_Progress p
+		JOIN PS_GameData_GuildChars gc ON gc.CharID = p.CharID AND gc.Del = 0
+		JOIN PS_GameData_Guilds g ON g.GuildID = gc.GuildID AND COALESCE(g.Del, 0) = 0
+		GROUP BY g.GuildID HAVING v > 0 ORDER BY v DESC LIMIT ?1`, limit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []GXRankEntry
+	for rows.Next() {
+		var e GXRankEntry
+		if err := rows.Scan(&e.Name, &e.Level, &e.Family, &e.Value); err != nil {
+			return nil, err
+		}
+		out = append(out, e)
+	}
+	return out, rows.Err()
+}

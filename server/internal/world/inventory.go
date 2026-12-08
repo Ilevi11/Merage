@@ -2,6 +2,7 @@ package world
 
 import (
 	"fmt"
+	"github.com/Spelunkern/Shaiya-GX/internal/gxprog"
 	"math"
 	"slices"
 	"time"
@@ -695,6 +696,11 @@ func (s *Session) handlePickupItem(p []byte) {
 	}
 
 	s.log.Printf("GX Server World picked up map_item_id=%d type=%d/%d remaining=%d", mi.ID, mi.Item.Type, mi.Item.TypeID, left)
+	if mi.FromMob {
+		if def := db.MustDefs().Item(mi.Item.Type, mi.Item.TypeID); def != nil && gxprog.RareDrop(def.Name) {
+			gxNews(fmt.Sprintf("%s found a rare drop: %s!", ch.Name, def.Name))
+		}
+	}
 	s.questPickup(mi.Item.Type, mi.Item.TypeID)
 }
 

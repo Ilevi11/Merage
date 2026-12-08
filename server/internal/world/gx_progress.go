@@ -51,6 +51,13 @@ type gxProgressData struct {
 	Pending     []gxprog.Item       `json:"pending"`
 	Attend      int                 `json:"attend,omitempty"`     // check-ins done, all cycles
 	AttendLast  int                 `json:"attendLast,omitempty"` // day number of the last check-in
+	SpinDay     int                 `json:"spinDay,omitempty"`
+	SpinLast    int                 `json:"spinLast,omitempty"`
+	Journey     int                 `json:"journey,omitempty"`
+	Collected   []uint16            `json:"collected,omitempty"`
+	ChWeek      int                 `json:"chWeek,omitempty"` // weekly challenge: week, own kills, reward taken
+	ChKills     uint32              `json:"chKills,omitempty"`
+	ChGot       bool                `json:"chGot,omitempty"`
 }
 
 type gxProgressState struct {
@@ -203,6 +210,7 @@ func (s *Session) tickGXProgress(now time.Time) {
 		s.gxToast("info", "New daily missions", "Three new missions are waiting in the Battle Pass (Y).")
 	}
 	s.gxCheckSeason(true)
+	gxWorldTick(now)
 	if len(g.d.Pending) > 0 && now.Sub(g.pendingAt) > time.Minute {
 		g.pendingAt = now
 		s.gxDeliverPending(false)
@@ -230,6 +238,13 @@ func (s *Session) gxMobKill(mobID, level uint16) {
 	d := &g.d
 	d.Kills++
 	g.dirty, g.syncDue = true, true
+	if wk := gxprog.WeekNumber(gxDayNumber(now)); d.ChWeek != wk {
+		d.ChWeek, d.ChKills, d.ChGot = wk, 0, false
+	}
+	d.ChKills++
+	if gxWorldKill(s.char.Name, mobID, boss) && def != nil {
+		s.gxGrant(gxprog.WantedReward(def.Level), "WANTED bounty: "+def.Name)
+	}
 
 	// Kill streak.
 	if g.streak > 0 && now.Sub(g.lastKill) > gxprog.StreakWindow*time.Second {
@@ -345,6 +360,9 @@ func (s *Session) gxAddXP(xp uint32, boosted bool) {
 		if time.Now().Hour() == gxprog.PeakHour {
 			xp *= 2
 		}
+		if gxGoldenNow(time.Now()) {
+			xp *= 2
+		}
 	}
 	d := &g.d
 	cfg := gxSeason()
@@ -450,7 +468,8 @@ func (s *Session) gxSnapshot() gxprog.Snapshot {
 		Dailies: d.Dailies, PvPStreak: d.PvPStreak, Achieved: d.Achieved, Bestiary: bestiary, Mastered: mastered,
 		DailyDay: d.Day, Daily: d.Daily, DailyHave: d.DailyHave, DailyDone: d.DailyDone, DailyBonus: d.DailyBonus,
 		Week: d.Week, WeeklyHave: d.WeeklyHave, WeeklyDone: d.WeeklyDone, Rerolled: d.Rerolled, Quests: d.Quests,
-		Attend: gxAttendCycle(d.Attend, d.AttendLast == gxDayNumber(time.Now())), AttendToday: d.AttendLast == gxDayNumber(time.Now())}
+		Attend: gxAttendCycle(d.Attend, d.AttendLast == gxDayNumber(time.Now())), AttendToday: d.AttendLast == gxDayNumber(time.Now()),
+		SpinToday: d.SpinDay == gxDayNumber(time.Now()), SpinLast: d.SpinLast, Journey: d.Journey, Collected: d.Collected}
 }
 
 func (s *Session) gxCheckAchievements() {
@@ -631,6 +650,9 @@ func (s *Session) handleGXPCommand(text string) bool {
 	if len(f) > 1 {
 		arg = strings.ToLower(f[1])
 	}
+	if s.gxEventCommand(append([]string{f[0], arg}, f[2:]...)) {
+		return true
+	}
 	switch arg {
 	case "", "sync":
 		s.sendGXSnapshot()
@@ -688,12 +710,18 @@ func (s *Session) handleGXPCommand(text string) bool {
 		if len(f) > 2 {
 			cat, _ = strconv.Atoi(f[2])
 		}
-		if cat < 0 || cat >= len(gxRankKeys) || time.Since(s.gxp.topAt) < 2*time.Second {
+		if cat < 0 || cat > len(gxRankKeys) || time.Since(s.gxp.topAt) < 2*time.Second {
 			break
 		}
 		s.gxp.topAt = time.Now()
 		s.saveGXProgress() // the board shows this character's latest numbers
-		rows, err := db.GXLeaderboard(gxRankKeys[cat], 20)
+		var rows []db.GXRankEntry
+		var err error
+		if cat == len(gxRankKeys) {
+			rows, err = db.GXGuildLeaderboard(20) // the guild board follows the player boards
+		} else {
+			rows, err = db.GXLeaderboard(gxRankKeys[cat], 20)
+		}
 		if err != nil {
 			s.log.Printf("GX progress leaderboard: %v", err)
 			break
@@ -880,7 +908,7 @@ func (s *Session) gxMasteryDamage(mobID uint16, damage int32) int32 {
 	if !s.gxp.loaded || damage <= 0 {
 		return damage
 	}
-	if bonus := gxprog.MasteryDamage(s.gxp.d.Mobs[mobID]); bonus > 0 {
+	if bonus := gxprog.MasteryDamage(s.gxp.d.Mobs[mobID]) + gxprog.CollectionBonus(s.gxp.d.Collected); bonus > 0 {
 		return damage + damage*bonus/100
 	}
 	return damage

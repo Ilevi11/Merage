@@ -595,6 +595,10 @@ type Snapshot struct {
 	Pending     int          `json:"pending"`
 	Attend      int          `json:"attend,omitempty"`      // check-ins in the current 28-day cycle
 	AttendToday bool         `json:"attendToday,omitempty"` // today's check-in is done
+	SpinToday   bool         `json:"spun,omitempty"`        // the lucky wheel was used today
+	SpinLast    int          `json:"spin,omitempty"`        // slot of the last spin
+	Journey     int          `json:"journey,omitempty"`     // journey steps claimed
+	Collected   []uint16     `json:"col,omitempty"`         // registered items per collection
 }
 
 // AttendDays is the length of the daily check-in cycle.
