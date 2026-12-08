@@ -46,6 +46,15 @@ type progressData struct {
 	toasts   []progressToast
 	streak   float32 // streak HUD alpha
 	clockAt  float64 // a.clock when snap.Now was received
+	splash   progressSplash
+}
+
+// progressSplash is the big centre celebration for a new tier or achievement.
+type progressSplash struct {
+	label, title, body string
+	color              [4]float32
+	at                 float64
+	on                 bool
 }
 
 func (a *App) progressCommand(text string) { a.adminCommand("%s", text) }
@@ -152,6 +161,17 @@ func (a *App) progressConsume() {
 		switch parts[1] {
 		case "s":
 			if s, ok := gxprog.DecodeSnapshot(parts[2]); ok {
+				if p.have && p.haveCfg && s.Season == p.snap.Season {
+					if t := p.cfg.TierOf(s.XP); t > p.cfg.TierOf(p.snap.XP) {
+						p.splash = progressSplash{label: "BATTLE PASS", title: fmt.Sprintf("TIER %d", t), body: "New rewards are ready to claim  •  Y", color: kGold, at: a.clock, on: true}
+					}
+					for i, ach := range gxprog.Achievements {
+						bit := uint64(1) << uint(i)
+						if s.Achieved&bit != 0 && p.snap.Achieved&bit == 0 {
+							p.splash = progressSplash{label: "ACHIEVEMENT UNLOCKED", title: strings.ToUpper(ach.Name), body: "New title: " + ach.Title + "  •  J", color: [4]float32{1, .86, .4, 1}, at: a.clock, on: true}
+						}
+					}
+				}
 				p.snap, p.have, p.clockAt = s, true, a.clock
 			}
 		case "cfg":
@@ -358,6 +378,7 @@ func (a *App) drawProgressHUD(w, h int) {
 		a.kSpaced(0, sub, x+32+a.kWidth(3, label), y+(44-a.kFontH(0))/2, withAlpha([4]float32{1, .7, .45, 1}, al))
 	}
 	a.drawDock(w, h)
+	a.drawSplash(w, h)
 	// Windows: the last focused one is drawn on top.
 	if a.gxTop == &a.journal {
 		a.drawPassWindow(w, h)
@@ -455,4 +476,36 @@ func (a *App) passClaimable() int {
 		}
 	}
 	return n
+}
+
+// drawSplash shows the tier and achievement celebration.
+func (a *App) drawSplash(w, h int) {
+	sp := &a.progress.splash
+	if !sp.on {
+		return
+	}
+	const life = 3.2
+	age := float32(a.clock - sp.at)
+	if age > life {
+		sp.on = false
+		return
+	}
+	in := min(1, age/.35)
+	alpha := in
+	if age > life-.6 {
+		alpha = (life - age) / .6
+	}
+	scale := 1.25 - .25*(1-(1-in)*(1-in))
+	cx, cy := w/2, h*30/100
+	c := sp.color
+	a.kGlow(cx, cy, int(260*scale), withAlpha(c, .22*alpha))
+	a.kGlow(cx, cy, int(140*scale), withAlpha(c, .25*alpha))
+	lw := a.kSpacedWidth(1, sp.label)
+	a.kSpaced(1, sp.label, cx-lw/2, cy-58, withAlpha(c, alpha))
+	tw := a.kWidth(3, sp.title)
+	a.kFont(3).DrawScaled(a.sprites, sp.title, float32(cx)-float32(tw)*scale, float32(cy-30)-float32(a.kFontH(3))*(scale-1), 2*scale, withAlpha(kText, alpha), 0)
+	bw := a.kWidth(1, sp.body)
+	a.kRound(cx-bw/2-18, cy+46, bw+36, 30, 15, withAlpha([4]float32{0, 0, 0, .55}, alpha))
+	a.kText(1, sp.body, cx-bw/2, cy+46+(30-a.kFontH(1))/2, withAlpha(kText, alpha*.9))
+	a.kRect(cx-140, cy+34, 280, 1, withAlpha(c, .5*alpha))
 }
