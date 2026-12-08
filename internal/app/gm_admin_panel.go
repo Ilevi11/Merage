@@ -482,8 +482,13 @@ func (g *adminGUI) field(f *adminField, x, y, w, h int, hint string) bool {
 	switch {
 	case f.text != "":
 		s := f.text
-		for g.a.font.Width(s) > w-12 && len([]rune(s)) > 1 {
-			s = string([]rune(s)[1:])
+		if focused {
+			// Typing: keep the caret end visible.
+			for g.a.font.Width(s) > w-12 && len([]rune(s)) > 1 {
+				s = string([]rune(s)[1:])
+			}
+		} else {
+			s = g.fit(s, w-12)
 		}
 		g.text(s, x+6, ty, admText)
 		if focused && blink {
@@ -494,7 +499,7 @@ func (g *adminGUI) field(f *adminField, x, y, w, h int, hint string) bool {
 			ui.GXRect(sp, solid, x+7, y+4, 1, h-8, admGlow)
 		}
 	default:
-		g.textR(g.fit(hint, w-12), x+w-6, ty, [4]float32{admDim[0], admDim[1], admDim[2], .9})
+		g.text(g.fit(hint, w-12), x+7, ty, [4]float32{admDim[0], admDim[1], admDim[2], .9})
 	}
 	return submitted
 }

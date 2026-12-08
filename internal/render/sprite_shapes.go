@@ -32,7 +32,12 @@ func (s *Sprites) setCircle(x, y, radius float32) {
 
 // DrawRotated rotates an ordinary atlas quad clockwise around its screen centre.
 func (s *Sprites) DrawRotated(t *Texture, cx, cy, w, h, angle, u0, v0, u1, v1 float32, tint [4]float32) {
+	before := s.quads
 	s.Draw(t, cx-w/2, cy-h/2, w, h, u0, v0, u1, v1, tint)
+	if s.quads == before || len(s.verts) < 6 {
+		// Clipped away (or batched elsewhere): never rotate an earlier quad.
+		return
+	}
 	cx, cy = s.xf.point(cx, cy)
 	sine, cosine := math.Sincos(float64(angle))
 	sn, cs := float32(sine), float32(cosine)

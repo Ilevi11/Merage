@@ -131,6 +131,8 @@ func (a *App) drawPassWindow(sw, sh int) {
 		}
 	}
 
+	a.passShowcase(cfg, lx, by+bh-24-58, min(340, px-lx-24), 58, bh)
+
 	// ---------------------------------------------------------------- tier row
 	ry := by + bh + 18
 	badge := 72
@@ -779,4 +781,58 @@ func (a *App) kWrap(size int, text string, x, y, w, maxLines int, c [4]float32) 
 	}
 	flush()
 	return lines * lh
+}
+
+// passShowcase shows the season's headline reward on the banner: the last
+// tier's premium prize (or the free one), like the "final reward" teaser of
+// modern battle passes.
+func (a *App) passShowcase(cfg gxprog.SeasonConfig, x, y, w, h, bannerH int) {
+	n := cfg.TierCount()
+	if n == 0 || w < 200 || bannerH < 190 {
+		return
+	}
+	last := cfg.Tiers[n-1]
+	r, premium := last.Premium, true
+	if r.Empty() {
+		r, premium = last.Free, false
+	}
+	if r.Empty() {
+		return
+	}
+	accent := kGold
+	if !premium {
+		accent = kBlue
+	}
+	a.kRound(x, y, w, h, 12, [4]float32{0, 0, 0, .55})
+	a.kBorder(x, y, w, h, 12, withAlpha(accent, .45))
+	icon := h - 16
+	ix, iy := x+8, y+8
+	pulse := float32(.5 + .5*math.Sin(a.clock*2))
+	a.kGlow(ix+icon/2, iy+icon/2, icon, withAlpha(accent, .10+.10*pulse))
+	a.kRound(ix, iy, icon, icon, 9, [4]float32{0, 0, 0, .45})
+	name := ""
+	switch {
+	case len(r.Items) > 0:
+		it := r.Items[0]
+		a.drawChatItem(it.Type, it.ID, ix+3, iy+3, icon-6, 1)
+		name = a.rewardItemName(it)
+		if it.Count > 1 {
+			name = fmt.Sprintf("%s x%d", name, it.Count)
+		}
+	case r.Points > 0:
+		a.kCircle(ix+icon/2, iy+icon/2, icon/2-5, kPurple)
+		a.kTextC(2, "P", ix, iy+icon/2-a.kFontH(2)/2, icon, [4]float32{.1, .05, .2, 1})
+		name = gxprog.Group(int(r.Points)) + " Points"
+	default:
+		a.kCircle(ix+icon/2, iy+icon/2, icon/2-5, kGold)
+		a.kTextC(2, "G", ix, iy+icon/2-a.kFontH(2)/2, icon, [4]float32{.25, .15, .02, 1})
+		name = gxprog.Group(int(r.Money)) + " Gold"
+	}
+	tx := ix + icon + 12
+	label := fmt.Sprintf("FINAL REWARD  •  TIER %d", n)
+	if premium {
+		label += "  •  PREMIUM"
+	}
+	a.kSpaced(0, a.kFit(0, label, x+w-tx-10), tx, y+10, accent)
+	a.kText(1, a.kFit(1, name, x+w-tx-10), tx, y+h-12-a.kFontH(1), kText)
 }

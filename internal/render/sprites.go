@@ -25,6 +25,7 @@ type Sprites struct {
 	xf                         spriteXform // GX per-window interface size
 	clipRect                   [4]float32
 	clipped                    bool
+	quads                      uint64 // quads queued so far (DrawRotated checks it)
 	prog                       uint32
 	vao, vbo                   uint32
 	uScreen, uMasked           int32
@@ -180,6 +181,7 @@ func (s *Sprites) draw(t *Texture, x, y, w, h, u0, v0, u1, v1 float32, rgba [4]f
 		x, y, w, h = left, top, right-left, bottom-top
 	}
 	slot := s.reserve(t, 6)
+	s.quads++
 	v := func(px, py, u, vv float32) {
 		s.verts = append(s.verts, spriteVertex{
 			Position: [2]float32{px, py}, UV: [2]float32{u, vv}, Color: rgba, Label: [2]float32{s.nameDepth, flat}, TextureSlot: slot,

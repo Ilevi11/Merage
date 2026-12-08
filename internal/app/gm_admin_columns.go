@@ -484,8 +484,8 @@ func (a *App) adminPreviewColumn(g *adminGUI, x, y, w, h, sw, sh int) {
 		}
 		y += 38
 	} else {
-		g.textR("Quantity", x+w, y+5, admText)
-		g.field(&p.itemQty, x+w-half, y, half-60, 24, "1")
+		g.text("Qty", x+w-half+2, y+5, admDim)
+		g.field(&p.itemQty, x+w-half+38, y, half-38, 24, "1")
 		g.field(&p.itemTarget, x, y, half, 24, "Player name")
 		y += 30
 		qty := max(1, atoi(p.itemQty.text))
@@ -513,9 +513,9 @@ func (a *App) adminPreviewColumn(g *adminGUI, x, y, w, h, sw, sh int) {
 	g.header(fmt.Sprintf("My character  —  gold %s", groupDigits(int(a.state.Details.Money))), x, y, w)
 	y += 26
 	row := func(f *adminField, label, id string, run func(int)) {
-		g.textR(label, x+w, y+5, admText)
-		g.field(f, x+90, y, w-90-70, 24, "")
-		if g.button(id, x, y-1, 84, 26, "Set") && f.text != "" {
+		g.text(label, x+2, y+5, admDim)
+		g.field(f, x+70, y, w-70-92, 24, "New value")
+		if g.button(id, x+w-84, y-1, 84, 26, "Set") && f.text != "" {
 			run(atoi(f.text))
 		}
 		y += 30
