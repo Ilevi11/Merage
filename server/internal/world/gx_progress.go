@@ -49,6 +49,8 @@ type gxProgressData struct {
 	WeeklyBonus bool                `json:"weeklyBonus"`
 	Rerolled    bool                `json:"rerolled"`
 	Pending     []gxprog.Item       `json:"pending"`
+	Attend      int                 `json:"attend,omitempty"`     // check-ins done, all cycles
+	AttendLast  int                 `json:"attendLast,omitempty"` // day number of the last check-in
 }
 
 type gxProgressState struct {
@@ -447,7 +449,8 @@ func (s *Session) gxSnapshot() gxprog.Snapshot {
 		Peak: time.Now().Hour() == gxprog.PeakHour, Title: d.Title, Kills: d.Kills, Bosses: d.Bosses, PvP: d.PvP,
 		Dailies: d.Dailies, PvPStreak: d.PvPStreak, Achieved: d.Achieved, Bestiary: bestiary, Mastered: mastered,
 		DailyDay: d.Day, Daily: d.Daily, DailyHave: d.DailyHave, DailyDone: d.DailyDone, DailyBonus: d.DailyBonus,
-		Week: d.Week, WeeklyHave: d.WeeklyHave, WeeklyDone: d.WeeklyDone, Rerolled: d.Rerolled, Quests: d.Quests}
+		Week: d.Week, WeeklyHave: d.WeeklyHave, WeeklyDone: d.WeeklyDone, Rerolled: d.Rerolled, Quests: d.Quests,
+		Attend: gxAttendCycle(d.Attend, d.AttendLast == gxDayNumber(time.Now())), AttendToday: d.AttendLast == gxDayNumber(time.Now())}
 }
 
 func (s *Session) gxCheckAchievements() {
@@ -733,6 +736,24 @@ func (s *Session) handleGXPCommand(text string) bool {
 		if def, ok := gxprog.DailyDefOf(d.Daily[i]); ok {
 			s.gxToast("info", "New mission", def.Name)
 		}
+	case "attend":
+		d := &s.gxp.d
+		today := gxDayNumber(time.Now())
+		if d.AttendLast == today {
+			s.gxToast("warn", "Already checked in", "Come back tomorrow for the next gift.")
+			s.sendGXSnapshot()
+			break
+		}
+		d.Attend++
+		d.AttendLast = today
+		s.gxp.dirty = true
+		day := (d.Attend-1)%gxprog.AttendDays + 1
+		s.gxGrant(gxprog.AttendReward(day), "")
+		s.gxToast("reward", fmt.Sprintf("Day %d check-in", day), gxprog.AttendReward(day).Text(gxItemName))
+		if day%7 == 0 {
+			gxNews(fmt.Sprintf("%s collected the day %d check-in gift!", s.char.Name, day))
+		}
+		s.sendGXSnapshot()
 	case "deliver":
 		s.gxDeliverPending(false)
 		s.gxp.syncDue = true
@@ -827,7 +848,9 @@ func (s *Session) gxMapEntered() {
 				left++
 			}
 		}
-		if left > 0 {
+		if s.gxp.d.AttendLast != gxDayNumber(time.Now()) {
+			s.gxToast("reward", "Daily check-in ready", "Press Esc and open Check-in to collect today's gift.")
+		} else if left > 0 {
 			s.gxToast("info", "Welcome back!", fmt.Sprintf("%d daily missions are waiting. Battle Pass: Y  •  Journal: J", left))
 		}
 	}
@@ -878,4 +901,17 @@ func (s *Session) gxQuestDone() {
 func gxZoneOffset() int {
 	_, off := time.Now().Zone()
 	return off
+}
+
+// gxAttendCycle is the number of days already checked in this 28-day cycle.
+// A finished cycle stays full until the next check-in starts a new one.
+func gxAttendCycle(total int, today bool) int {
+	if total <= 0 {
+		return 0
+	}
+	n := (total-1)%gxprog.AttendDays + 1
+	if n == gxprog.AttendDays && !today {
+		return 0 // the next check-in opens a fresh calendar
+	}
+	return n
 }

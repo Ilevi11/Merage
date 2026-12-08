@@ -593,6 +593,37 @@ type Snapshot struct {
 	Now         int64        `json:"now"` // server unix time, for countdowns
 	TZ          int          `json:"tz"`  // server time zone offset in seconds
 	Pending     int          `json:"pending"`
+	Attend      int          `json:"attend,omitempty"`      // check-ins in the current 28-day cycle
+	AttendToday bool         `json:"attendToday,omitempty"` // today's check-in is done
+}
+
+// AttendDays is the length of the daily check-in cycle.
+const AttendDays = 28
+
+// AttendReward is the gift of check-in day 1..28. Missed days never reset
+// the calendar: every check-in moves one day forward.
+func AttendReward(day int) Reward {
+	day = (day-1)%AttendDays + 1
+	r := Reward{Money: uint32(20_000 + 2_500*day)}
+	switch {
+	case day == 28:
+		r.Points, r.Items = 300, []Item{UltimatePocket, BigLuckyBag}
+	case day == 21:
+		r.Points, r.Items = 150, []Item{BigLuckyBag}
+	case day == 14:
+		r.Points, r.Items = 100, []Item{LapisPocket}
+	case day == 7:
+		r.Points, r.Items = 50, []Item{LuckyBag}
+	case day%7 == 3:
+		r.Items = []Item{SmallSunStone}
+	case day%7 == 5:
+		r.Items = []Item{LinkHammer1}
+	case day%2 == 0:
+		r.Items = []Item{GreatHealing}
+	default:
+		r.Items = []Item{MiniSunStone}
+	}
+	return r
 }
 
 func (s Snapshot) Encode() string {

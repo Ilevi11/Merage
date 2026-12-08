@@ -67,3 +67,18 @@ func TestMilestones(t *testing.T) {
 		t.Fatal("achievement bits")
 	}
 }
+
+func TestAttendRewards(t *testing.T) {
+	for d := 1; d <= AttendDays; d++ {
+		r := AttendReward(d)
+		if r.Money == 0 {
+			t.Fatalf("day %d has no gold", d)
+		}
+		if d%7 == 0 && r.Points == 0 {
+			t.Fatalf("milestone day %d has no points", d)
+		}
+	}
+	if AttendReward(29).Money != AttendReward(1).Money {
+		t.Fatal("the cycle does not wrap")
+	}
+}

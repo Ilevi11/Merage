@@ -44,7 +44,7 @@ type gxMenuSection struct {
 
 var gxMenuSections = []gxMenuSection{
 	{"character", "CHARACTER", []string{"status", "inventory", "skills", "actions", "quests"}},
-	{"growth", "PROGRESSION", []string{"pass", "achievements", "bestiary", "ranks"}},
+	{"growth", "PROGRESSION", []string{"checkin", "pass", "achievements", "bestiary", "ranks"}},
 	{"forge", "FORGE", []string{"lapisia", "lapis", "recreation", "warehouse"}},
 	{"world", "WORLD & SOCIAL", []string{"map", "guild", "mall"}},
 	{"admin", "ADMINISTRATION", []string{"admin", "season"}},
@@ -66,6 +66,9 @@ func gxMenuItems() map[string]gxMenuItem {
 		{id: "skills", desc: "Learn and assign skills", label: "Skills", act: func(a *App) { a.toggleSkills(false) }, on: func(a *App) bool { return a.skills.open }},
 		{id: "actions", desc: "Social and basic actions", label: "Actions", act: func(a *App) { a.toggleSubActions() }, on: func(a *App) bool { return a.subActionsOpen }},
 		{id: "quests", desc: "Active and available quests", label: "Quests", act: func(a *App) { a.toggleQuestLog() }, on: func(a *App) bool { return a.questLog.open }},
+		{id: "checkin", desc: "Collect a gift every day you play", label: "Check-in", act: func(a *App) {
+			a.gxMenu.open, a.gxMenu.page = true, "attend"
+		}, on: func(a *App) bool { return a.gxMenu.open && a.gxMenu.page == "attend" }},
 		{id: "pass", desc: "Season rewards, missions and Pass XP", label: "Battle Pass", key: "Y", act: func(a *App) { a.togglePass() }, on: func(a *App) bool { return a.passWin.open }},
 		{id: "achievements", desc: "Goals, points and titles", label: "Achievements", key: "J", act: journalTab(0), on: func(a *App) bool { return a.journal.open && a.journalState.tab == 0 }},
 		{id: "bestiary", desc: "Monster mastery and kill milestones", label: "Bestiary", act: journalTab(1), on: func(a *App) bool { return a.journal.open && a.journalState.tab == 1 }},
@@ -348,6 +351,8 @@ func (a *App) drawGXMenu(sw, sh int) {
 	hoverDesc := ""
 	if m.page == "settings" {
 		a.drawGXSettings(u, px, pw, top, bottom)
+	} else if m.page == "attend" {
+		hoverDesc = a.drawGXAttend(u, px, pw, top, bottom)
 	} else {
 		// Visible items per section.
 		visible := func(sec string) []string {
@@ -498,9 +503,12 @@ func (a *App) drawGXMenu(sw, sh int) {
 	a.kRect(px, fy, pw, footH, [4]float32{0, 0, 0, .25})
 	a.kRect(px+pad, fy, pw-2*pad, 1, mLine)
 	settingsPage := m.page == "settings"
+	subPage := m.page != ""
 	hint, hc := "Drag tiles to arrange your menu", kFaint
 	if settingsPage {
 		hint = "Changes apply and save at once"
+	} else if subPage {
+		hint = "Missed days never reset your calendar"
 	}
 	if hoverDesc != "" {
 		hint, hc = hoverDesc, mSilver
@@ -517,7 +525,10 @@ func (a *App) drawGXMenu(sw, sh int) {
 		reset = "Click again to confirm"
 	}
 	rw := a.kWidth(0, reset) + 12
-	if u.clicked("gxm-reset", px+pw-pad-rw, fy+10, rw, 22) {
+	if subPage && !settingsPage {
+		reset, rw = "", 0
+	}
+	if rw > 0 && u.clicked("gxm-reset", px+pw-pad-rw, fy+10, rw, 22) {
 		if a.clock < m.resetArm {
 			if settingsPage {
 				a.gxRestoreSettings()
@@ -539,7 +550,7 @@ func (a *App) drawGXMenu(sw, sh int) {
 	bw := (pw - 2*pad - 2*gap) / 3
 	by := fy + 38
 	first := struct{ id, label, icon string }{"settings", "Settings", "settings"}
-	if settingsPage {
+	if subPage {
 		first = struct{ id, label, icon string }{"settings", "All Windows", "actions"}
 	}
 	for i, b := range []struct{ id, label, icon string }{
@@ -558,7 +569,7 @@ func (a *App) drawGXMenu(sw, sh int) {
 		a.kText(1, b.label, ix+28, by+(38-a.kFontH(1))/2, mix(mSilver, kText, t))
 		if u.clicked("gxm-f-"+b.id, x, by, bw, 38) {
 			if b.id == "settings" {
-				if settingsPage {
+				if subPage {
 					m.page = ""
 				} else {
 					m.page = "settings"
@@ -648,6 +659,11 @@ func (a *App) gxMenuTile(x, y, w, h int, it gxMenuItem, t float32, alpha float32
 	}
 	if on {
 		a.kCircle(x+10, y+10, 3, withAlpha(kGold, alpha))
+	}
+	if it.id == "checkin" && a.progress.have && !a.progress.snap.AttendToday {
+		pulse := float32(.6 + .4*math.Sin(a.clock*4))
+		a.kGlow(x+w-16, y+h/2-24, 14, withAlpha(kRed, .4*pulse*alpha))
+		a.kCircle(x+w-16, y+h/2-24, 6, withAlpha(kRed, alpha))
 	}
 	// Rewards waiting: the same red count as the dock button.
 	if it.id == "pass" {
@@ -745,6 +761,13 @@ func (a *App) gxIcon(kind string, cx, cy, s int, c [4]float32) {
 		L(0, -10, 5, 2)
 		L(5, 2, 12, -6)
 		dot(0, -12, 2)
+	case "checkin": // calendar with a check
+		box(-12, -9, 24, 21, 3)
+		L(-12, -3, 12, -3)
+		L(-6, -13, -6, -7)
+		L(6, -13, 6, -7)
+		L(-5, 4, -1, 8)
+		L(-1, 8, 6, 0)
 	case "achievements": // trophy
 		box(-8, -12, 16, 14, 6)
 		L(0, 2, 0, 8)
