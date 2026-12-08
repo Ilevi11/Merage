@@ -201,17 +201,9 @@ func (a *App) drawInventory(w, h int) {
 	}
 	x, y := a.inventoryUI.Origin(w, h)
 	a.clearTooltipUnderPanel(x, y, ui.InventoryWidth, ui.InventoryHeight)
+	a.drawInventoryFrame(x, y, v.bag, a.state.Details.Money, a.bagLocks(), a.freeBagSlots())
 	a.inventoryUI.DrawTools(a.sprites, a.font, w, h, v.bag, a.state.Details.Money, a.bagLocks(), a.freeBagSlots())
-	if tool := ui.InventoryTool(a.lastMouseX-x, a.lastMouseY-y); tool != ui.InventoryToolNone {
-		tx, ty, size := ui.InventoryToolRect(tool)
-		a.sprites.Draw(a.white, float32(x+tx), float32(y+ty), float32(size), float32(size), 0, 0, 1, 1, [4]float32{1, 1, 1, .15})
-	}
-
 	a.drawInventoryPreview(w, h)
-	a.inventoryUI.DrawCosmeticSlots(a.sprites, a.font, w, h, func(slot uint8) bool {
-		_, ok := a.state.Inventory[[2]uint8{0, slot}]
-		return ok
-	})
 	for key, it := range a.state.Inventory {
 		if key[0] != 0 && key[0] != v.bag {
 			continue
@@ -222,7 +214,7 @@ func (a *App) drawInventory(w, h int) {
 		}
 		cx, cy = cx+x, cy+y
 		if v.selected && key == v.source {
-			a.sprites.Draw(a.white, float32(cx), float32(cy), float32(size), float32(size), 0, 0, 1, 1, [4]float32{1, .8, .2, .3})
+			a.kRound(cx, cy, size, size, 8, withAlpha(mCyan, .35))
 		}
 		if d := a.itemsItem(it.Type, it.TypeID); d != nil {
 			a.drawItemIcon(d, cx, cy, size, white, &it)

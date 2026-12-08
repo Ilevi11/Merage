@@ -105,7 +105,7 @@ func (a *App) gxSettingsRows(tab int) []gxSettingRow {
 			onOff("Player names", "", &s.PlayerNames),
 			onOff("Monster names", "", &s.MonsterNames),
 			head("THEME"),
-			{kind: rowToggle, label: "Classic window colours", sub: "Original brown and gold art; applies after a restart", toggle: &s.ClassicUI},
+			{kind: rowToggle, label: "Blue window colours", sub: "Experimental recolour of the original windows; after a restart", toggle: &s.ThemeUI},
 			head("SCREEN"),
 			{kind: rowLevel, label: "Interface size", sub: "Also Ctrl + mouse wheel", level: &s.UISize, levels: []string{"100%", "120%", "140%", "160%", "180%", "200%"}, minimum: 100},
 			onOff("Speech balloons", "", &s.WordBalloon),

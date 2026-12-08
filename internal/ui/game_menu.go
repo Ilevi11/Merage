@@ -109,8 +109,8 @@ type ClientSettings struct {
 	// GX admin panel window (F12); a zero width keeps the centred default.
 	AdminX, AdminY, AdminW, AdminH int `json:",omitempty"`
 	BagLock                        int // GX: bit per bag (1-5) kept out of the sort
-	// GX: original brown-and-gold window art instead of the GX night-blue theme.
-	ClassicUI bool `json:",omitempty"`
+	// GX: recolour the original window art to the GX night blue (experimental).
+	ThemeUI bool `json:",omitempty"`
 }
 
 func DefaultClientSettings() ClientSettings {

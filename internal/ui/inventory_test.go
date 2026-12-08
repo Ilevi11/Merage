@@ -7,9 +7,9 @@ func TestInventoryCellsAndGaps(t *testing.T) {
 		bag, slot  uint8
 		x, y, size int
 	}{
-		{1, 0, 15, 283, 32}, {5, 23, 210, 400, 32},
-		{0, 0, 16, 50, 28}, {0, 5, 212, 50, 28}, {0, 8, 58, 224, 20}, {0, 13, 212, 215, 28},
-		{0, 14, 212, 182, 28}, {0, 15, 16, 215, 28}, {0, 16, 212, 149, 28},
+		{1, 0, 51, 436, 48}, {5, 23, 321, 598, 48},
+		{0, 0, 16, 60, 40}, {0, 5, 364, 60, 40}, {0, 8, 96, 342, 36}, {0, 13, 364, 290, 40},
+		{0, 14, 364, 244, 40}, {0, 15, 16, 290, 40}, {0, 16, 364, 198, 40},
 	} {
 		x, y, size, ok := InventoryCell(tc.bag, tc.slot)
 		if !ok || x != tc.x || y != tc.y || size != tc.size {
@@ -25,7 +25,7 @@ func TestInventoryCellsAndGaps(t *testing.T) {
 			t.Fatalf("hit=%v %v", key, ok)
 		}
 	}
-	for _, p := range [][2]int{{47, 283}, {15, 315}, {250, 400}, {120, 120}, {46, 60}} {
+	for _, p := range [][2]int{{100, 436}, {51, 485}, {380, 600}, {120, 120}, {60, 60}} {
 		if _, ok := InventoryHit(p[0], p[1], 1); ok {
 			t.Fatalf("gap %v selected an item", p)
 		}
@@ -51,7 +51,7 @@ func TestInventoryCellsAndGaps(t *testing.T) {
 }
 
 func TestInventoryToolsAndLocks(t *testing.T) {
-	if InventoryTool(20, 460) != InventoryToolSort || InventoryTool(50, 460) != InventoryToolTrash || InventoryTool(100, 460) != InventoryToolNone {
+	if InventoryTool(20, 670) != InventoryToolSort || InventoryTool(60, 670) != InventoryToolTrash || InventoryTool(120, 670) != InventoryToolNone {
 		t.Fatal("tool buttons")
 	}
 	for bag := range 5 {
@@ -60,7 +60,7 @@ func TestInventoryToolsAndLocks(t *testing.T) {
 			t.Fatalf("lock %d", bag)
 		}
 	}
-	if InventoryLock(20, 265) != -1 {
+	if InventoryLock(30, 400) != -1 {
 		t.Fatal("tab body is not a lock")
 	}
 }

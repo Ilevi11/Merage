@@ -176,7 +176,7 @@ var configFields = func() []iniField {
 		intField("VIDEO", "GLOW_LEVEL", func(s *ui.ClientSettings) *int { return &s.Glow }),
 		intField("VIDEO", "GAMMA", func(s *ui.ClientSettings) *int { return &s.Brightness }),
 		boolField("VIDEO", "SHADOW", func(s *ui.ClientSettings) *bool { return &s.Shadows }, false),
-		boolField("VIDEO", "GX_CLASSIC_UI", func(s *ui.ClientSettings) *bool { return &s.ClassicUI }, false),
+		boolField("VIDEO", "GX_THEME_UI", func(s *ui.ClientSettings) *bool { return &s.ThemeUI }, false),
 		boolField("VIDEO", "WATER", func(s *ui.ClientSettings) *bool { return &s.Water }, false),
 		boolField("VIDEO", "CLOAK", func(s *ui.ClientSettings) *bool { return &s.HideCloak }, true),
 		boolField("VIDEO", "HELMET", func(s *ui.ClientSettings) *bool { return &s.HideHelmet }, true),

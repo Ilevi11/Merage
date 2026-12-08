@@ -1,13 +1,11 @@
 package ui
 
 import (
-	"fmt"
-
 	"github.com/Spelunkern/Shaiya-GX/internal/platform"
 	"github.com/Spelunkern/Shaiya-GX/internal/render"
 )
 
-const InventoryWidth, InventoryHeight = 256, 486
+const InventoryWidth, InventoryHeight = 420, 704
 const InventoryBagSlots = 24
 
 // Original slots: Game.exe 0x4f6750, table 0x70a2f8 (14 position pairs).
@@ -16,11 +14,11 @@ const InventoryBagSlots = 24
 // GX layout: armour + costume on the left, weapon/shield/cape + wings, pet and
 // mount on the right (28px), accessories in a row under the preview (20px).
 var equipmentCells = [...][3]int{
-	{16, 50, 28}, {16, 83, 28}, {16, 116, 28}, {16, 149, 28}, {16, 182, 28}, // helmet..boots
-	{212, 50, 28}, {212, 83, 28}, {212, 116, 28}, // weapon, shield, cape
-	{58, 224, 20}, {88, 224, 20}, {118, 224, 20}, {148, 224, 20}, {178, 224, 20}, // necklace, rings, bracelets
-	{212, 215, 28},                                // mount
-	{212, 182, 28}, {16, 215, 28}, {212, 149, 28}, // pet, costume, wings
+	{16, 60, 40}, {16, 106, 40}, {16, 152, 40}, {16, 198, 40}, {16, 244, 40}, // helmet..boots
+	{364, 60, 40}, {364, 106, 40}, {364, 152, 40}, // weapon, shield, cape
+	{96, 342, 36}, {144, 342, 36}, {192, 342, 36}, {240, 342, 36}, {288, 342, 36}, // necklace, rings, bracelets
+	{364, 290, 40},                                // mount
+	{364, 244, 40}, {16, 290, 40}, {364, 198, 40}, // pet, costume, wings
 }
 
 func InventoryToolRect(tool int) (x, y, size int) {
@@ -32,7 +30,7 @@ func InventoryToolRect(tool int) (x, y, size int) {
 }
 
 // InventoryPreviewRect is the character preview opening (x, y, width, height).
-var InventoryPreviewRect = [4]int{48, 46, 160, 174}
+var InventoryPreviewRect = [4]int{68, 60, 284, 270}
 
 // GX inventory tools at the bottom of the frame and the lock on every bag tab.
 const (
@@ -41,7 +39,7 @@ const (
 	InventoryToolTrash
 )
 
-var inventoryTools = [...][3]int{{}, {14, 451, 24}, {42, 451, 24}}
+var inventoryTools = [...][3]int{{}, {16, 662, 30}, {52, 662, 30}}
 
 // InventoryTool identifies the sort or trash button under a frame position.
 func InventoryTool(x, y int) int {
@@ -54,7 +52,27 @@ func InventoryTool(x, y int) int {
 	return InventoryToolNone
 }
 
-func inventoryLockRect(bag int) (x, y, size int) { return 11 + bag*47 + 31, 257, 14 }
+// GX inventory: bag tabs at y 392 (72x32, 77 apart), a 6x4 grid of 48px
+// cells from (51, 436), tools and gold in the footer.
+const (
+	invTabX, invTabY, invTabW, invTabH, invTabPitch = 20, 392, 72, 32, 77
+	invGridX, invGridY, invCell, invGap             = 51, 436, 48, 6
+)
+
+// InventoryTabRect is the frame rectangle of bag tab 0-4.
+func InventoryTabRect(bag int) (x, y, w, h int) {
+	return invTabX + bag*invTabPitch, invTabY, invTabW, invTabH
+}
+
+// InventoryCloseRect is the close control of the frame.
+func InventoryCloseRect() (x, y, size int) { return InventoryWidth - 42, 12, 28 }
+
+// InventoryLockRect is the sort lock of bag tab 0-4.
+func InventoryLockRect(bag int) (x, y, size int) { return inventoryLockRect(bag) }
+
+func inventoryLockRect(bag int) (x, y, size int) {
+	return invTabX + bag*invTabPitch + invTabW - 22, invTabY + 9, 14
+}
 
 // InventoryLock identifies the lock of a bag tab (0-4) under a frame position.
 func InventoryLock(x, y int) int {
@@ -86,7 +104,7 @@ func InventoryCell(bag, slot uint8) (x, y, size int, ok bool) {
 	if bag > 5 || slot >= InventoryBagSlots {
 		return
 	}
-	return 15 + int(slot%6)*39, 283 + int(slot/6)*39, 32, true
+	return invGridX + int(slot%6)*(invCell+invGap), invGridY + int(slot/6)*(invCell+invGap), invCell, true
 }
 func InventoryHit(mx, my int, bag uint8) ([2]uint8, bool) {
 	for _, b := range []uint8{0, bag} {
@@ -117,7 +135,9 @@ func NewInventory(t Textures) (*Inventory, error) {
 	ld := &loader{t: t}
 	v := &Inventory{frame: ld.get("inven.png"), bag: ld.get("inven_bag.png"), hover: -1, held: -1}
 	v.tabs = [2]*render.Texture{ld.get("inven_button1.png"), ld.get("inven_button2.png")}
-	v.close = nativeClose(ld.get("talk1_close_button.png"), 231, 8)
+	cx, cy, cs := InventoryCloseRect()
+	v.close = nativeClose(ld.get("talk1_close_button.png"), cx, cy)
+	v.close.HitW, v.close.HitH = cs, cs
 	if tex, err := t.Interface("gx_inven_lock.png"); err == nil {
 		v.lock = tex
 	}
@@ -152,50 +172,8 @@ func (v *Inventory) Draw(s render.QuadDrawer, f *Font, w, h int, bag uint8, mone
 // DrawTools is Draw with the GX bag locks (bit per bag) and the free-slot
 // count (negative hides it).
 func (v *Inventory) DrawTools(s render.QuadDrawer, f *Font, w, h int, bag uint8, money uint32, locked uint8, free int) {
-	x, y := v.Origin(w, h)
-	s.Draw(v.frame, float32(x), float32(y), 256, 486, 0, 0, 1, 486.0/512, white)
-	for i := 0; v.gxTabs != nil && i < 5; i++ {
-		row := float32(0)
-		switch {
-		case uint8(i+1) == bag:
-			row = 2
-		case i == v.hover:
-			row = 1
-		}
-		s.Draw(v.gxTabs, float32(x+11+i*47), float32(y+254), 48, 24, float32(i)/5, row/3, float32(i+1)/5, (row+1)/3, white)
-	}
-	for i := 0; v.gxTabs == nil && i < 5; i++ {
-		selected := uint8(i+1) == bag
-		sheet, dy, gx, gu := 1, 257, 16, float32(.5)
-		if selected {
-			sheet, dy, gx, gu = 0, 251, 14, 0
-		}
-		u := float32(0)
-		if i == v.hover {
-			u = .5
-		}
-		s.Draw(v.tabs[sheet], float32(x+11+i*47), float32(y+dy), 64, 32, u, float32(i)/8, u+.5, float32(i+1)/8, white)
-		s.Draw(v.bag, float32(x+11+i*47+gx), float32(y+dy), 32, 32, gu, 0, gu+.5, 1, white)
-	}
-	if v.lock != nil {
-		for b := range 5 {
-			lx, ly, size := inventoryLockRect(b)
-			u := float32(.5)
-			tint := [4]float32{1, 1, 1, .55}
-			if locked&(1<<b) != 0 {
-				u, tint = 0, white
-			}
-			s.Draw(v.lock, float32(x+lx), float32(y+ly), float32(size), float32(size), u, 0, u+.5, 1, tint)
-		}
-	}
-	if free >= 0 {
-		text := fmt.Sprintf("%d/%d", free, 5*InventoryBagSlots)
-		f.DrawScaled(s, text, float32(x+71), float32(y+457), .85, [4]float32{.8, .82, .86, 1}, 40)
-	}
-	v.close.OriginX, v.close.OriginY = x, y
-	v.close.Draw(s)
-	text := GoldText(money)
-	f.Draw(s, text, x+234-f.Width(text), y+459, goldTint(money), 110)
+	// GX: the frame, tabs, locks, tools and gold are drawn by the client in
+	// the GX style (app.drawInventoryFrame); this keeps the hit layout only.
 }
 
 func (v *Inventory) Origin(w, h int) (int, int) {
@@ -213,8 +191,11 @@ func (v *Inventory) Origin(w, h int) (int, int) {
 
 // InventoryBagTab identifies native bag tabs for clicks and held-item drags.
 func InventoryBagTab(x, y int) int {
-	if y >= 251 && y < 279 && x >= 11 && x < 246 {
-		return (x - 11) / 47
+	for bag := range 5 {
+		tx, ty, tw, th := InventoryTabRect(bag)
+		if x >= tx && x < tx+tw && y >= ty && y < ty+th {
+			return bag
+		}
 	}
 	return -1
 }
@@ -238,7 +219,8 @@ func (v *Inventory) FreeAt(mx, my, w, h int, bag uint8) bool {
 		InventoryTool(rx, ry) != InventoryToolNone || InventoryLock(rx, ry) >= 0 {
 		return false
 	}
-	return !(rx >= 231 && rx < 253 && ry >= 8 && ry < 30) // native 22px close control
+	cx, cy, cs := InventoryCloseRect()
+	return !(rx >= cx && rx < cx+cs && ry >= cy && ry < cy+cs)
 }
 
 // DrawCosmeticSlots names the empty cosmetic slots (pet, costume, wings)

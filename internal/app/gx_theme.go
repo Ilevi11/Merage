@@ -113,12 +113,12 @@ func hsvToRGB(h, s, v float64) (float64, float64, float64) {
 
 // classicUI reads the theme choice once, before the settings are loaded:
 // the window art is uploaded at startup.
-func (a *App) classicUI() bool {
+func (a *App) themedUI() bool {
 	if !a.themeRead {
 		a.themeRead = true
 		if a.cfg.RememberLayout {
 			if v, _, err := readClientSettings(); err == nil {
-				a.themeClassic = v.ClassicUI
+				a.themeClassic = v.ThemeUI
 			}
 		}
 	}
