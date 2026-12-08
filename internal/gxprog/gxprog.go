@@ -1,21 +1,20 @@
 // Package gxprog holds the GX progression rules shared by the server and the
 // client: the season battle pass, monster mastery (kill N of one monster),
-// kill streaks, daily missions and achievements with their titles. The server
-// applies them; the client only draws them, so both always agree.
+// kill streaks, daily and weekly missions and achievements with their
+// titles. The server applies them; the client only draws them, so both
+// always agree. The battle pass content itself is a SeasonConfig that GMs
+// edit from the admin panel.
 package gxprog
 
 import (
+	"encoding/json"
 	"fmt"
 	"strconv"
 	"strings"
 )
 
 const (
-	Season      = 1
-	SeasonName  = "الموسم الأول: صحوة كلاوديان"
-	Tiers       = 50
-	TierXP      = 1000 // battle pass XP per tier
-	PremiumCost = 1500 // cash points to unlock the premium track
+	MaxTiers = 100
 
 	// Battle pass XP sources.
 	MobXPBase      = 2
@@ -35,64 +34,72 @@ const (
 
 // Item is one reward item. The server checks it exists before granting it.
 type Item struct {
-	Type, ID uint8
-	Count    int
-	Name     string
+	Type  uint8  `json:"t"`
+	ID    uint8  `json:"id"`
+	Count int    `json:"n"`
+	Name  string `json:"-"`
 }
 
 var (
-	MiniSunStone    = Item{100, 108, 1, "حجر خبرة الشمس الصغير"}
-	SmallSunStone   = Item{100, 109, 1, "حجر خبرة الشمس"}
-	SunStone        = Item{100, 135, 1, "حجر خبرة الشمس الكبير"}
-	EtainPotion     = Item{100, 1, 3, "جرعة إيتين"}
-	HealthRemedy    = Item{100, 2, 3, "علاج الصحة"}
-	GreatHealing    = Item{25, 21, 20, "جرعة شفاء كبيرة"}
-	LuckyBag        = Item{44, 187, 1, "كيس الحظ"}
-	BigLuckyBag     = Item{44, 188, 1, "كيس الحظ الكبير"}
-	LapisPocket     = Item{100, 68, 1, "كيس لابيس غامض"}
-	NormalPocket    = Item{100, 78, 1, "كيس أغراض"}
-	HardPocket      = Item{100, 79, 1, "كيس أغراض نادر"}
-	UltimatePocket  = Item{100, 80, 1, "كيس الأغراض الأسطوري"}
-	LinkHammer1     = Item{100, 195, 1, "مطرقة الربط 1"}
-	LinkHammer3     = Item{100, 197, 1, "مطرقة الربط 3"}
-	LinkHammer5     = Item{100, 199, 1, "مطرقة الربط 5"}
-	TeleportStone   = Item{100, 65, 1, "حجر الانتقال"}
-	MysteriousCharm = Item{100, 113, 1, "تعويذة غامضة"}
-	DragonCharm     = Item{100, 72, 1, "تعويذة التنين الأزرق"}
-	TigerCharm      = Item{100, 73, 1, "تعويذة النمر الأبيض"}
-	PhoenixCharm    = Item{100, 74, 1, "تعويذة العنقاء الحمراء"}
-	VictoryFirework = Item{100, 115, 5, "ألعاب نارية النصر"}
-	StatReset       = Item{100, 48, 1, "حجر إعادة الإحصائيات"}
+	MiniSunStone    = Item{100, 108, 1, "Mini Sun EXP Stone"}
+	SmallSunStone   = Item{100, 109, 1, "Small Sun EXP Stone"}
+	SunStone        = Item{100, 135, 1, "Sun EXP Stone"}
+	EtainPotion     = Item{100, 1, 3, "Etain Potion"}
+	HealthRemedy    = Item{100, 2, 3, "Health Remedy"}
+	GreatHealing    = Item{25, 21, 20, "Great Healing Potion"}
+	LuckyBag        = Item{44, 187, 1, "Lucky Bag"}
+	BigLuckyBag     = Item{44, 188, 1, "Big Lucky Bag"}
+	LapisPocket     = Item{100, 68, 1, "Mysterious Lapis Pocket"}
+	NormalPocket    = Item{100, 78, 1, "Item Pocket"}
+	HardPocket      = Item{100, 79, 1, "Hard Item Pocket"}
+	UltimatePocket  = Item{100, 80, 1, "Ultimate Item Pocket"}
+	LinkHammer1     = Item{100, 195, 1, "Linking Hammer Lv1"}
+	LinkHammer3     = Item{100, 197, 1, "Linking Hammer Lv3"}
+	LinkHammer5     = Item{100, 199, 1, "Linking Hammer Lv5"}
+	TeleportStone   = Item{100, 65, 1, "Teleportation Stone"}
+	MysteriousCharm = Item{100, 113, 1, "Mysterious Charm"}
+	DragonCharm     = Item{100, 72, 1, "Blue Dragon Charm"}
+	TigerCharm      = Item{100, 73, 1, "White Tiger Charm"}
+	PhoenixCharm    = Item{100, 74, 1, "Red Phoenix Charm"}
+	VictoryFirework = Item{100, 115, 5, "Victory Firecracker"}
+	StatReset       = Item{100, 48, 1, "Stat Reset Stone"}
 )
 
 // Reward is what one step pays out.
 type Reward struct {
-	Money  uint32
-	Points uint32 // cash points
-	XP     uint32 // battle pass XP
-	Items  []Item
+	Money  uint32 `json:"g,omitempty"`
+	Points uint32 `json:"p,omitempty"` // cash points
+	XP     uint32 `json:"x,omitempty"` // battle pass XP
+	Items  []Item `json:"i,omitempty"`
 }
 
 func (r Reward) Empty() bool { return r.Money == 0 && r.Points == 0 && r.XP == 0 && len(r.Items) == 0 }
 
-// Text is a short Arabic summary such as "5,000 ذهب • 20 نقطة • حجر خبرة".
-func (r Reward) Text() string {
+// Text is a short summary such as "5,000 Gold • 20 Points • Lucky Bag". name
+// resolves item names (nil uses the built-in names).
+func (r Reward) Text(name func(Item) string) string {
 	var parts []string
 	if r.Money > 0 {
-		parts = append(parts, Group(int(r.Money))+" ذهب")
+		parts = append(parts, Group(int(r.Money))+" Gold")
 	}
 	if r.Points > 0 {
-		parts = append(parts, Group(int(r.Points))+" نقطة")
+		parts = append(parts, Group(int(r.Points))+" Points")
 	}
 	for _, it := range r.Items {
-		if it.Count > 1 {
-			parts = append(parts, fmt.Sprintf("%s ×%d", it.Name, it.Count))
-		} else {
-			parts = append(parts, it.Name)
+		n := it.Name
+		if name != nil {
+			n = name(it)
 		}
+		if n == "" {
+			n = fmt.Sprintf("Item %d-%d", it.Type, it.ID)
+		}
+		if it.Count > 1 {
+			n = fmt.Sprintf("%s x%d", n, it.Count)
+		}
+		parts = append(parts, n)
 	}
 	if r.XP > 0 {
-		parts = append(parts, Group(int(r.XP))+" خبرة باس")
+		parts = append(parts, Group(int(r.XP))+" Pass XP")
 	}
 	if len(parts) == 0 {
 		return "—"
@@ -113,16 +120,103 @@ func Group(n int) string {
 	return b.String()
 }
 
-// ---------------------------------------------------------------- battle pass
+// ---------------------------------------------------------------- season
 
-// TierOf converts total battle pass XP to the reached tier (0..Tiers).
-func TierOf(xp uint32) int { return min(int(xp/TierXP), Tiers) }
+// PassTier is one battle pass tier: a free and a premium reward.
+type PassTier struct {
+	Free    Reward `json:"f"`
+	Premium Reward `json:"p"`
+}
 
-// FreeReward is the free track reward of tier t (1..Tiers).
-func FreeReward(t int) Reward {
+// SeasonConfig is the battle pass content GMs edit from the admin panel.
+type SeasonConfig struct {
+	Season      int        `json:"season"`
+	Name        string     `json:"name"`
+	Subtitle    string     `json:"sub"`
+	EndsAt      int64      `json:"ends"` // unix seconds; 0 never ends
+	TierXP      uint32     `json:"tierXP"`
+	PremiumCost uint32     `json:"price"`
+	Banner      string     `json:"banner"` // file under data/interface/gx/season
+	Tiers       []PassTier `json:"tiers"`
+}
+
+// DefaultSeason is the built-in first season.
+func DefaultSeason() SeasonConfig {
+	c := SeasonConfig{Season: 1, Name: "Claudian Awakening", Subtitle: "Season 1  •  Rise through 50 tiers of rewards",
+		TierXP: 1000, PremiumCost: 1500}
+	for t := 1; t <= 50; t++ {
+		c.Tiers = append(c.Tiers, PassTier{Free: defaultFree(t), Premium: defaultPremium(t)})
+	}
+	return c
+}
+
+// Normalize keeps a configuration within the limits the game supports.
+func (c *SeasonConfig) Normalize() {
+	c.Season = max(c.Season, 1)
+	c.TierXP = min(max(c.TierXP, 100), 1_000_000)
+	c.PremiumCost = min(c.PremiumCost, 1_000_000)
+	if len(c.Tiers) > MaxTiers {
+		c.Tiers = c.Tiers[:MaxTiers]
+	}
+	if len(c.Tiers) == 0 {
+		c.Tiers = []PassTier{{}}
+	}
+	c.Name = clip(c.Name, 48)
+	c.Subtitle = clip(c.Subtitle, 96)
+	for i := range c.Tiers {
+		for _, r := range []*Reward{&c.Tiers[i].Free, &c.Tiers[i].Premium} {
+			if len(r.Items) > 4 {
+				r.Items = r.Items[:4]
+			}
+			for j := range r.Items {
+				r.Items[j].Count = min(max(r.Items[j].Count, 1), 255)
+			}
+		}
+	}
+}
+
+func clip(s string, n int) string {
+	if r := []rune(s); len(r) > n {
+		return string(r[:n])
+	}
+	return s
+}
+
+// TierCount is the number of tiers in the season.
+func (c SeasonConfig) TierCount() int { return len(c.Tiers) }
+
+// MaxXP is the pass XP that reaches the last tier.
+func (c SeasonConfig) MaxXP() uint32 { return c.TierXP * uint32(len(c.Tiers)) }
+
+// TierOf converts total pass XP to the reached tier (0..TierCount).
+func (c SeasonConfig) TierOf(xp uint32) int {
+	if c.TierXP == 0 {
+		return 0
+	}
+	return min(int(xp/c.TierXP), len(c.Tiers))
+}
+
+// Ended reports whether the season is over at unix time now.
+func (c SeasonConfig) Ended(now int64) bool { return c.EndsAt > 0 && now >= c.EndsAt }
+
+func (c SeasonConfig) Encode() string {
+	b, _ := json.Marshal(c)
+	return string(b)
+}
+
+func DecodeSeason(s string) (SeasonConfig, bool) {
+	var c SeasonConfig
+	if err := json.Unmarshal([]byte(s), &c); err != nil {
+		return SeasonConfig{}, false
+	}
+	c.Normalize()
+	return c, true
+}
+
+func defaultFree(t int) Reward {
 	r := Reward{Money: uint32(3000 * t)}
 	switch {
-	case t == Tiers:
+	case t == 50:
 		r.Points = 500
 		r.Items = []Item{BigLuckyBag, SunStone}
 	case t%10 == 0:
@@ -144,8 +238,7 @@ func FreeReward(t int) Reward {
 
 var premiumCycle = []Item{EtainPotion, MiniSunStone, TeleportStone, MysteriousCharm, SmallSunStone, VictoryFirework, LinkHammer1, LuckyBag}
 
-// PremiumReward is the premium track reward of tier t (1..Tiers).
-func PremiumReward(t int) Reward {
+func defaultPremium(t int) Reward {
 	r := Reward{Points: 15, Money: uint32(2000 * t)}
 	switch t {
 	case 10:
@@ -165,6 +258,48 @@ func PremiumReward(t int) Reward {
 		}
 	}
 	return r
+}
+
+// ParseItems reads "type:id:count,type:id:count" ("-" or "" is none).
+func ParseItems(s string) ([]Item, bool) {
+	s = strings.TrimSpace(s)
+	if s == "" || s == "-" {
+		return nil, true
+	}
+	var out []Item
+	for _, part := range strings.Split(s, ",") {
+		f := strings.Split(part, ":")
+		if len(f) < 2 || len(f) > 3 {
+			return nil, false
+		}
+		t, e1 := strconv.Atoi(f[0])
+		id, e2 := strconv.Atoi(f[1])
+		n := 1
+		var e3 error
+		if len(f) == 3 {
+			n, e3 = strconv.Atoi(f[2])
+		}
+		if e1 != nil || e2 != nil || e3 != nil || t < 1 || t > 255 || id < 0 || id > 255 || n < 1 || n > 255 {
+			return nil, false
+		}
+		out = append(out, Item{Type: uint8(t), ID: uint8(id), Count: n})
+	}
+	if len(out) > 4 {
+		return nil, false
+	}
+	return out, true
+}
+
+// FormatItems is the inverse of ParseItems.
+func FormatItems(items []Item) string {
+	if len(items) == 0 {
+		return "-"
+	}
+	parts := make([]string, len(items))
+	for i, it := range items {
+		parts[i] = fmt.Sprintf("%d:%d:%d", it.Type, it.ID, max(it.Count, 1))
+	}
+	return strings.Join(parts, ",")
 }
 
 // ---------------------------------------------------------------- monster mastery
@@ -256,7 +391,7 @@ func BountyPoints(streak uint32) uint32 {
 	return min(10*streak, 300)
 }
 
-// ---------------------------------------------------------------- daily missions
+// ---------------------------------------------------------------- missions
 
 type DailyKind uint8
 
@@ -279,14 +414,14 @@ type DailyDef struct {
 }
 
 var Dailies = []DailyDef{
-	{DailyKill, 150, "اقتل 150 وحش"},
-	{DailyKillMany, 400, "اقتل 400 وحش"},
-	{DailyBoss, 1, "اقتل زعيم واحد"},
-	{DailyPvP, 3, "اقتل 3 لاعبين من المملكة الأخرى"},
-	{DailyStreak, 75, "وصّل سلسلة قتل 75"},
-	{DailyMastery, 1, "حقق مرحلة إتقان لأي وحش"},
-	{DailyPassXP, 1500, "اجمع 1,500 خبرة باتل باس"},
-	{DailyQuest, 3, "أنهِ 3 كويستات"},
+	{DailyKill, 150, "Slay 150 monsters"},
+	{DailyKillMany, 400, "Slay 400 monsters"},
+	{DailyBoss, 1, "Defeat a boss"},
+	{DailyPvP, 3, "Defeat 3 enemy players"},
+	{DailyStreak, 75, "Reach a 75 kill streak"},
+	{DailyMastery, 1, "Reach a monster mastery milestone"},
+	{DailyPassXP, 1500, "Earn 1,500 Pass XP"},
+	{DailyQuest, 3, "Complete 3 quests"},
 }
 
 func DailyDefOf(k DailyKind) (DailyDef, bool) {
@@ -344,9 +479,9 @@ var DailyAllReward = Reward{Points: 30, Items: []Item{MiniSunStone}}
 
 // Weeklies are the three missions of every week, the same for everyone.
 var Weeklies = [3]DailyDef{
-	{DailyKill, 2500, "اقتل 2,500 وحش هالأسبوع"},
-	{DailyBoss, 5, "اقتل 5 زعماء هالأسبوع"},
-	{DailyDailies, 10, "أنهِ 10 مهام يومية هالأسبوع"},
+	{DailyKill, 2500, "Slay 2,500 monsters"},
+	{DailyBoss, 5, "Defeat 5 bosses"},
+	{DailyDailies, 10, "Complete 10 daily missions"},
 }
 
 // WeeklyReward pays one finished weekly mission.
@@ -374,37 +509,41 @@ const (
 	StatQuests
 )
 
+// StatNames label the statistics.
+var StatNames = map[Stat]string{StatKills: "Hunting", StatBosses: "Bosses", StatPvP: "PvP", StatBestStreak: "Streaks",
+	StatDailies: "Missions", StatTier: "Season", StatBestiary: "Bestiary", StatMastered: "Bestiary", StatQuests: "Quests"}
+
 type Achievement struct {
-	Name, Title string
-	Stat        Stat
-	Target      uint32
-	Points      uint32
+	Name, Desc, Title string
+	Stat              Stat
+	Target            uint32
+	Points            uint32
 }
 
 // Achievements unlock in order of their index; title N is Achievements[N-1].
 var Achievements = []Achievement{
-	{"الصياد: اقتل 100 وحش", "الصياد", StatKills, 100, 10},
-	{"قاتل الوحوش: اقتل 1,000 وحش", "قاتل الوحوش", StatKills, 1000, 30},
-	{"المُبيد: اقتل 10,000 وحش", "المُبيد", StatKills, 10000, 100},
-	{"أسطورة الصيد: اقتل 50,000 وحش", "أسطورة الصيد", StatKills, 50000, 300},
-	{"كاسر الزعماء: اقتل أول زعيم", "كاسر الزعماء", StatBosses, 1, 20},
-	{"قاهر العمالقة: اقتل 25 زعيم", "قاهر العمالقة", StatBosses, 25, 80},
-	{"سيد الزعماء: اقتل 100 زعيم", "سيد الزعماء", StatBosses, 100, 200},
-	{"المحارب: اقتل 10 لاعبين", "المحارب", StatPvP, 10, 20},
-	{"أمير الحرب: اقتل 100 لاعب", "أمير الحرب", StatPvP, 100, 80},
-	{"الفاتح: اقتل 1,000 لاعب", "الفاتح", StatPvP, 1000, 300},
-	{"لا يُوقف: سلسلة قتل 100", "لا يُوقف", StatBestStreak, 100, 30},
-	{"الإعصار: سلسلة قتل 500", "الإعصار", StatBestStreak, 500, 150},
-	{"المثابر: أنهِ 7 مهام يومية", "المثابر", StatDailies, 7, 20},
-	{"المخلص: أنهِ 30 مهمة يومية", "المخلص", StatDailies, 30, 80},
-	{"نجم الموسم: مستوى 25 بالباتل باس", "نجم الموسم", StatTier, 25, 50},
-	{"بطل الموسم: مستوى 50 بالباتل باس", "بطل الموسم", StatTier, 50, 200},
-	{"عالِم الوحوش: أول مرحلة إتقان لـ25 وحش", "عالِم الوحوش", StatBestiary, 25, 100},
-	{"خبير الوحوش: اقتل 1,000 من وحش واحد", "خبير الوحوش", StatMastered, 1, 100},
-	{"المغامر: أنهِ 25 كويست", "المغامر", StatQuests, 25, 40},
-	{"الرحّالة: أنهِ 150 كويست", "الرحّالة", StatQuests, 150, 150},
-	{"سيد الوحوش: اقتل 1,000 من 10 وحوش مختلفة", "سيد الوحوش", StatMastered, 10, 300},
-	{"الأسطورة الحية: أنهِ 100 مهمة يومية", "الأسطورة الحية", StatDailies, 100, 250},
+	{"Hunter", "Slay 100 monsters", "the Hunter", StatKills, 100, 10},
+	{"Monster Slayer", "Slay 1,000 monsters", "Monster Slayer", StatKills, 1000, 30},
+	{"Exterminator", "Slay 10,000 monsters", "the Exterminator", StatKills, 10000, 100},
+	{"Legend of the Hunt", "Slay 50,000 monsters", "Legend of the Hunt", StatKills, 50000, 300},
+	{"Boss Breaker", "Defeat your first boss", "Boss Breaker", StatBosses, 1, 20},
+	{"Titan Bane", "Defeat 25 bosses", "Titan Bane", StatBosses, 25, 80},
+	{"Lord of Bosses", "Defeat 100 bosses", "Lord of Bosses", StatBosses, 100, 200},
+	{"Warrior", "Defeat 10 enemy players", "the Warrior", StatPvP, 10, 20},
+	{"Warlord", "Defeat 100 enemy players", "Warlord", StatPvP, 100, 80},
+	{"Conqueror", "Defeat 1,000 enemy players", "the Conqueror", StatPvP, 1000, 300},
+	{"Unstoppable", "Reach a 100 kill streak", "the Unstoppable", StatBestStreak, 100, 30},
+	{"Hurricane", "Reach a 500 kill streak", "the Hurricane", StatBestStreak, 500, 150},
+	{"Dedicated", "Complete 7 daily missions", "the Dedicated", StatDailies, 7, 20},
+	{"Devoted", "Complete 30 daily missions", "the Devoted", StatDailies, 30, 80},
+	{"Season Star", "Reach battle pass tier 25", "Season Star", StatTier, 25, 50},
+	{"Season Champion", "Reach battle pass tier 50", "Season Champion", StatTier, 50, 200},
+	{"Scholar of Beasts", "Reach the first milestone on 25 monsters", "Scholar of Beasts", StatBestiary, 25, 100},
+	{"Beast Expert", "Slay 1,000 of a single monster", "Beast Expert", StatMastered, 1, 100},
+	{"Adventurer", "Complete 25 quests", "the Adventurer", StatQuests, 25, 40},
+	{"Wayfarer", "Complete 150 quests", "the Wayfarer", StatQuests, 150, 150},
+	{"Beastmaster", "Slay 1,000 of 10 different monsters", "Beastmaster", StatMastered, 10, 300},
+	{"Living Legend", "Complete 100 daily missions", "Living Legend", StatDailies, 100, 250},
 }
 
 func AchievementReward(i int) Reward {
@@ -421,91 +560,72 @@ func TitleName(title int) string {
 
 // ---------------------------------------------------------------- wire
 
-// Snapshot is the "GXP|s|" record the server sends and the client reads.
+// Snapshot is the "GXP|s|" record (JSON) the server sends and the client reads.
 type Snapshot struct {
-	Season, XP                  uint32
-	Premium                     bool
-	Streak, BestStreak          uint32
-	Peak                        bool
-	Title                       int
-	Kills, Bosses, PvP, Dailies uint32
-	PvPStreak                   uint32
-	Achieved                    uint64
-	Bestiary, Mastered          uint32
-	DailyDay                    int
-	Daily                       [3]DailyKind
-	DailyHave                   [3]uint32
-	DailyDone                   [3]bool
-	DailyBonus                  bool
-	Week                        int
-	WeeklyHave                  [3]uint32
-	WeeklyDone                  [3]bool
-	Rerolled                    bool
-	Quests                      uint32
-}
-
-func b2u(b bool) uint64 {
-	if b {
-		return 1
-	}
-	return 0
+	Season      int          `json:"season"`
+	XP          uint32       `json:"xp"`
+	Premium     bool         `json:"premium"`
+	ClaimedFree [2]uint64    `json:"cf"`
+	ClaimedPrem [2]uint64    `json:"cp"`
+	Streak      uint32       `json:"streak"`
+	BestStreak  uint32       `json:"best"`
+	Peak        bool         `json:"peak"`
+	Title       int          `json:"title"`
+	Kills       uint32       `json:"kills"`
+	Bosses      uint32       `json:"bosses"`
+	PvP         uint32       `json:"pvp"`
+	Dailies     uint32       `json:"dailies"`
+	Quests      uint32       `json:"quests"`
+	PvPStreak   uint32       `json:"pvpStreak"`
+	Achieved    uint64       `json:"ach"`
+	Bestiary    uint32       `json:"bestiary"`
+	Mastered    uint32       `json:"mastered"`
+	DailyDay    int          `json:"day"`
+	Daily       [3]DailyKind `json:"daily"`
+	DailyHave   [3]uint32    `json:"dailyHave"`
+	DailyDone   [3]bool      `json:"dailyDone"`
+	DailyBonus  bool         `json:"dailyBonus"`
+	Week        int          `json:"week"`
+	WeeklyHave  [3]uint32    `json:"weeklyHave"`
+	WeeklyDone  [3]bool      `json:"weeklyDone"`
+	WeeklyBonus bool         `json:"weeklyBonus"`
+	Rerolled    bool         `json:"rerolled"`
+	Now         int64        `json:"now"` // server unix time, for countdowns
+	TZ          int          `json:"tz"`  // server time zone offset in seconds
+	Pending     int          `json:"pending"`
 }
 
 func (s Snapshot) Encode() string {
-	v := []uint64{uint64(s.Season), uint64(s.XP), b2u(s.Premium), uint64(s.Streak), uint64(s.BestStreak), b2u(s.Peak),
-		uint64(s.Title), uint64(s.Kills), uint64(s.Bosses), uint64(s.PvP), uint64(s.Dailies), uint64(s.PvPStreak),
-		s.Achieved, uint64(s.Bestiary), uint64(s.Mastered), uint64(s.DailyDay), b2u(s.DailyBonus)}
-	for i := 0; i < 3; i++ {
-		v = append(v, uint64(s.Daily[i]), uint64(s.DailyHave[i]), b2u(s.DailyDone[i]))
-	}
-	v = append(v, uint64(s.Week))
-	for i := 0; i < 3; i++ {
-		v = append(v, uint64(s.WeeklyHave[i]), b2u(s.WeeklyDone[i]))
-	}
-	v = append(v, b2u(s.Rerolled), uint64(s.Quests))
-	parts := make([]string, len(v))
-	for i, n := range v {
-		parts[i] = strconv.FormatUint(n, 10)
-	}
-	return strings.Join(parts, "~")
+	b, _ := json.Marshal(s)
+	return string(b)
 }
 
 func DecodeSnapshot(text string) (Snapshot, bool) {
-	f := strings.Split(text, "~")
-	if len(f) < 26 {
+	var s Snapshot
+	if err := json.Unmarshal([]byte(text), &s); err != nil {
 		return Snapshot{}, false
-	}
-	v := make([]uint64, len(f))
-	for i, x := range f {
-		n, err := strconv.ParseUint(strings.TrimSpace(x), 10, 64)
-		if err != nil {
-			return Snapshot{}, false
-		}
-		v[i] = n
-	}
-	s := Snapshot{Season: uint32(v[0]), XP: uint32(v[1]), Premium: v[2] != 0, Streak: uint32(v[3]), BestStreak: uint32(v[4]),
-		Peak: v[5] != 0, Title: int(v[6]), Kills: uint32(v[7]), Bosses: uint32(v[8]), PvP: uint32(v[9]), Dailies: uint32(v[10]),
-		PvPStreak: uint32(v[11]), Achieved: v[12], Bestiary: uint32(v[13]), Mastered: uint32(v[14]), DailyDay: int(v[15]), DailyBonus: v[16] != 0}
-	for i := 0; i < 3; i++ {
-		s.Daily[i], s.DailyHave[i], s.DailyDone[i] = DailyKind(v[17+i*3]), uint32(v[18+i*3]), v[19+i*3] != 0
-	}
-	if len(v) >= 33 {
-		s.Week = int(v[26])
-		for i := 0; i < 3; i++ {
-			s.WeeklyHave[i], s.WeeklyDone[i] = uint32(v[27+i*2]), v[28+i*2] != 0
-		}
-	}
-	if len(v) >= 34 {
-		s.Rerolled = v[33] != 0
-	}
-	if len(v) >= 35 {
-		s.Quests = uint32(v[34])
 	}
 	return s, true
 }
 
-// StatValue reads an achievement statistic from a snapshot.
-func (s Snapshot) StatValue(st Stat) uint32 {
+// Claimed reports whether tier t (1-based) of a track is claimed.
+func Claimed(bits [2]uint64, t int) bool {
+	if t < 1 || t > 128 {
+		return false
+	}
+	return bits[(t-1)/64]&(uint64(1)<<uint((t-1)%64)) != 0
+}
+
+// SetClaimed marks tier t (1-based) of a track as claimed.
+func SetClaimed(bits *[2]uint64, t int) {
+	if t >= 1 && t <= 128 {
+		bits[(t-1)/64] |= uint64(1) << uint((t-1)%64)
+	}
+}
+
+// StatValue reads an achievement statistic from a snapshot; tier is the
+// reached battle pass tier.
+func (s Snapshot) StatValue(st Stat, tier int) uint32 {
 	switch st {
 	case StatKills:
 		return s.Kills
@@ -518,7 +638,7 @@ func (s Snapshot) StatValue(st Stat) uint32 {
 	case StatDailies:
 		return s.Dailies
 	case StatTier:
-		return uint32(TierOf(s.XP))
+		return uint32(tier)
 	case StatBestiary:
 		return s.Bestiary
 	case StatMastered:

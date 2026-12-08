@@ -117,7 +117,7 @@ type adminPanel struct {
 	previewIcon    *sdata.Item
 }
 
-var adminClassNames = []string{"محارب", "مدافع", "قاتل", "رامي", "ساحر", "كاهن"}
+var adminClassNames = []string{"Fighter", "Defender", "Ranger", "Archer", "Mage", "Priest"}
 
 func (p *adminPanel) init() {
 	p.w, p.h = 1180, 700

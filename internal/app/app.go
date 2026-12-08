@@ -113,9 +113,16 @@ type App struct {
 	buffLayout                          ui.BuffLayout
 	gameMenu                            *ui.GameMenu
 	menuOpen                            bool
-	gxPanel                             ui.GXPanel     // GX graphics centre (']' / 'د')
-	admin                               adminPanel     // GX GM admin panel (F12)
-	progress                            progressWindow // GX progress window (J): battle pass, dailies, achievements
+	gxPanel                             ui.GXPanel   // GX graphics centre (']' / 'د')
+	admin                               adminPanel   // GX GM admin panel (F12)
+	progress                            progressData // GX progression data from the server
+	passWin, journal                    kWindow      // GX Battle Pass (Y) and Journal (J) windows
+	pass                                passState
+	journalState                        journalUI
+	gxTop                               *kWindow // GX window drawn on top
+	kitTex                              gxKit
+	fontM, fontL, fontXL                *ui.Font // GX kit text sizes
+	gxSW, gxSH                          int
 	raidOnce                            bool
 	raidReturn                          uint8
 	menuConfirm                         *ui.Message
@@ -418,6 +425,16 @@ func New(cfg Config, arc *archive.Archive) (*App, error) {
 		return nil, err
 	}
 	a.chatTextFont.SetBorder(.5)
+	// GX windows: larger text sizes; the 13px UI font stands in if one fails.
+	if f, err := fonts.LoadWithUpload(16, a.uploadInterfaceTexture); err == nil {
+		a.fontM = f
+	}
+	if f, err := fonts.LoadEmphasisWithUpload(22, a.uploadInterfaceTexture); err == nil {
+		a.fontL = f
+	}
+	if f, err := fonts.LoadEmphasisWithUpload(34, a.uploadInterfaceTexture); err == nil {
+		a.fontXL = f
+	}
 
 	if b, err := arc.ReadFile("sysmsg-uni.txt"); err == nil {
 		a.msg = text.ParseSysMsg(b)

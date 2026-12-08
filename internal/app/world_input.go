@@ -249,7 +249,10 @@ func (a *App) worldControls(in *platform.Input, w, h int) platform.Input {
 	}
 
 	if !captured && (hasChar(in, 'j') || hasChar(in, 'ت')) {
-		a.toggleProgress()
+		a.toggleJournal()
+	}
+	if !captured && (hasChar(in, 'y') || hasChar(in, 'غ')) {
+		a.togglePass()
 	}
 	rightWindow, wheelZoom := false, false
 	a.skills.barPointer = false

@@ -119,3 +119,40 @@ func GXLeaderboard(key string, limit int) ([]GXRankEntry, error) {
 	}
 	return out, rows.Err()
 }
+
+const gxSeasonTable = `CREATE TABLE IF NOT EXISTS GX_Season (ID INTEGER PRIMARY KEY, Data TEXT NOT NULL)`
+
+// LoadGXSeason returns the stored battle pass season, or "" when none.
+func LoadGXSeason() (string, error) {
+	pool, err := Pool(GameData)
+	if err != nil {
+		return "", err
+	}
+	c, cancel := ctx()
+	defer cancel()
+	if _, err := pool.ExecContext(c, gxSeasonTable); err != nil {
+		return "", err
+	}
+	var data string
+	err = pool.QueryRowContext(c, `SELECT Data FROM GX_Season WHERE ID = 1`).Scan(&data)
+	if errors.Is(err, sql.ErrNoRows) {
+		return "", nil
+	}
+	return data, err
+}
+
+// SaveGXSeason stores the battle pass season.
+func SaveGXSeason(data string) error {
+	pool, err := Pool(GameData)
+	if err != nil {
+		return err
+	}
+	c, cancel := ctx()
+	defer cancel()
+	if _, err := pool.ExecContext(c, gxSeasonTable); err != nil {
+		return err
+	}
+	_, err = pool.ExecContext(c, `INSERT INTO GX_Season (ID, Data) VALUES (1, ?1)
+		ON CONFLICT(ID) DO UPDATE SET Data = excluded.Data`, data)
+	return err
+}

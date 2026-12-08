@@ -1,14 +1,40 @@
 package gxprog
 
-import "testing"
+import (
+	"reflect"
+	"testing"
+)
 
 func TestSnapshotRoundTrip(t *testing.T) {
-	s := Snapshot{Season: 1, XP: 12345, Premium: true, Streak: 7, Title: 3, Achieved: 1<<17 | 5,
+	s := Snapshot{Season: 2, XP: 12345, Premium: true, Streak: 7, Title: 3, Achieved: 1<<17 | 5,
 		Daily: PickDailies(42, 100), DailyHave: [3]uint32{1, 2, 3}, DailyDone: [3]bool{true, false, true}, DailyDay: 100,
 		Week: 14, WeeklyHave: [3]uint32{9, 8, 7}, WeeklyDone: [3]bool{false, true, false}, Rerolled: true, Quests: 77}
+	SetClaimed(&s.ClaimedFree, 1)
+	SetClaimed(&s.ClaimedPrem, 100)
 	d, ok := DecodeSnapshot(s.Encode())
-	if !ok || d != s {
+	if !ok || !reflect.DeepEqual(d, s) {
 		t.Fatalf("round trip = %v %+v", ok, d)
+	}
+	if !Claimed(d.ClaimedFree, 1) || Claimed(d.ClaimedFree, 2) || !Claimed(d.ClaimedPrem, 100) {
+		t.Fatal("claimed bits")
+	}
+}
+
+func TestSeasonConfig(t *testing.T) {
+	c := DefaultSeason()
+	if c.TierCount() != 50 || c.TierOf(999) != 0 || c.TierOf(1000) != 1 || c.TierOf(1<<30) != 50 {
+		t.Fatal("tiers")
+	}
+	d, ok := DecodeSeason(c.Encode())
+	if !ok || d.Encode() != c.Encode() {
+		t.Fatalf("season round trip %v", ok)
+	}
+	items, ok := ParseItems("100:108:2,44:187")
+	if !ok || len(items) != 2 || items[0].Count != 2 || items[1].Count != 1 || FormatItems(items) != "100:108:2,44:187:1" {
+		t.Fatalf("items %v %v", ok, items)
+	}
+	if _, ok := ParseItems("1:2:3:4"); ok {
+		t.Fatal("bad items accepted")
 	}
 }
 
@@ -18,18 +44,19 @@ func TestDailiesAreDistinct(t *testing.T) {
 		if p[0] == p[1] || p[1] == p[2] || p[0] == p[2] {
 			t.Fatalf("character %d: %v", c, p)
 		}
+		k := RerollKind(p, 1, c, 5)
+		if k == p[0] || k == p[1] || k == p[2] {
+			t.Fatalf("reroll kept a current mission: %v -> %v", p, k)
+		}
 	}
 }
 
-func TestMilestonesAndTiers(t *testing.T) {
+func TestMilestones(t *testing.T) {
 	if MilestoneIndex(49) != 0 || MilestoneIndex(50) != 1 || MilestoneIndex(5000) != len(Milestones) {
 		t.Fatal("milestone index")
 	}
 	if NextMilestone(120) != 200 || NextMilestone(5000) != 0 {
 		t.Fatal("next milestone")
-	}
-	if TierOf(999) != 0 || TierOf(1000) != 1 || TierOf(1<<30) != Tiers {
-		t.Fatal("tier")
 	}
 	for i := 1; i < len(Milestones); i++ {
 		if MasteryReward(i, 60, false).Money <= MasteryReward(i-1, 60, false).Money {
@@ -38,15 +65,5 @@ func TestMilestonesAndTiers(t *testing.T) {
 	}
 	if len(Achievements) > 64 {
 		t.Fatal("achievement bits")
-	}
-}
-
-func TestReroll(t *testing.T) {
-	for c := uint32(1); c < 100; c++ {
-		cur := PickDailies(c, 5)
-		k := RerollKind(cur, 1, c, 5)
-		if k == cur[0] || k == cur[1] || k == cur[2] {
-			t.Fatalf("reroll kept a current mission: %v -> %v", cur, k)
-		}
 	}
 }

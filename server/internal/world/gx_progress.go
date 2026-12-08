@@ -20,11 +20,13 @@ import (
 // mailbox. Answers for the client start with "GXP|" and never reach chat.
 
 type gxProgressData struct {
-	Season      uint32              `json:"season"`
+	Season      int                 `json:"season"`
 	XP          uint32              `json:"xp"`
 	Premium     bool                `json:"premium"`
-	FreeTier    int                 `json:"freeTier"`
-	PremTier    int                 `json:"premTier"`
+	FreeTier    int                 `json:"freeTier,omitempty"` // before claims: tiers paid automatically
+	PremTier    int                 `json:"premTier,omitempty"`
+	ClaimedFree [2]uint64           `json:"claimedFree"`
+	ClaimedPrem [2]uint64           `json:"claimedPrem"`
 	Mobs        map[uint16]uint32   `json:"mobs"`
 	Kills       uint32              `json:"kills"`
 	Quests      uint32              `json:"quests"`
@@ -111,11 +113,14 @@ func (s *Session) loadGXProgress() {
 	if d.Mobs == nil {
 		d.Mobs = map[uint16]uint32{}
 	}
-	if d.Season != gxprog.Season {
-		// A new season restarts the pass; mastery, stats and titles stay.
-		d.Season, d.XP, d.Premium, d.FreeTier, d.PremTier = gxprog.Season, 0, false, 0, 0
-		s.gxp.dirty = true
+	// Tiers paid automatically before rewards were claimed stay paid.
+	for ; d.FreeTier > 0; d.FreeTier-- {
+		gxprog.SetClaimed(&d.ClaimedFree, d.FreeTier)
 	}
+	for ; d.PremTier > 0; d.PremTier-- {
+		gxprog.SetClaimed(&d.ClaimedPrem, d.PremTier)
+	}
+	s.gxCheckSeason(false)
 	s.gxp.loaded = true
 	s.gxp.savedAt = time.Now()
 	s.gxRollDay(time.Now())
@@ -134,6 +139,23 @@ func (s *Session) saveGXProgress() {
 		return
 	}
 	s.gxp.dirty, s.gxp.savedAt = false, time.Now()
+}
+
+// gxCheckSeason restarts the pass when GMs start a new season; mastery,
+// statistics, achievements and titles stay.
+func (s *Session) gxCheckSeason(announce bool) {
+	d := &s.gxp.d
+	cfg := gxSeason()
+	if d.Season == cfg.Season {
+		return
+	}
+	d.Season, d.XP, d.Premium = cfg.Season, 0, false
+	d.ClaimedFree, d.ClaimedPrem = [2]uint64{}, [2]uint64{}
+	s.gxp.dirty, s.gxp.syncDue = true, true
+	if announce {
+		s.sendGXSeason()
+		s.gxToast("tier", "A new season has begun", cfg.Name+": your battle pass starts again at tier 0.")
+	}
 }
 
 // gxRollDay gives the character new daily missions on a new day.
@@ -162,7 +184,7 @@ func (s *Session) tickGXProgress(now time.Time) {
 	}
 	if s.dead && !g.wasDead {
 		if g.streak >= 10 {
-			s.gxToast(fmt.Sprintf("انقطعت سلسلة القتل عند %d", g.streak))
+			s.gxToast("warn", "Kill streak lost", fmt.Sprintf("Your streak ended at %d kills.", g.streak))
 		}
 		g.streak = 0
 		if g.d.PvPStreak > 0 {
@@ -176,8 +198,9 @@ func (s *Session) tickGXProgress(now time.Time) {
 	}
 	if gxDayNumber(now) != g.d.Day {
 		s.gxRollDay(now)
-		s.gxToast("مهام يومية جديدة جاهزة! افتح نافذة التقدم (J)")
+		s.gxToast("info", "New daily missions", "Three new missions are waiting in the Battle Pass (Y).")
 	}
+	s.gxCheckSeason(true)
 	if len(g.d.Pending) > 0 && now.Sub(g.pendingAt) > time.Minute {
 		g.pendingAt = now
 		s.gxDeliverPending(false)
@@ -217,9 +240,9 @@ func (s *Session) gxMobKill(mobID, level uint16) {
 	}
 	for i, m := range gxprog.StreakMilestones {
 		if g.streak == m {
-			s.gxGrant(gxprog.StreakReward(i, s.char.Level), fmt.Sprintf("سلسلة قتل %d!", m))
+			s.gxGrant(gxprog.StreakReward(i, s.char.Level), fmt.Sprintf("%d Kill Streak!", m))
 			if i >= 2 {
-				gxNews(fmt.Sprintf("%s وصل سلسلة قتل %d بدون ما يموت!", s.char.Name, m))
+				gxNews(fmt.Sprintf("%s is on a %d kill streak!", s.char.Name, m))
 			}
 		}
 	}
@@ -243,7 +266,7 @@ func (s *Session) gxMobKill(mobID, level uint16) {
 			name = def.Name
 		}
 		r := gxprog.MasteryReward(after-1, level, low)
-		s.gxGrant(r, fmt.Sprintf("إتقان %s: %d قتلة", name, gxprog.Milestones[after-1]))
+		s.gxGrant(r, fmt.Sprintf("%s Mastery: %s kills", name, gxprog.Group(int(gxprog.Milestones[after-1]))))
 		s.gxDailyAdd(gxprog.DailyMastery, 1, 0)
 	}
 
@@ -252,11 +275,11 @@ func (s *Session) gxMobKill(mobID, level uint16) {
 		s.gxDailyAdd(gxprog.DailyBoss, 1, 0)
 		if !slices.Contains(d.FirstBoss, mobID) {
 			d.FirstBoss = append(d.FirstBoss, mobID)
-			name := "زعيم"
+			name := "a boss"
 			if def != nil {
 				name = def.Name
 			}
-			s.gxGrant(gxprog.FirstBossReward, "أول قتلة لـ "+name)
+			s.gxGrant(gxprog.FirstBossReward, "First kill: "+name)
 		}
 	}
 	s.gxDailyAdd(gxprog.DailyKill, 1, 0)
@@ -299,11 +322,11 @@ func (s *Session) gxPvPKill(victim string, victimLevel uint16, victimStreak uint
 	s.gxAddXP(gxprog.PvPXP, true)
 	s.gxDailyAdd(gxprog.DailyPvP, 1, 0)
 	if bounty := gxprog.BountyPoints(victimStreak); bounty > 0 {
-		s.gxGrant(gxprog.Reward{Points: bounty}, "جائزة رأس "+victim)
-		gxNews(fmt.Sprintf("%s أسقط %s وأخذ جائزة رأسه (%d نقطة)", s.char.Name, victim, bounty))
+		s.gxGrant(gxprog.Reward{Points: bounty}, "Bounty collected: "+victim)
+		gxNews(fmt.Sprintf("%s collected the bounty on %s (%d points)!", s.char.Name, victim, bounty))
 	}
 	if d.PvPStreak >= gxprog.BountyStart && d.PvPStreak%gxprog.BountyStart == 0 {
-		gxNews(fmt.Sprintf("مطلوب: %s قتل %d لاعب بدون ما يموت. جائزة رأسه %d نقطة!", s.char.Name, d.PvPStreak, gxprog.BountyPoints(d.PvPStreak)))
+		gxNews(fmt.Sprintf("WANTED: %s has %d kills in a row. Bounty: %d points!", s.char.Name, d.PvPStreak, gxprog.BountyPoints(d.PvPStreak)))
 	}
 	s.gxCheckAchievements()
 }
@@ -322,24 +345,45 @@ func (s *Session) gxAddXP(xp uint32, boosted bool) {
 		}
 	}
 	d := &g.d
-	d.XP = min(d.XP+xp, uint32(gxprog.Tiers*gxprog.TierXP))
+	cfg := gxSeason()
+	if cfg.Ended(time.Now().Unix()) {
+		return
+	}
+	before := cfg.TierOf(d.XP)
+	d.XP = min(d.XP+xp, cfg.MaxXP())
 	g.dirty, g.syncDue = true, true
 	s.gxDailyAdd(gxprog.DailyPassXP, xp, 0)
-	s.gxPayTiers()
+	if after := cfg.TierOf(d.XP); after > before {
+		s.gxToast("tier", fmt.Sprintf("Tier %d reached!", after), "New battle pass rewards are ready to claim (Y).")
+		s.gxCheckAchievements()
+	}
 }
 
-func (s *Session) gxPayTiers() {
+// gxClaim pays tier t of a track; quiet skips the toast.
+func (s *Session) gxClaim(premium bool, t int, quiet bool) bool {
 	d := &s.gxp.d
-	tier := gxprog.TierOf(d.XP)
-	for d.FreeTier < tier {
-		d.FreeTier++
-		s.gxGrant(gxprog.FreeReward(d.FreeTier), fmt.Sprintf("باتل باس: المستوى %d", d.FreeTier))
+	cfg := gxSeason()
+	if t < 1 || t > cfg.TierCount() || t > cfg.TierOf(d.XP) {
+		return false
 	}
-	for d.Premium && d.PremTier < tier {
-		d.PremTier++
-		s.gxGrant(gxprog.PremiumReward(d.PremTier), fmt.Sprintf("باتل باس المميز: المستوى %d", d.PremTier))
+	bits, r, track := &d.ClaimedFree, cfg.Tiers[t-1].Free, "Free"
+	if premium {
+		if !d.Premium {
+			return false
+		}
+		bits, r, track = &d.ClaimedPrem, cfg.Tiers[t-1].Premium, "Premium"
 	}
-	s.gxCheckAchievements()
+	if gxprog.Claimed(*bits, t) {
+		return false
+	}
+	gxprog.SetClaimed(bits, t)
+	s.gxp.dirty, s.gxp.syncDue = true, true
+	why := fmt.Sprintf("Tier %d %s reward", t, track)
+	if quiet {
+		why = ""
+	}
+	s.gxGrant(r, why)
+	return true
 }
 
 // gxDailyAdd advances the day's missions of kind k by add, or raises them to
@@ -361,11 +405,11 @@ func (s *Session) gxDailyAdd(k gxprog.DailyKind, add, value uint32) {
 		d.DailyHave[i], d.DailyDone[i] = def.Target, true
 		d.Dailies++
 		s.gxp.dirty = true
-		s.gxGrant(gxprog.DailyReward(s.char.Level), "مهمة يومية: "+def.Name)
+		s.gxGrant(gxprog.DailyReward(s.char.Level), "Daily mission complete: "+def.Name)
 		s.gxDailyAdd(gxprog.DailyDailies, 1, 0)
 		if d.DailyDone[0] && d.DailyDone[1] && d.DailyDone[2] && !d.DailyBonus {
 			d.DailyBonus = true
-			s.gxGrant(gxprog.DailyAllReward, "أنهيت كل مهام اليوم!")
+			s.gxGrant(gxprog.DailyAllReward, "All daily missions complete!")
 		}
 	}
 	for i, def := range gxprog.Weeklies {
@@ -378,10 +422,10 @@ func (s *Session) gxDailyAdd(k gxprog.DailyKind, add, value uint32) {
 			continue
 		}
 		d.WeeklyHave[i], d.WeeklyDone[i] = def.Target, true
-		s.gxGrant(gxprog.WeeklyReward, "مهمة أسبوعية: "+def.Name)
+		s.gxGrant(gxprog.WeeklyReward, "Weekly mission complete: "+def.Name)
 		if d.WeeklyDone[0] && d.WeeklyDone[1] && d.WeeklyDone[2] && !d.WeeklyBonus {
 			d.WeeklyBonus = true
-			s.gxGrant(gxprog.WeeklyAllReward, "أنهيت كل مهام الأسبوع!")
+			s.gxGrant(gxprog.WeeklyAllReward, "All weekly missions complete!")
 		}
 	}
 }
@@ -398,7 +442,8 @@ func (s *Session) gxSnapshot() gxprog.Snapshot {
 			mastered++
 		}
 	}
-	return gxprog.Snapshot{Season: d.Season, XP: d.XP, Premium: d.Premium, Streak: g.streak, BestStreak: d.BestStreak,
+	return gxprog.Snapshot{Season: d.Season, XP: d.XP, Premium: d.Premium, ClaimedFree: d.ClaimedFree, ClaimedPrem: d.ClaimedPrem,
+		Now: time.Now().Unix(), TZ: gxZoneOffset(), Pending: len(d.Pending), WeeklyBonus: d.WeeklyBonus, Streak: g.streak, BestStreak: d.BestStreak,
 		Peak: time.Now().Hour() == gxprog.PeakHour, Title: d.Title, Kills: d.Kills, Bosses: d.Bosses, PvP: d.PvP,
 		Dailies: d.Dailies, PvPStreak: d.PvPStreak, Achieved: d.Achieved, Bestiary: bestiary, Mastered: mastered,
 		DailyDay: d.Day, Daily: d.Daily, DailyHave: d.DailyHave, DailyDone: d.DailyDone, DailyBonus: d.DailyBonus,
@@ -408,16 +453,18 @@ func (s *Session) gxSnapshot() gxprog.Snapshot {
 func (s *Session) gxCheckAchievements() {
 	d := &s.gxp.d
 	snap := s.gxSnapshot()
+	tier := gxSeason().TierOf(d.XP)
 	for i, a := range gxprog.Achievements {
 		bit := uint64(1) << uint(i)
-		if d.Achieved&bit != 0 || snap.StatValue(a.Stat) < a.Target {
+		if d.Achieved&bit != 0 || snap.StatValue(a.Stat, tier) < a.Target {
 			continue
 		}
 		d.Achieved |= bit
 		s.gxp.dirty = true
-		s.gxGrant(gxprog.AchievementReward(i), "إنجاز جديد: "+a.Name+" — لقب: "+a.Title)
-		if i == 3 || i == 6 || i == 9 || i == 11 || i == 15 {
-			gxNews(fmt.Sprintf("%s حصل على لقب «%s»!", s.char.Name, a.Title))
+		s.gxToast("ach", "Achievement unlocked: "+a.Name, "New title: "+a.Title)
+		s.gxGrant(gxprog.AchievementReward(i), "")
+		if i == 3 || i == 6 || i == 9 || i == 11 || i == 15 || i == 20 {
+			gxNews(fmt.Sprintf("%s earned the title \"%s\"!", s.char.Name, a.Title))
 		}
 	}
 }
@@ -445,8 +492,11 @@ func (s *Session) gxGrant(r gxprog.Reward, why string) {
 		s.gxp.dirty = true
 		s.gxDeliverPending(true)
 	}
-	s.gxToast(why + "  ←  " + r.Text())
-	s.log.Printf("GX progress reward character_id=%d reason=%q reward=%q", s.char.ID, why, r.Text())
+	text := r.Text(gxItemName)
+	if why != "" {
+		s.gxToast("reward", why, text)
+	}
+	s.log.Printf("GX progress reward character_id=%d reason=%q reward=%q", s.char.ID, why, text)
 	if r.XP > 0 {
 		s.gxAddXP(r.XP, false)
 	}
@@ -506,23 +556,32 @@ func (s *Session) gxDeliverPending(quiet bool) {
 	}
 	d.Pending = left
 	if len(left) > 0 && !quiet {
-		s.gxToast(fmt.Sprintf("عندك %d جائزة تنتظر مكان فارغ بالشنطة", len(left)))
+		s.gxToast("warn", "Inventory full", fmt.Sprintf("%d reward items are waiting for free bag space.", len(left)))
 	} else if len(left) > 0 {
-		s.gxToast("الشنطة ممتلئة: الجوائز محفوظة لك وتوصلك أول ما تفضّي مكان")
+		s.gxToast("warn", "Inventory full", "Your rewards are kept safe and arrive as soon as you free a bag slot.")
 	}
 }
 
 // ---------------------------------------------------------------- client wire
 
-func (s *Session) gxToast(text string) {
-	s.gmReply("GXP|toast|" + gxaField(text))
+// gxToast shows a notification card: kind is reward, tier, ach, info or warn.
+func (s *Session) gxToast(kind, title, body string) {
+	s.gmReply("GXP|toast|" + kind + "~" + gxaField(title) + "~" + gxaField(body))
+}
+
+// gxItemName names a reward item from the server catalog.
+func gxItemName(it gxprog.Item) string {
+	if def := db.MustDefs().Item(it.Type, it.ID); def != nil && def.Name != "" {
+		return def.Name
+	}
+	return it.Name
 }
 
 // gxNews tells every player in the world about a big moment.
 func gxNews(text string) {
 	text = gxaField(text)
 	for _, p := range AllPlayers() {
-		p.queueAdmin(func(t *Session) { t.gmReply("GXP|news|" + text) })
+		p.queueAdmin(func(t *Session) { t.gmReply("GXP|toast|news~World~" + text) })
 	}
 }
 
@@ -576,20 +635,21 @@ func (s *Session) handleGXPCommand(text string) bool {
 		s.sendGXBestiary()
 	case "premium":
 		d := &s.gxp.d
+		cfg := gxSeason()
 		if d.Premium {
-			s.gxToast("الباتل باس المميز مفعّل عندك من قبل")
+			s.gxToast("info", "Premium Pass", "Your premium pass is already active.")
 			break
 		}
-		if s.accountID == 0 {
+		if s.accountID == 0 || cfg.Ended(time.Now().Unix()) {
 			break
 		}
-		balance, ok, err := db.AddPoints(uint32(s.accountID), -gxprog.PremiumCost)
+		balance, ok, err := db.AddPoints(uint32(s.accountID), -int64(cfg.PremiumCost))
 		if err != nil {
 			s.log.Printf("GX progress premium character_id=%d: %v", s.char.ID, err)
 			break
 		}
 		if !ok {
-			s.gxToast(fmt.Sprintf("تحتاج %d نقطة لتفعيل الباتل باس المميز", gxprog.PremiumCost))
+			s.gxToast("warn", "Not enough points", fmt.Sprintf("The premium pass costs %s points.", gxprog.Group(int(cfg.PremiumCost))))
 			break
 		}
 		s.points = balance
@@ -597,8 +657,7 @@ func (s *Session) handleGXPCommand(text string) bool {
 		d.Premium = true
 		s.gxp.dirty, s.gxp.syncDue = true, true
 		s.log.Printf("GX progress premium pass character_id=%d", s.char.ID)
-		s.gxToast("تم تفعيل الباتل باس المميز! جوائز المستويات اللي وصلتها توصلك الحين")
-		s.gxPayTiers()
+		s.gxToast("tier", "Premium Pass unlocked!", "Claim the premium rewards of every tier you have reached.")
 		s.saveGXProgress()
 	case "title":
 		n := 0
@@ -607,15 +666,15 @@ func (s *Session) handleGXPCommand(text string) bool {
 		}
 		d := &s.gxp.d
 		if n < 0 || n > len(gxprog.Achievements) || n > 0 && d.Achieved&(uint64(1)<<uint(n-1)) == 0 {
-			s.gxToast("هذا اللقب ما انفتح لك بعد")
+			s.gxToast("warn", "Title locked", "Complete its achievement to unlock this title.")
 			break
 		}
 		d.Title = n
 		s.gxp.dirty, s.gxp.syncDue = true, true
 		if n == 0 {
-			s.gxToast("شلت اللقب")
+			s.gxToast("info", "Title removed", "No title is shown over your name.")
 		} else {
-			s.gxToast("لقبك الحين: " + gxprog.TitleName(n))
+			s.gxToast("ach", "Title equipped", gxprog.TitleName(n))
 		}
 		if s.player != nil {
 			s.player.gxTitle.Store(int32(n))
@@ -651,12 +710,12 @@ func (s *Session) handleGXPCommand(text string) bool {
 		}
 		d := &s.gxp.d
 		if i < 0 || i > 2 || d.DailyDone[i] || d.Rerolled {
-			s.gxToast("تقدر تغيّر مهمة وحدة بس كل يوم، وما تكون مخلصة")
+			s.gxToast("warn", "Swap unavailable", "You can swap one unfinished mission per day.")
 			break
 		}
 		cost := gxprog.RerollCost(s.char.Level)
 		if s.char.Money < cost {
-			s.gxToast(fmt.Sprintf("تحتاج %s ذهب عشان تغيّر المهمة", gxprog.Group(int(cost))))
+			s.gxToast("warn", "Not enough gold", fmt.Sprintf("Swapping a mission costs %s gold.", gxprog.Group(int(cost))))
 			break
 		}
 		next := *s.char
@@ -672,11 +731,38 @@ func (s *Session) handleGXPCommand(text string) bool {
 		d.DailyHave[i], d.Rerolled = 0, true
 		s.gxp.dirty, s.gxp.syncDue = true, true
 		if def, ok := gxprog.DailyDefOf(d.Daily[i]); ok {
-			s.gxToast("مهمتك الجديدة: " + def.Name)
+			s.gxToast("info", "New mission", def.Name)
 		}
-	case "claim":
+	case "deliver":
 		s.gxDeliverPending(false)
 		s.gxp.syncDue = true
+	case "claim":
+		// claim f|p <tier>
+		if len(f) < 4 {
+			break
+		}
+		t, _ := strconv.Atoi(f[3])
+		if !s.gxClaim(strings.EqualFold(f[2], "p"), t, false) {
+			s.gxToast("warn", "Cannot claim", "Reach the tier first; premium rewards need the premium pass.")
+		}
+		s.sendGXSnapshot()
+	case "claimall":
+		n := 0
+		tier := gxSeason().TierOf(s.gxp.d.XP)
+		for t := 1; t <= tier; t++ {
+			if s.gxClaim(false, t, true) {
+				n++
+			}
+			if s.gxClaim(true, t, true) {
+				n++
+			}
+		}
+		if n > 0 {
+			s.gxToast("reward", fmt.Sprintf("Claimed %d rewards", n), "Gold, points and items were added to your character.")
+		}
+		s.sendGXSnapshot()
+	case "season":
+		s.sendGXSeason()
 	}
 	return true
 }
@@ -698,7 +784,7 @@ func gxCreditKill(killer *ConnectedPlayer, rewards []killReward, mobID, level ui
 	}
 	if killer != nil {
 		if def := db.MustDefs().Mobs[mobID]; gxIsBoss(def) {
-			gxNews(fmt.Sprintf("%s أسقط الزعيم %s!", killer.CharacterName, def.Name))
+			gxNews(fmt.Sprintf("%s has slain the boss %s!", killer.CharacterName, def.Name))
 		}
 	}
 }
@@ -719,6 +805,7 @@ func (s *Session) gxMapEntered() {
 		}
 	}
 	s.gmReply("GXP|tl|" + b.String())
+	s.sendGXSeason()
 	if s.gxp.d.Title > 0 {
 		s.gxBroadcastTitle()
 	}
@@ -732,7 +819,7 @@ func (s *Session) gxMapEntered() {
 			}
 		}
 		if left > 0 {
-			s.gxToast(fmt.Sprintf("حياك! عندك %d مهام يومية والباتل باس بانتظارك. اضغط J", left))
+			s.gxToast("info", "Welcome back!", fmt.Sprintf("%d daily missions are waiting. Battle Pass: Y  •  Journal: J", left))
 		}
 	}
 }
@@ -777,4 +864,9 @@ func (s *Session) gxQuestDone() {
 	s.gxAddXP(gxprog.QuestXP, false)
 	s.gxDailyAdd(gxprog.DailyQuest, 1, 0)
 	s.gxCheckAchievements()
+}
+
+func gxZoneOffset() int {
+	_, off := time.Now().Zone()
+	return off
 }
