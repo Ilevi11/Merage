@@ -441,6 +441,7 @@ func (a *App) drawGXMenu(sw, sh int) {
 	}
 
 	hoverDesc := ""
+	n := 0
 	for _, r := range rects {
 		if r.y+r.h < top || r.y > bottom {
 			continue
@@ -451,8 +452,15 @@ func (a *App) drawGXMenu(sw, sh int) {
 			hoverDesc = it.label + "  —  " + it.desc
 		}
 		t := u.hover("gxm-"+r.id, hot)
-		lifted := m.dragging && m.pressID == r.id
-		a.gxMenuTile(r.x, r.y-int(t*3), r.w, r.h, it, t, lifted)
+		alpha := float32(1)
+		if m.dragging && m.pressID == r.id {
+			alpha = .25
+		}
+		// Tiles rise in one after another as the menu opens.
+		appear := max(0, min(1, m.anim*1.8-float32(n)*.035))
+		appear = 1 - (1-appear)*(1-appear)
+		n++
+		a.gxMenuTile(r.x, r.y-int(t*3)+int((1-appear)*14), r.w, r.h, it, t, alpha*appear)
 	}
 	// Drop marker.
 	if m.dragging && m.dropSection != "" {
@@ -475,7 +483,7 @@ func (a *App) drawGXMenu(sw, sh int) {
 	end()
 	if m.dragging {
 		it := items[m.pressID]
-		a.gxMenuTile(in.MouseX-tw/2, in.MouseY-th/2, tw, th, it, 1, false)
+		a.gxMenuTile(in.MouseX-tw/2, in.MouseY-th/2, tw, th, it, 1, 1)
 	}
 
 	// ------------------------------------------------------------ footer
@@ -582,11 +590,7 @@ func bitsSet(v uint64) int {
 }
 
 // gxMenuTile draws one tile: an icon, its label and an open marker.
-func (a *App) gxMenuTile(x, y, w, h int, it gxMenuItem, t float32, ghost bool) {
-	alpha := float32(1)
-	if ghost {
-		alpha = .25
-	}
+func (a *App) gxMenuTile(x, y, w, h int, it gxMenuItem, t float32, alpha float32) {
 	on := it.on != nil && it.on(a)
 	bg := mix(mPanel, mPanel2, t)
 	a.kRound(x, y, w, h, 12, withAlpha(bg, alpha))
