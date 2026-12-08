@@ -61,6 +61,26 @@ func achGlyph(st gxprog.Stat) (string, [4]float32) {
 	return "*", [4]float32{1, .86, .4, 1}
 }
 
+// achGrade ranks an achievement like a trophy: the first goal of each kind
+// is bronze, then silver, gold and platinum.
+func achGrade(i int) ([4]float32, string) {
+	rank := 0
+	for j := 0; j < i; j++ {
+		if gxprog.Achievements[j].Stat == gxprog.Achievements[i].Stat {
+			rank++
+		}
+	}
+	switch min(rank, 3) {
+	case 0:
+		return [4]float32{.80, .52, .32, 1}, "BRONZE"
+	case 1:
+		return [4]float32{.78, .80, .85, 1}, "SILVER"
+	case 2:
+		return kGold, "GOLD"
+	}
+	return [4]float32{.55, .86, .98, 1}, "PLATINUM"
+}
+
 var rankTabs = []string{"Season XP", "Monster Kills", "Player Kills", "Best Streak"}
 
 func (a *App) drawJournalWindow(sw, sh int) {
@@ -247,8 +267,15 @@ func (a *App) journalAchievements(u *kUI, area [4]int) {
 		if unlocked {
 			a.kGlow(cx+38, cy+40, 40, withAlpha(gc, .22))
 		}
-		a.kCircle(cx+38, cy+40, 24, withAlpha(gc, .15))
-		a.kRingCircle(cx+38, cy+40, 24, withAlpha(gc, .6))
+		grade, gradeName := achGrade(i)
+		if unlocked {
+			a.kCircle(cx+38, cy+40, 24, grade)
+			a.kCircle(cx+38, cy+34, 15, [4]float32{1, 1, 1, .16}) // shine
+			gc = [4]float32{.08, .06, .04, 1}
+		} else {
+			a.kCircle(cx+38, cy+40, 24, withAlpha(grade, .12))
+		}
+		a.kRingCircle(cx+38, cy+40, 24, withAlpha(grade, .75))
 		// Dotted progress ring: one lit bead per 1/24 of the target.
 		frac := float64(1)
 		if !unlocked && ach.Target > 0 {
@@ -276,6 +303,8 @@ func (a *App) journalAchievements(u *kUI, area [4]int) {
 		// Right side.
 		reward := fmt.Sprintf("+%d Points", ach.Points)
 		a.kTextR(0, reward, cx+cw-16, cy+16, kPurple)
+		gradeW := a.kSpacedWidth(0, gradeName)
+		a.kSpaced(0, gradeName, cx+cw-16-a.kWidth(0, reward)-14-gradeW, cy+16, withAlpha(grade, .9))
 		if unlocked {
 			if equipped {
 				a.kChip(cx+cw-16-a.kWidth(0, "EQUIPPED")-20, cy+ch-36, 24, "EQUIPPED", [4]float32{.1, .07, .02, 1}, kGold)
