@@ -4,13 +4,15 @@ import (
 	"fmt"
 	"math"
 
+	"github.com/Spelunkern/Shaiya-GX/internal/platform"
+
 	"github.com/Spelunkern/Shaiya-GX/internal/ui"
 )
 
 // GX settings: the options of the original window, regrouped as a page of
 // the GX menu. Every change applies at once and is saved to CONFIG.INI.
 
-var gxSettingsTabs = []string{"Graphics", "Effects", "Sound", "Interface", "Gameplay"}
+var gxSettingsTabs = []string{"Graphics", "Effects", "Sound", "Interface", "Gameplay", "Keys"}
 
 const (
 	rowHeader = iota
@@ -126,13 +128,89 @@ func (a *App) gxSettingsRows(tab int) []gxSettingRow {
 		onOff("Invert Y axis", "", &s.InvertY),
 		onOff("Swap mouse buttons", "", &s.SwapMouse),
 		lv("Sensitivity", "", &s.MouseSensitivity, "1", "2", "3", "4", "5", "6", "7"),
-		head("KEYS"),
-		{kind: rowButton, label: "Key bindings", sub: "Change the keys of every action", act: func() {
-			a.gxMenu.open = false
-			a.openGameMenu()
-			a.gameMenu.Open(ui.MenuKeys)
-		}},
 	}
+}
+
+// gxBindingNames label the 30 rebindable slots (platform.KeyBindings).
+var gxBindingNames = [...]string{"Strafe left", "Strafe right", "Move forward", "Move backward", "Turn left", "Turn right",
+	"Next target", "Auto run", "Sit / stand", "Jump", "Character", "Inventory",
+	"Skills", "Actions", "Quests", "Guild", "Settings", "World map", "Mini map", "Menu",
+	"Hotbar 2 slot 1", "Hotbar 2 slot 2", "Hotbar 2 slot 3", "Hotbar 2 slot 4", "Hotbar 2 slot 5",
+	"Hotbar 2 slot 6", "Hotbar 2 slot 7", "Hotbar 2 slot 8", "Hotbar 2 slot 9", "Hotbar 2 slot 10"}
+
+// drawGXKeys lists the key bindings; clicking a key waits for the new one.
+func (a *App) drawGXKeys(u *kUI, px, pw, top, bottom int) {
+	m := &a.gxMenu
+	b := &a.gameMenu.Settings.Bindings
+	pad := 28
+	x, w := px+pad, pw-2*pad
+	rowH := 44
+	heads := map[int]string{0: "MOVEMENT", 6: "ACTIONS", 10: "WINDOWS", 20: "SECOND HOTBAR"}
+	content := len(gxBindingNames)*rowH + len(heads)*36 + 60
+	off, end := u.vscroll("gxs-keys", px, top, pw, bottom-top, content)
+	y := top - off
+	for i, name := range gxBindingNames {
+		if h, ok := heads[i]; ok {
+			if y+36 > top && y < bottom {
+				a.kSpaced(0, h, x, y+14, withAlpha(mSilver, .7))
+			}
+			y += 36
+		}
+		if y+rowH > top && y < bottom {
+			a.kRound(x, y, w, rowH-6, 10, withAlpha(mPanel, .7))
+			a.kText(1, name, x+16, y+(rowH-6-a.kFontH(1))/2, kText)
+			key := platform.BindingName(b.At(i))
+			waiting := m.bindSlot == i+1
+			label := key
+			if waiting {
+				label = "Press a key…"
+			}
+			bw := max(70, a.kWidth(1, label)+28)
+			bx, by := x+w-14-bw, y+(rowH-6-28)/2
+			hot := u.hit(bx, by, bw, 28) && u.in.MouseY >= top && u.in.MouseY < bottom
+			bg := mPanel2
+			if waiting {
+				bg = withAlpha(mCyan, .85)
+			} else if hot {
+				bg = mix(mPanel2, withAlpha(mCyan, .5), .5)
+			}
+			a.kRound(bx, by, bw, 28, 8, bg)
+			tc := kText
+			if waiting {
+				tc = [4]float32{.03, .06, .1, 1}
+			}
+			a.kTextC(1, label, bx, by+(28-a.kFontH(1))/2, bw, tc)
+			if hot && u.clicked(fmt.Sprintf("gxs-key%d", i), bx, by, bw, 28) {
+				m.bindSlot = i + 1
+			}
+		}
+		y += rowH
+	}
+	if y+40 > top && y < bottom && u.button("gxs-keys-reset", x, y+10, 200, 32, "Default keys", kSecondary) {
+		*b = platform.KeyBindings{}
+		a.gxSettingsChanged(false)
+	}
+	end()
+}
+
+// gxBindCapture takes the next key for the slot being rebound.
+func (a *App) gxBindCapture(in *platform.Input) bool {
+	m := &a.gxMenu
+	if m.bindSlot == 0 || a.gameMenu == nil {
+		return false
+	}
+	for _, k := range in.KeyPresses {
+		if k != platform.PhysicalEscape && a.gameMenu.Settings.Bindings.Bind(m.bindSlot-1, k) {
+			a.gxSettingsChanged(false)
+			a.playUI()
+		}
+		m.bindSlot = 0
+		return true
+	}
+	if in.HasKey(platform.KeyEscape) || in.Pressed {
+		m.bindSlot = 0
+	}
+	return true
 }
 
 // gxSettingsChanged applies and saves a change.
@@ -190,6 +268,10 @@ func (a *App) drawGXSettings(u *kUI, px, pw, top, bottom int) {
 		tx += w + 6
 	}
 	top += 48
+	if m.setTab == 5 {
+		a.drawGXKeys(u, px, pw, top, bottom)
+		return
+	}
 	rows := a.gxSettingsRows(m.setTab)
 	rowH := 52
 	content := 0

@@ -117,6 +117,7 @@ type gxMenuState struct {
 	page           string // "" tiles, "settings"
 	setTab         int
 	slider         string // settings slider being dragged
+	bindSlot       int    // key binding waiting for a key (1-based)
 }
 
 func gxMenuPath() string {
@@ -235,6 +236,11 @@ func (a *App) gxMenuInput(in *platform.Input, w, h int) *platform.Input {
 	}
 	m.frame, m.fresh = *in, true
 	out := *in
+	if a.gxBindCapture(in) {
+		out.Keys, out.Chars, out.Actions, out.KeyPresses = nil, nil, nil, nil
+		out.Pressed, out.Clicked, out.MouseDown = false, false, false
+		return &out
+	}
 	if in.HasKey(platform.KeyEscape) && !a.chatOpen {
 		m.open = false
 		a.gxEscEaten = true
