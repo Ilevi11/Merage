@@ -96,12 +96,12 @@ func (a *App) adminPlayersColumn(g *adminGUI, x, y, w, h int) {
 		if pl.gm {
 			c = admGlow
 		}
-		g.textR(pl.name, rx+rw-8, ry+5, c)
+		g.text(pl.name, rx+8, ry+5, c)
 		cls := "?"
 		if pl.class >= 0 && pl.class < len(adminClassNames) {
 			cls = adminClassNames[pl.class]
 		}
-		g.text(fmt.Sprintf("Lv %d  %s  M%d", pl.level, cls, pl.mapID), rx+6, ry+5, admDim)
+		g.textR(fmt.Sprintf("Lv %d  %s  M%d", pl.level, cls, pl.mapID), rx+rw-8, ry+5, admDim)
 	})
 	if clicked >= 0 {
 		p.selName = view[clicked].name
@@ -395,10 +395,10 @@ func (a *App) adminCatalogColumn(g *adminGUI, x, y, w, h int) {
 			} else if cat == 2 {
 				c = [4]float32{1, .55, .45, 1}
 			}
-			g.textR(g.fit(m.name, rw-260), rx+rw-8, ry+5, c)
-			g.text(strconv.Itoa(int(m.id)), rx+6, ry+5, admDim)
-			g.text(fmt.Sprintf("Lv %d", m.level), rx+60, ry+5, admDim)
-			g.text("HP "+compactNumber(m.hp), rx+124, ry+5, admDim)
+			g.text(g.fit(m.name, rw-250), rx+8, ry+5, c)
+			g.textR("HP "+compactNumber(m.hp), rx+rw-8, ry+5, admDim)
+			g.textR(fmt.Sprintf("Lv %d", m.level), rx+rw-90, ry+5, admDim)
+			g.textR(strconv.Itoa(int(m.id)), rx+rw-160, ry+5, admDim)
 		})
 		if clicked >= 0 {
 			p.mobSel = clicked
@@ -412,13 +412,13 @@ func (a *App) adminCatalogColumn(g *adminGUI, x, y, w, h int) {
 	clicked, double := g.list("catalog", x, y, w, listH, len(items), p.itemSel, func(i, rx, ry, rw int) {
 		it := items[i]
 		cat := adminItemCat(it)
-		a.drawItemIcon(it, rx+rw-22, ry+2, 20, [4]float32{1, 1, 1, 1})
-		g.textR(g.fit(it.Name, rw-230), rx+rw-28, ry+5, admText)
-		g.text(fmt.Sprintf("%d %d", it.Type, it.TypeID), rx+6, ry+5, admDim)
+		a.drawItemIcon(it, rx+4, ry+2, 20, [4]float32{1, 1, 1, 1})
+		g.text(g.fit(it.Name, rw-240), rx+30, ry+5, admText)
+		g.textR(fmt.Sprintf("%d-%d", it.Type, it.TypeID), rx+rw-8, ry+5, admDim)
 		if it.MinLevel > 0 {
-			g.text(fmt.Sprintf("Lv %d", it.MinLevel), rx+62, ry+5, admDim)
+			g.textR(fmt.Sprintf("Lv %d", it.MinLevel), rx+rw-70, ry+5, admDim)
 		}
-		g.text(adminItemCats[cat], rx+120, ry+5, adminCatColor(cat))
+		g.textR(adminItemCats[cat], rx+rw-130, ry+5, adminCatColor(cat))
 	})
 	if clicked >= 0 {
 		p.itemSel = clicked

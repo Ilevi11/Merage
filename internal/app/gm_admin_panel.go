@@ -501,7 +501,7 @@ func (g *adminGUI) field(f *adminField, x, y, w, h int, hint string) bool {
 
 // header draws a right-aligned section caption over a gold rule.
 func (g *adminGUI) header(title string, x, y, w int) {
-	g.textR(title, x+w, y, admGlow)
+	g.text(title, x, y, admGlow)
 	ui.GXRect(g.a.sprites, g.a.white, x, y+18, w, 1, [4]float32{admDim[0], admDim[1], admDim[2], .7})
 }
 
