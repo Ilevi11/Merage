@@ -125,6 +125,7 @@ type App struct {
 	gxSW, gxSH                          int
 	gxEscEaten                          bool // a GX window took this frame's Escape
 	gxForge                             bool // blacksmith window opened from the GX menu, no NPC
+	themeRead, themeClassic             bool // GX window theme choice read at startup
 	gxMenu                              gxMenuState
 	banners                             map[string]*render.Texture // GX season banners by file name
 	raidOnce                            bool
