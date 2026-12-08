@@ -181,6 +181,7 @@ func (a *App) journalAchievements(u *kUI, area [4]int) {
 		}
 		a.kTextR(1, v, x+pw-22, ly+2, kText)
 	}
+	a.journalNextUp(s, tier, x+14, sy+len(stats)*30+10, pw-28, y+H-14)
 
 	// Filters.
 	gx := x + pw + 20
@@ -461,4 +462,38 @@ func (a *App) journalRanks(u *kUI, area [4]int) {
 		a.kTextR(1, value(r), x+W-20, ry+(rowH-a.kFontH(1))/2, kGold)
 	}
 	end()
+}
+
+// journalNextUp highlights the unfinished achievement closest to completion,
+// the "next up" tracker of console achievement lists.
+func (a *App) journalNextUp(s gxprog.Snapshot, tier, x, y, w, bottom int) {
+	h := 96
+	if bottom-y < h {
+		return
+	}
+	best, bestF := -1, float32(-1)
+	for i, ach := range gxprog.Achievements {
+		if s.Achieved&(1<<uint(i)) != 0 || ach.Target == 0 {
+			continue
+		}
+		f := min(1, float32(s.StatValue(ach.Stat, tier))/float32(ach.Target))
+		if f > bestF {
+			best, bestF = i, f
+		}
+	}
+	y = bottom - h
+	a.kRound(x, y, w, h, 12, kPanel2)
+	a.kBorder(x, y, w, h, 12, withAlpha(kGold, .35))
+	a.kSpaced(0, "NEXT UP", x+14, y+12, kGold)
+	if best < 0 {
+		a.kText(1, "Every achievement unlocked", x+14, y+36, kText)
+		return
+	}
+	ach := gxprog.Achievements[best]
+	a.kTextR(0, fmt.Sprintf("+%d Points", ach.Points), x+w-14, y+12, kPurple)
+	a.kText(1, a.kFit(1, ach.Name, w-28), x+14, y+32, kText)
+	have := min(s.StatValue(ach.Stat, tier), ach.Target)
+	a.kText(0, a.kFit(0, ach.Desc, w-110), x+14, y+36+a.kFontH(1), kMuted)
+	a.kTextR(0, fmt.Sprintf("%s / %s", gxprog.Group(int(have)), gxprog.Group(int(ach.Target))), x+w-14, y+36+a.kFontH(1), kText)
+	a.kBar(x+14, y+h-18, w-28, 6, bestF, kGold)
 }
