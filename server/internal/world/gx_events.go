@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"math/rand/v2"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -31,11 +32,29 @@ type gxWorldDoc struct {
 	GoldenDay  int    `json:"goldenDay"`
 	GoldenAt   int64  `json:"goldenAt"`
 	GoldenNews int    `json:"goldenNews"`
+	// GM switches (true: off), the bosses' last kills and statistics.
+	Off      map[string]bool       `json:"off,omitempty"`
+	Bosses   map[uint16]gxBossSeen `json:"bosses,omitempty"`
+	SpinDay  int                   `json:"spinDay"`
+	SpinsDay int                   `json:"spinsDay"`
+	Spins    int                   `json:"spins"`
+	Wanteds  int                   `json:"wanteds"`
+	GoldenGM int64                 `json:"goldenGM,omitempty"` // a GM-started golden hour
+}
+
+// gxEventNames are the switchable systems.
+var gxEventNames = []string{"golden", "wanted", "challenge", "wheel", "journey", "collections", "rare"}
+
+func gxEventOn(name string) bool {
+	gxWorld.Lock()
+	defer gxWorld.Unlock()
+	gxWorldLoadLocked()
+	return !gxWorld.d.Off[name]
 }
 
 type gxBossSeen struct {
-	at     time.Time
-	killer string
+	At     int64  `json:"at"`
+	Killer string `json:"k"`
 }
 
 var gxWorld struct {
@@ -45,7 +64,6 @@ var gxWorld struct {
 	dirty   bool
 	savedAt time.Time
 	tickAt  time.Time
-	bosses  map[uint16]gxBossSeen
 }
 
 func gxWorldLoadLocked() {
@@ -53,9 +71,14 @@ func gxWorldLoadLocked() {
 		return
 	}
 	gxWorld.loaded = true
-	gxWorld.bosses = map[uint16]gxBossSeen{}
 	if text, err := db.LoadGXDoc(gxWorldDocID); err == nil && text != "" {
 		_ = json.Unmarshal([]byte(text), &gxWorld.d)
+	}
+	if gxWorld.d.Bosses == nil {
+		gxWorld.d.Bosses = map[uint16]gxBossSeen{}
+	}
+	if gxWorld.d.Off == nil {
+		gxWorld.d.Off = map[string]bool{}
 	}
 }
 
@@ -108,7 +131,7 @@ func gxWorldTick(now time.Time) {
 		d.GoldenDay, d.GoldenAt = day, start.Add(time.Duration(r.IntN(11*60))*time.Minute).Unix()
 		gxWorld.dirty = true
 	}
-	if t := now.Unix(); t >= d.GoldenAt && t < d.GoldenAt+gxprog.GoldenMinutes*60 && d.GoldenNews != day {
+	if t := now.Unix(); !d.Off["golden"] && t >= d.GoldenAt && t < d.GoldenAt+gxprog.GoldenMinutes*60 && d.GoldenNews != day {
 		d.GoldenNews = day
 		gxWorld.dirty = true
 		news = append(news, fmt.Sprintf("GOLDEN HOUR! Double Battle Pass XP for %d minutes.", gxprog.GoldenMinutes))
@@ -116,7 +139,7 @@ func gxWorldTick(now time.Time) {
 	if d.WantedDay != day {
 		d.WantedDay, d.WantedMob, d.WantedBy = day, gxWantedPick(day), ""
 		gxWorld.dirty = true
-		if def := db.MustDefs().Mobs[d.WantedMob]; def != nil {
+		if def := db.MustDefs().Mobs[d.WantedMob]; def != nil && !d.Off["wanted"] {
 			news = append(news, fmt.Sprintf("Today's WANTED monster: %s (Lv %d). The first hunter wins a bounty!", def.Name, def.Level))
 		}
 	}
@@ -134,8 +157,27 @@ func gxWorldTick(now time.Time) {
 func gxGoldenNow(now time.Time) bool {
 	gxWorld.Lock()
 	defer gxWorld.Unlock()
-	t := now.Unix()
-	return gxWorld.loaded && t >= gxWorld.d.GoldenAt && t < gxWorld.d.GoldenAt+gxprog.GoldenMinutes*60
+	return gxGoldenLocked(now.Unix())
+}
+
+func gxGoldenLocked(t int64) bool {
+	d := &gxWorld.d
+	if !gxWorld.loaded || d.Off["golden"] {
+		return false
+	}
+	return t >= d.GoldenAt && t < d.GoldenAt+gxprog.GoldenMinutes*60 || t < d.GoldenGM
+}
+
+func gxGoldenEndLocked(t int64) int64 {
+	d := &gxWorld.d
+	end := int64(0)
+	if t >= d.GoldenAt && t < d.GoldenAt+gxprog.GoldenMinutes*60 {
+		end = d.GoldenAt + gxprog.GoldenMinutes*60
+	}
+	if t < d.GoldenGM {
+		end = max(end, d.GoldenGM)
+	}
+	return end
 }
 
 // gxWorldKill counts a kill for the weekly challenge, records bosses and
@@ -145,7 +187,9 @@ func gxWorldKill(name string, mobID uint16, boss bool) (wanted bool) {
 	gxWorld.Lock()
 	gxWorldLoadLocked()
 	d := &gxWorld.d
-	d.WeekKills++
+	if !d.Off["challenge"] {
+		d.WeekKills++
+	}
 	gxWorld.dirty = true
 	if !d.Done && d.WeekKills >= gxprog.ChallengeGoal {
 		d.Done = true
@@ -153,15 +197,16 @@ func gxWorldKill(name string, mobID uint16, boss bool) (wanted bool) {
 			gxprog.Group(int(d.WeekKills)), gxprog.ChallengeMin))
 	}
 	if boss {
-		gxWorld.bosses[mobID] = gxBossSeen{time.Now(), name}
+		d.Bosses[mobID] = gxBossSeen{time.Now().Unix(), name}
 	}
-	if mobID == d.WantedMob && d.WantedBy == "" {
+	if mobID == d.WantedMob && d.WantedBy == "" && !d.Off["wanted"] {
 		d.WantedBy, wanted = name, true
+		d.Wanteds++
 		if def := db.MustDefs().Mobs[mobID]; def != nil {
 			news = append(news, fmt.Sprintf("%s hunted down today's WANTED monster %s!", name, def.Name))
 		}
 	}
-	if wanted || len(news) > 0 {
+	if wanted || boss || len(news) > 0 {
 		gxWorldSaveLocked(true)
 	}
 	gxWorld.Unlock()
@@ -177,11 +222,14 @@ func (s *Session) gxEvents() gxprog.Events {
 	d := gxWorld.d
 	e := gxprog.Events{Now: time.Now().Unix(), GoldenAt: d.GoldenAt, WantedBy: d.WantedBy, Week: d.Week,
 		WeekKills: d.WeekKills, Goal: gxprog.ChallengeGoal}
-	if t := time.Now().Unix(); t >= d.GoldenAt && t < d.GoldenAt+gxprog.GoldenMinutes*60 {
-		e.GoldenUntil = d.GoldenAt + gxprog.GoldenMinutes*60
+	if t := time.Now().Unix(); gxGoldenLocked(t) {
+		e.GoldenUntil = gxGoldenEndLocked(t)
+	}
+	if d.Off["golden"] {
+		e.GoldenAt = 0
 	}
 	defs := db.MustDefs()
-	if m := defs.Mobs[d.WantedMob]; m != nil {
+	if m := defs.Mobs[d.WantedMob]; m != nil && !d.Off["wanted"] {
 		e.WantedName, e.WantedLevel = m.Name, int(m.Level)
 	}
 	// Boss timetable: the Claudian bosses and every boss slain since start.
@@ -190,7 +238,7 @@ func (s *Session) gxEvents() gxprog.Events {
 	for id := range claudianBosses {
 		ids, seen[id] = append(ids, id), true
 	}
-	for id := range gxWorld.bosses {
+	for id := range d.Bosses {
 		if !seen[id] {
 			ids = append(ids, id)
 		}
@@ -202,11 +250,11 @@ func (s *Session) gxEvents() gxprog.Events {
 			continue
 		}
 		b := gxprog.BossStatus{Name: m.Name, Level: int(m.Level)}
-		if k, ok := gxWorld.bosses[id]; ok {
-			b.Killer = k.killer
+		if k, ok := d.Bosses[id]; ok {
+			b.Killer = k.Killer
 			if m.RespawnSeconds == 0 {
 				b.Left = -1
-			} else if left := int64(m.RespawnSeconds) - int64(time.Since(k.at).Seconds()); left > 0 {
+			} else if left := int64(m.RespawnSeconds) - (time.Now().Unix() - k.At); left > 0 {
 				b.Left = left
 			}
 		}
@@ -232,6 +280,10 @@ func (s *Session) gxEventCommand(f []string) bool {
 	case "events":
 		s.gmReply("GXP|ev|" + s.gxEvents().Encode())
 	case "challenge":
+		if !gxEventOn("challenge") {
+			s.gxToast("warn", "Weekly challenge", "This event is switched off.")
+			break
+		}
 		e := s.gxEvents()
 		switch {
 		case e.WeekKills < e.Goal:
@@ -247,6 +299,10 @@ func (s *Session) gxEventCommand(f []string) bool {
 		s.gmReply("GXP|ev|" + s.gxEvents().Encode())
 		s.sendGXSnapshot()
 	case "spin":
+		if !gxEventOn("wheel") {
+			s.gxToast("warn", "Lucky wheel", "The wheel is switched off.")
+			break
+		}
 		today := gxDayNumber(time.Now())
 		if d.SpinDay == today {
 			s.gxToast("warn", "Already spun", "The lucky wheel turns again tomorrow.")
@@ -255,6 +311,14 @@ func (s *Session) gxEventCommand(f []string) bool {
 		}
 		i := gxprog.WheelPick(rand.IntN(gxprog.WheelTotal()))
 		d.SpinDay, d.SpinLast, s.gxp.dirty = today, i, true
+		gxWorld.Lock()
+		if gxWorld.d.SpinDay != today {
+			gxWorld.d.SpinDay, gxWorld.d.SpinsDay = today, 0
+		}
+		gxWorld.d.SpinsDay++
+		gxWorld.d.Spins++
+		gxWorld.dirty = true
+		gxWorld.Unlock()
 		slot := gxprog.Wheel[i]
 		s.gxGrant(slot.Reward, "")
 		s.sendGXSnapshot()
@@ -263,6 +327,10 @@ func (s *Session) gxEventCommand(f []string) bool {
 			gxNews(fmt.Sprintf("%s won %s on the lucky wheel!", s.char.Name, slot.Label))
 		}
 	case "journey":
+		if !gxEventOn("journey") {
+			s.gxToast("warn", "Journey", "The journey is switched off.")
+			break
+		}
 		if d.Journey >= len(gxprog.Journey) {
 			s.gxToast("info", "Journey complete", "You have finished every step of the journey.")
 			break
@@ -281,7 +349,7 @@ func (s *Session) gxEventCommand(f []string) bool {
 		s.sendGXSnapshot()
 	case "collect":
 		// collect <collection> <item>
-		if len(f) < 4 {
+		if len(f) < 4 || !gxEventOn("collections") {
 			break
 		}
 		ci, _ := strconv.Atoi(f[2])
@@ -349,6 +417,82 @@ func (s *Session) gxEventCommand(f []string) bool {
 		})
 	default:
 		return false
+	}
+	return true
+}
+
+// gxEventAdmin handles "/gxevent ..." for GMs: status, on|off <name>,
+// golden [minutes|stop], wanted [mobid|reroll].
+func (s *Session) gxEventAdmin(text string) bool {
+	f := strings.Fields(text)
+	if len(f) == 0 || !strings.EqualFold(f[0], "/gxevent") {
+		return false
+	}
+	if s.char == nil || !s.isAdmin {
+		return true
+	}
+	arg := ""
+	if len(f) > 1 {
+		arg = strings.ToLower(f[1])
+	}
+	var news []string
+	gxWorld.Lock()
+	gxWorldLoadLocked()
+	d := &gxWorld.d
+	now := time.Now()
+	switch arg {
+	case "on", "off":
+		if len(f) > 2 && slices.Contains(gxEventNames, strings.ToLower(f[2])) {
+			d.Off[strings.ToLower(f[2])] = arg == "off"
+			gxWorld.dirty = true
+		}
+	case "golden":
+		mins := 30
+		if len(f) > 2 {
+			if f[2] == "stop" {
+				mins = 0
+			} else if n, err := strconv.Atoi(f[2]); err == nil {
+				mins = min(max(n, 1), 240)
+			}
+		}
+		if mins == 0 {
+			d.GoldenGM = 0
+			if now.Unix() >= d.GoldenAt && now.Unix() < d.GoldenAt+gxprog.GoldenMinutes*60 {
+				d.GoldenAt = now.Unix() - gxprog.GoldenMinutes*60 // ends today's window too
+			}
+		} else {
+			d.GoldenGM = now.Add(time.Duration(mins) * time.Minute).Unix()
+			news = append(news, fmt.Sprintf("GOLDEN HOUR! Double Battle Pass XP for %d minutes.", mins))
+		}
+		gxWorld.dirty = true
+	case "wanted":
+		id := gxWantedPick(int(now.UnixNano() % 100000))
+		if len(f) > 2 {
+			if n, err := strconv.Atoi(f[2]); err == nil && db.MustDefs().Mobs[uint16(n)] != nil {
+				id = uint16(n)
+			}
+		}
+		d.WantedMob, d.WantedBy = id, ""
+		gxWorld.dirty = true
+		if def := db.MustDefs().Mobs[id]; def != nil {
+			news = append(news, fmt.Sprintf("New WANTED monster: %s (Lv %d). The first hunter wins a bounty!", def.Name, def.Level))
+		}
+	}
+	gxWorldSaveLocked(true)
+	st := map[string]any{"off": d.Off, "spinsToday": d.SpinsDay, "spins": d.Spins, "wanteds": d.Wanteds,
+		"weekKills": d.WeekKills, "goal": gxprog.ChallengeGoal, "done": d.Done, "golden": gxGoldenEndLocked(now.Unix()),
+		"goldenAt": d.GoldenAt, "wantedBy": d.WantedBy, "wantedMob": d.WantedMob, "now": now.Unix()}
+	if m := db.MustDefs().Mobs[d.WantedMob]; m != nil {
+		st["wanted"] = m.Name
+	}
+	if d.SpinDay != gxDayNumber(now) {
+		st["spinsToday"] = 0
+	}
+	gxWorld.Unlock()
+	b, _ := json.Marshal(st)
+	s.gmReply("GXP|evadmin|" + string(b))
+	for _, n := range news {
+		gxNews(n)
 	}
 	return true
 }

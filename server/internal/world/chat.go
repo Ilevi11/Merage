@@ -51,6 +51,9 @@ func (s *Session) handleChat(op packet.Opcode, p []byte) {
 	if s.handleGXSeasonCommand(msg) {
 		return
 	}
+	if s.gxEventAdmin(msg) {
+		return
+	}
 	if s.handleGMCommand(msg) {
 		return
 	}
