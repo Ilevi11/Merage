@@ -619,6 +619,15 @@ func (a *App) gxMenuTile(x, y, w, h int, it gxMenuItem, t float32, alpha float32
 	if on {
 		a.kCircle(x+10, y+10, 3, withAlpha(kGold, alpha))
 	}
+	// Rewards waiting: the same red count as the dock button.
+	if it.id == "pass" {
+		if n := a.passClaimable(); n > 0 {
+			label := fmt.Sprintf("%d", min(n, 99))
+			bw := max(20, a.kWidth(0, label)+12)
+			a.kRound(x+w-bw-6, y+h/2-34, bw, 20, 10, withAlpha(kRed, alpha))
+			a.kTextC(0, label, x+w-bw-6, y+h/2-34+(20-a.kFontH(0))/2, bw, withAlpha(kText, alpha))
+		}
+	}
 }
 
 // ---------------------------------------------------------------- icons
