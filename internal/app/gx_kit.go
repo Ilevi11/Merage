@@ -16,11 +16,11 @@ import (
 // draw calls.
 
 var (
-	kBg     = [4]float32{.043, .046, .058, .99}
-	kPanel  = [4]float32{.078, .083, .1, 1}
-	kPanel2 = [4]float32{.105, .112, .135, 1}
-	kPanel3 = [4]float32{.14, .148, .175, 1}
-	kLine   = [4]float32{1, 1, 1, .08}
+	kBg     = [4]float32{.034, .041, .062, .985}
+	kPanel  = [4]float32{.064, .077, .108, 1}
+	kPanel2 = [4]float32{.088, .104, .143, 1}
+	kPanel3 = [4]float32{.122, .14, .188, 1}
+	kLine   = [4]float32{.62, .74, 1, .11}
 	kText   = [4]float32{.95, .95, .97, 1}
 	kMuted  = [4]float32{.62, .64, .70, 1}
 	kFaint  = [4]float32{.42, .44, .50, 1}
