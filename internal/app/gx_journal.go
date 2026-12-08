@@ -2,6 +2,7 @@ package app
 
 import (
 	"fmt"
+	"math"
 	"slices"
 
 	"github.com/Spelunkern/Shaiya-GX/internal/gxprog"
@@ -243,8 +244,26 @@ func (a *App) journalAchievements(u *kUI, area [4]int) {
 		if !unlocked {
 			gc = withAlpha(gc, .55)
 		}
+		if unlocked {
+			a.kGlow(cx+38, cy+40, 40, withAlpha(gc, .22))
+		}
 		a.kCircle(cx+38, cy+40, 24, withAlpha(gc, .15))
 		a.kRingCircle(cx+38, cy+40, 24, withAlpha(gc, .6))
+		// Dotted progress ring: one lit bead per 1/24 of the target.
+		frac := float64(1)
+		if !unlocked && ach.Target > 0 {
+			frac = float64(have) / float64(ach.Target)
+		}
+		for k := 0; k < 24; k++ {
+			ang := float64(k)/24*2*math.Pi - math.Pi/2
+			bx := cx + 38 + int(math.Round(30*math.Cos(ang)))
+			by := cy + 40 + int(math.Round(30*math.Sin(ang)))
+			c := withAlpha(kText, .08)
+			if float64(k) < frac*24 {
+				c = kGold
+			}
+			a.kCircle(bx, by, 2, c)
+		}
 		a.kTextC(2, g, cx+14, cy+40-a.kFontH(2)/2, 48, gc)
 		tx := cx + 78
 		tc := kText
