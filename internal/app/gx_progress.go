@@ -72,6 +72,19 @@ func (a *App) progressInput(in *platform.Input, w, h int) *platform.Input {
 		out.Keys = slices.DeleteFunc(slices.Clone(in.Keys), func(k platform.Key) bool { return k == platform.KeyEscape })
 		in = &out
 	}
+	// The dock buttons at the right edge open the windows.
+	if i := a.dockHit(in.MouseX, in.MouseY, w, h); i >= 0 && (in.Pressed || in.Clicked || in.MouseDown) {
+		if in.Pressed {
+			if i == 0 {
+				a.togglePass()
+			} else {
+				a.toggleJournal()
+			}
+		}
+		out := *in
+		out.Pressed, out.Clicked, out.MouseDown = false, false, false
+		in = &out
+	}
 	// The window on top takes the pointer first.
 	first, second := &a.journal, &a.passWin
 	if a.gxTop == &a.passWin {
@@ -342,6 +355,7 @@ func (a *App) drawProgressHUD(w, h int) {
 		a.kText(3, label, x+18, y+(44-a.kFontH(3))/2, withAlpha([4]float32{1, .85, .5, 1}, al))
 		a.kSpaced(0, sub, x+32+a.kWidth(3, label), y+(44-a.kFontH(0))/2, withAlpha([4]float32{1, .7, .45, 1}, al))
 	}
+	a.drawDock(w, h)
 	// Windows: the last focused one is drawn on top.
 	if a.gxTop == &a.journal {
 		a.drawPassWindow(w, h)
@@ -365,4 +379,78 @@ func fmtCountdown(sec int64) string {
 		return fmt.Sprintf("%dh %02dm", h, m)
 	}
 	return fmt.Sprintf("%dm %02ds", m, s)
+}
+
+// The dock: two round buttons at the right edge of the screen.
+func dockRect(i, w, h int) (int, int, int) {
+	r := 22
+	return w - 34, h*42/100 + i*56, r
+}
+
+func (a *App) dockHit(mx, my, w, h int) int {
+	if a.state == nil || a.world == nil {
+		return -1
+	}
+	for i := 0; i < 2; i++ {
+		cx, cy, r := dockRect(i, w, h)
+		if (mx-cx)*(mx-cx)+(my-cy)*(my-cy) <= r*r {
+			return i
+		}
+	}
+	return -1
+}
+
+func (a *App) drawDock(w, h int) {
+	if a.world == nil {
+		return
+	}
+	labels := []string{"BP", "J"}
+	tips := []string{"Battle Pass  (Y)", "Journal  (J)"}
+	open := []bool{a.passWin.open, a.journal.open}
+	hover := a.dockHit(a.lastMouseX, a.lastMouseY, w, h)
+	claim := a.passClaimable()
+	for i := 0; i < 2; i++ {
+		cx, cy, r := dockRect(i, w, h)
+		hot := hover == i
+		bg := [4]float32{.05, .055, .07, .88}
+		if hot || open[i] {
+			bg = [4]float32{.12, .1, .05, .95}
+		}
+		a.kGlow(cx, cy, r+14, withAlpha(kGold, .10))
+		a.kCircle(cx, cy, r, bg)
+		ring := withAlpha(kGold, .55)
+		if hot || open[i] {
+			ring = kGold
+		}
+		a.kRingCircle(cx, cy, r, ring)
+		a.kTextC(1, labels[i], cx-r, cy-a.kFontH(1)/2, 2*r, kGold)
+		if i == 0 && claim > 0 {
+			a.kCircle(cx+r-4, cy-r+4, 9, kRed)
+			a.kTextC(0, fmt.Sprintf("%d", min(claim, 99)), cx+r-13, cy-r+4-a.kFontH(0)/2, 18, kText)
+		}
+		if hot {
+			tw := a.kWidth(0, tips[i]) + 20
+			a.kRound(cx-r-12-tw, cy-13, tw, 26, 13, [4]float32{.05, .055, .07, .95})
+			a.kText(0, tips[i], cx-r-2-tw, cy-a.kFontH(0)/2, kText)
+		}
+	}
+}
+
+// passClaimable counts reached battle pass rewards not claimed yet.
+func (a *App) passClaimable() int {
+	p := &a.progress
+	if !p.have || !p.haveCfg {
+		return 0
+	}
+	n := 0
+	tier := p.cfg.TierOf(p.snap.XP)
+	for t := 1; t <= tier && t <= p.cfg.TierCount(); t++ {
+		if !gxprog.Claimed(p.snap.ClaimedFree, t) && !p.cfg.Tiers[t-1].Free.Empty() {
+			n++
+		}
+		if p.snap.Premium && !gxprog.Claimed(p.snap.ClaimedPrem, t) && !p.cfg.Tiers[t-1].Premium.Empty() {
+			n++
+		}
+	}
+	return n
 }
