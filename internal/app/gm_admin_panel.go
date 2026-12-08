@@ -78,6 +78,8 @@ type adminPanel struct {
 	dragDX, dragDY     int
 	frame              platform.Input
 	fresh              bool
+	section            int // 0 dashboard, 1 season editor
+	season             adminSeasonUI
 	pressed            string
 	focus              *adminField
 	lastClickList      string
@@ -117,10 +119,23 @@ type adminPanel struct {
 	previewIcon    *sdata.Item
 }
 
+// Admin console theme: black, like a standalone control app, with a gold accent.
+var (
+	admGlass   = [4]float32{.024, .025, .03, .985}
+	admGlass2  = [4]float32{.055, .057, .066, 1}
+	admLine    = [4]float32{.17, .18, .21, 1}
+	admDim     = [4]float32{.52, .54, .60, 1}
+	admGlow    = [4]float32{1, .74, .28, 1}
+	admText    = [4]float32{.93, .93, .95, 1}
+	admBtn     = [4]float32{.085, .088, .1, 1}
+	admBtnHot  = [4]float32{.13, .135, .155, 1}
+	admBtnDown = [4]float32{.06, .062, .07, 1}
+)
+
 var adminClassNames = []string{"Fighter", "Defender", "Ranger", "Archer", "Mage", "Priest"}
 
 func (p *adminPanel) init() {
-	p.w, p.h = 1180, 700
+	p.w, p.h = 1440, 840
 	p.itemQty = adminField{text: "1", numeric: true, limit: 6}
 	p.itemSearch = adminField{limit: 30}
 	p.mobSearch = adminField{limit: 30}
@@ -351,7 +366,23 @@ func (g *adminGUI) button(id string, x, y, w, h int, label string) bool {
 	if hot && g.in.Pressed {
 		g.p.pressed = id
 	}
-	ui.GXButton(g.a.sprites, g.a.font, g.a.white, x, y, w, h, g.fit(label, w-8), hot, hot && g.p.pressed == id && g.in.MouseDown)
+	a := g.a
+	down := hot && g.p.pressed == id && g.in.MouseDown
+	bg := admBtn
+	switch {
+	case down:
+		bg = admBtnDown
+	case hot:
+		bg = admBtnHot
+	}
+	r := min(6, h/2)
+	a.kRound(x, y, w, h, r, bg)
+	border := admLine
+	if hot {
+		border = withAlpha(admGlow, .7)
+	}
+	a.kBorder(x, y, w, h, r, border)
+	g.center(g.fit(label, w-8), x, y+(h-14)/2, w, admText)
 	return hot && g.in.Clicked && g.p.pressed == id
 }
 
@@ -360,11 +391,11 @@ func (g *adminGUI) chip(id string, x, y, w, h int, label string, on bool) bool {
 	if !on {
 		return g.button(id, x, y, w, h, label)
 	}
-	sp, solid := g.a.sprites, g.a.white
-	ui.GXRect(sp, solid, x, y, w, h, [4]float32{90. / 255, 64. / 255, 34. / 255, 1})
-	ui.GXFrame(sp, solid, x, y, w, h, ui.GXGlow)
-	ui.GXRect(sp, solid, x+1, y+h-2, w-2, 2, ui.GXGlow)
-	g.center(g.fit(label, w-8), x, y+(h-14)/2, w, ui.GXText)
+	a := g.a
+	r := min(6, h/2)
+	a.kRound(x, y, w, h, r, withAlpha(admGlow, .16))
+	a.kBorder(x, y, w, h, r, admGlow)
+	g.center(g.fit(label, w-8), x, y+(h-14)/2, w, admGlow)
 	return false
 }
 
@@ -373,11 +404,11 @@ func (g *adminGUI) toggle(id string, x, y, w, h int, label string, on bool) bool
 	sp, solid := g.a.sprites, g.a.white
 	box := [4]float32{.08, .07, .06, .95}
 	if on {
-		box = ui.GXGlow
+		box = admGlow
 	}
 	ui.GXRect(sp, solid, x+7, y+(h-10)/2, 10, 10, box)
-	ui.GXFrame(sp, solid, x+7, y+(h-10)/2, 10, 10, ui.GXLine)
-	g.textR(label, x+w-8, y+(h-14)/2, ui.GXText)
+	ui.GXFrame(sp, solid, x+7, y+(h-10)/2, 10, 10, admLine)
+	g.textR(label, x+w-8, y+(h-14)/2, admText)
 	return clicked
 }
 
@@ -438,12 +469,12 @@ func (g *adminGUI) field(f *adminField, x, y, w, h int, hint string) bool {
 			}
 		}
 	}
-	ui.GXRect(sp, solid, x, y, w, h, [4]float32{.05, .045, .04, .95})
-	border := ui.GXDim
+	ui.GXRect(sp, solid, x, y, w, h, [4]float32{.012, .013, .016, 1})
+	border := admDim
 	if focused {
-		border = ui.GXGlow
+		border = admGlow
 	} else if hot {
-		border = ui.GXLine
+		border = admLine
 	}
 	ui.GXFrame(sp, solid, x, y, w, h, border)
 	ty := y + (h-14)/2
@@ -454,24 +485,24 @@ func (g *adminGUI) field(f *adminField, x, y, w, h int, hint string) bool {
 		for g.a.font.Width(s) > w-12 && len([]rune(s)) > 1 {
 			s = string([]rune(s)[1:])
 		}
-		g.text(s, x+6, ty, ui.GXText)
+		g.text(s, x+6, ty, admText)
 		if focused && blink {
-			ui.GXRect(sp, solid, x+7+g.a.font.Width(s), y+4, 1, h-8, ui.GXGlow)
+			ui.GXRect(sp, solid, x+7+g.a.font.Width(s), y+4, 1, h-8, admGlow)
 		}
 	case focused:
 		if blink {
-			ui.GXRect(sp, solid, x+7, y+4, 1, h-8, ui.GXGlow)
+			ui.GXRect(sp, solid, x+7, y+4, 1, h-8, admGlow)
 		}
 	default:
-		g.textR(g.fit(hint, w-12), x+w-6, ty, [4]float32{ui.GXDim[0], ui.GXDim[1], ui.GXDim[2], .9})
+		g.textR(g.fit(hint, w-12), x+w-6, ty, [4]float32{admDim[0], admDim[1], admDim[2], .9})
 	}
 	return submitted
 }
 
 // header draws a right-aligned section caption over a gold rule.
 func (g *adminGUI) header(title string, x, y, w int) {
-	g.textR(title, x+w, y, ui.GXGlow)
-	ui.GXRect(g.a.sprites, g.a.white, x, y+18, w, 1, [4]float32{ui.GXDim[0], ui.GXDim[1], ui.GXDim[2], .7})
+	g.textR(title, x+w, y, admGlow)
+	ui.GXRect(g.a.sprites, g.a.white, x, y+18, w, 1, [4]float32{admDim[0], admDim[1], admDim[2], .7})
 }
 
 // list draws a smoothly scrolling list; it reports the row clicked and
@@ -484,8 +515,8 @@ func (g *adminGUI) list(id string, x, y, w, h, n, sel int, row func(i, x, y, w i
 		sc = &adminScroll{}
 		p.scrolls[id] = sc
 	}
-	ui.GXRect(sp, solid, x, y, w, h, [4]float32{.03, .028, .025, .85})
-	ui.GXFrame(sp, solid, x, y, w, h, ui.GXDim)
+	ui.GXRect(sp, solid, x, y, w, h, [4]float32{.034, .035, .041, 1})
+	ui.GXFrame(sp, solid, x, y, w, h, admLine)
 	content := float32(n * adminRowH)
 	view := float32(h - 4)
 	maxScroll := max(0, content-view)
@@ -527,8 +558,8 @@ func (g *adminGUI) list(id string, x, y, w, h, n, sel int, row func(i, x, y, w i
 		hot := bottom > top && g.hit(x+2, top, rw, bottom-top)
 		switch {
 		case i == sel:
-			ui.GXRect(sp, solid, x+2, ry, rw, adminRowH, [4]float32{ui.GXGlow[0], ui.GXGlow[1], ui.GXGlow[2], .30})
-			ui.GXRect(sp, solid, x+2+rw-3, ry, 3, adminRowH, ui.GXGlow)
+			ui.GXRect(sp, solid, x+2, ry, rw, adminRowH, [4]float32{admGlow[0], admGlow[1], admGlow[2], .30})
+			ui.GXRect(sp, solid, x+2+rw-3, ry, 3, adminRowH, admGlow)
 		case hot:
 			ui.GXRect(sp, solid, x+2, ry, rw, adminRowH, [4]float32{1, .85, .55, .10})
 		case i%2 == 0:
@@ -548,14 +579,14 @@ func (g *adminGUI) list(id string, x, y, w, h, n, sel int, row func(i, x, y, w i
 	if maxScroll > 0 {
 		thumbY := y + 2 + int(sc.pos/maxScroll*(view-float32(thumbH)))
 		ui.GXRect(sp, solid, x+w-barW-3, y+2, barW, h-4, [4]float32{0, 0, 0, .45})
-		c := ui.GXDim
+		c := admDim
 		if sc.dragging {
-			c = ui.GXGlow
+			c = admGlow
 		}
 		ui.GXRect(sp, solid, x+w-barW-2, thumbY, barW-2, thumbH, c)
 	}
 	if n == 0 {
-		g.center("لا يوجد شي", x, y+h/2-7, w, ui.GXDim)
+		g.center("Nothing here", x, y+h/2-7, w, admDim)
 	}
 	return clicked, double
 }
@@ -601,18 +632,27 @@ func (a *App) drawAdminPanel(w, h int) {
 	x, y := p.x, p.y+int((1-ease)*18)
 	W, H := p.w, p.h
 
-	ui.GXRect(sp, solid, x+6, y+7, W, H, [4]float32{0, 0, 0, .45 * ease})
-	ui.GXRect(sp, solid, x, y, W, H, ui.GXGlass)
-	ui.GXFrame(sp, solid, x, y, W, H, ui.GXLine)
-	ui.GXFrame(sp, solid, x+3, y+3, W-6, H-6, [4]float32{ui.GXDim[0], ui.GXDim[1], ui.GXDim[2], .7})
-	ui.GXRect(sp, solid, x+4, y+4, W-8, adminTitleH-6, ui.GXGlass2)
-	ui.GXRect(sp, solid, x+4, y+4, W-8, 1, [4]float32{1, .86, .6, .22})
-	ui.GXRect(sp, solid, x+16, y+adminTitleH, W-32, 1, ui.GXLine)
-	ui.GXRect(sp, solid, x+W/2-50, y+adminTitleH-1, 100, 3, ui.GXGlow)
-	g.center("لوحة الإدارة  GX Admin", x, y+(adminTitleH-14)/2, W, ui.GXText)
-	g.text("F12  •  اسحب العنوان للتحريك والزاوية للتكبير", x+16, y+(adminTitleH-14)/2, ui.GXDim)
-	if g.button("close", x+W-30, y+7, 22, 22, "x") {
+	_ = sp
+	_ = solid
+	a.kShadowBox(x, y, W, H, ease)
+	a.kRound(x, y, W, H, 12, withAlpha(admGlass, ease))
+	a.kBorder(x, y, W, H, 12, admLine)
+	a.kRoundTop(x+1, y+1, W-2, adminTitleH-1, 11, admGlass2)
+	a.kRect(x+1, y+adminTitleH, W-2, 1, admLine)
+	// Window dots and title, like a desktop app.
+	for i, c := range [][4]float32{{1, .37, .34, 1}, {1, .74, .2, 1}, {.2, .8, .3, 1}} {
+		a.kCircle(x+20+i*18, y+adminTitleH/2, 5, c)
+	}
+	a.kSpaced(0, "GX ADMIN CONSOLE", x+82, y+(adminTitleH-a.kFontH(0))/2, admGlow)
+	g.textR("F12  •  drag the title to move, the corner to resize", x+W-44, y+(adminTitleH-14)/2, admDim)
+	if g.button("close", x+W-32, y+6, 24, 22, "x") {
 		p.open, p.focus = false, nil
+	}
+	// Sections.
+	for i, label := range []string{"Dashboard", "Season & Battle Pass"} {
+		if g.chip(fmt.Sprintf("sec%d", i), x+300+i*190, y+5, 180, 24, label, p.section == i) {
+			p.section = i
+		}
 	}
 	if in.Pressed && g.hit(x, y, W-40, adminTitleH) {
 		p.dragging, p.dragDX, p.dragDY = true, in.MouseX-p.x, in.MouseY-p.y
@@ -640,6 +680,18 @@ func (a *App) drawAdminPanel(w, h int) {
 		}
 	}
 
+	if p.section == 1 {
+		a.adminSeasonEditor(g, x+adminGap, y+adminTitleH+12, W-2*adminGap, H-adminTitleH-24, w, h)
+		for i := 0; i < 3; i++ {
+			a.kRect(gx+adminGripSz-4-i*5, gy+adminGripSz-1, 3, 2, admLine)
+			a.kRect(gx+adminGripSz-1, gy+adminGripSz-4-i*5, 2, 3, admLine)
+		}
+		if !in.MouseDown {
+			p.pressed = ""
+		}
+		p.fresh = false
+		return
+	}
 	a.adminQuickBar(g, x, y+adminTitleH+6, W)
 
 	top := y + adminTitleH + adminBarH + 14
@@ -654,8 +706,8 @@ func (a *App) drawAdminPanel(w, h int) {
 	a.adminFooter(g, x, bottom+6, W)
 
 	for i := 0; i < 3; i++ {
-		ui.GXRect(sp, solid, gx+adminGripSz-4-i*5, gy+adminGripSz-1, 3, 2, ui.GXLine)
-		ui.GXRect(sp, solid, gx+adminGripSz-1, gy+adminGripSz-4-i*5, 2, 3, ui.GXLine)
+		ui.GXRect(sp, solid, gx+adminGripSz-4-i*5, gy+adminGripSz-1, 3, 2, admLine)
+		ui.GXRect(sp, solid, gx+adminGripSz-1, gy+adminGripSz-4-i*5, 2, 3, admLine)
 	}
 
 	if !in.MouseDown {
@@ -673,20 +725,20 @@ func (a *App) adminQuickBar(g *adminGUI, x, y, W int) {
 		run        func()
 	}
 	items := []quick{
-		{"q-turbo", "سرعة عالية", st.GMTurbo, true, func() { a.adminCommand("/turbo") }},
-		{"q-fly", "طيران", p.fly, true, func() {
+		{"q-turbo", "Turbo", st.GMTurbo, true, func() { a.adminCommand("/turbo") }},
+		{"q-fly", "Fly", p.fly, true, func() {
 			p.fly = !p.fly
 			if p.fly && !st.GMTurbo {
 				a.adminCommand("/turbo") // the server allows free height only in turbo
 			}
 		}},
-		{"q-hide", "إخفاء", st.GMConcealed, true, func() { a.adminCommand("/char %s", onOff(!st.GMConcealed)) }},
-		{"q-immune", "حصانة", st.GMImmune, true, func() { a.adminCommand("/attack %s", onOff(!st.GMImmune)) }},
-		{"q-cure", "علاج كامل", false, false, func() { a.adminCommand("/cure") }},
-		{"q-bless", "مباركة", false, false, func() { a.adminCommand("/bless") }},
-		{"q-clear", "صافي", false, false, func() { a.adminCommand("/weather clear") }},
-		{"q-rain", "مطر", false, false, func() { a.adminCommand("/weather rain") }},
-		{"q-snow", "ثلج", false, false, func() { a.adminCommand("/weather snow") }},
+		{"q-hide", "Hidden", st.GMConcealed, true, func() { a.adminCommand("/char %s", onOff(!st.GMConcealed)) }},
+		{"q-immune", "Immune", st.GMImmune, true, func() { a.adminCommand("/attack %s", onOff(!st.GMImmune)) }},
+		{"q-cure", "Full Heal", false, false, func() { a.adminCommand("/cure") }},
+		{"q-bless", "Bless", false, false, func() { a.adminCommand("/bless") }},
+		{"q-clear", "Clear", false, false, func() { a.adminCommand("/weather clear") }},
+		{"q-rain", "Rain", false, false, func() { a.adminCommand("/weather rain") }},
+		{"q-snow", "Snow", false, false, func() { a.adminCommand("/weather snow") }},
 	}
 	bx := x + W - 16
 	for _, q := range items {
@@ -706,11 +758,11 @@ func (a *App) adminQuickBar(g *adminGUI, x, y, W int) {
 		}
 		bx -= 6
 	}
-	pos := fmt.Sprintf("خريطة %d   X %d   Z %d", a.adminMapID(), int(st.Self.X), int(st.Self.Z))
+	pos := fmt.Sprintf("Map %d   X %d   Z %d", a.adminMapID(), int(st.Self.X), int(st.Self.Z))
 	if p.fly {
-		pos += "   (Space صعود / Ctrl نزول)"
+		pos += "   (Space up / Ctrl down)"
 	}
-	g.text(g.fit(pos, bx-x-24), x+16, y+6, ui.GXDim)
+	g.text(g.fit(pos, bx-x-24), x+16, y+6, admDim)
 }
 
 func (a *App) adminMapID() int {

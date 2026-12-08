@@ -34,10 +34,8 @@ func (a *App) seasonBanner(cfg gxprog.SeasonConfig) *render.Texture {
 	if a.assets == nil {
 		return nil
 	}
-	if cfg.Banner != "" {
-		if t := a.assets.Texture("interface/gx/season/" + cfg.Banner); t != nil {
-			return t
-		}
+	if t := a.bannerTexture(cfg.Banner); t != nil {
+		return t
 	}
 	return a.assets.Texture("interface/random_loading07.png")
 }

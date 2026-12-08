@@ -87,3 +87,6 @@ func OpenDirectory(root string) (*Archive, error) {
 	}
 	return a, nil
 }
+
+// Directory returns the loose asset folder, or "" for SAH/SAF archives.
+func (a *Archive) Directory() string { return a.directory }
