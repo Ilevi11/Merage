@@ -1,5 +1,7 @@
 # GX progression
 
+> All rewards, bosses and events listed here are provisional; the full list to review before launch is in `docs/gx-content-registry.md`.
+
 GX adds a progression layer on top of the original game. The server applies
 every rule; the client only draws it. Both sides share the rules in
 `internal/gxprog`.

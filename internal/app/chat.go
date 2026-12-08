@@ -57,9 +57,16 @@ func (a *App) updateChat(in *platform.Input) bool {
 		return true
 	}
 	if in.HasKey(platform.KeyEscape) {
+		empty := a.chatUI == nil || a.chatUI.Text == "" && a.chatUI.DraftItems.Len() == 0
 		a.chatItems = nil
 		a.chatOpen = false
 		a.endRaidOnce()
+		if empty && a.state != nil && a.state.Phase == game.PhaseInWorld {
+			// An empty composer is not worth an extra press: Escape goes on
+			// to the GX menu, so one press always opens it.
+			a.toggleGXMenu()
+			a.gxEscEaten = true
+		}
 		return true
 	}
 	if a.chatUI != nil && a.chatUI.Channel == 5 {
