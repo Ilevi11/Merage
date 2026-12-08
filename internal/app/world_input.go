@@ -339,7 +339,7 @@ func (a *App) worldControls(in *platform.Input, w, h int) platform.Input {
 		a.toggleGXMenu() // the GX menu: every window in one place
 		controls.Keys, controls.Chars = nil, nil
 	} else if hasChar(&controls, 'o') {
-		a.openGameMenu()
+		a.openGXSettings()
 		controls.Keys, controls.Chars = nil, nil
 	}
 	return controls

@@ -106,6 +106,9 @@ type gxMenuState struct {
 	dropSection    string
 	dropAt         int
 	resetArm       float64
+	page           string // "" tiles, "settings"
+	setTab         int
+	slider         string // settings slider being dragged
 }
 
 func gxMenuPath() string {
@@ -179,7 +182,7 @@ func (a *App) toggleGXMenu() {
 		if !m.loaded {
 			m.load()
 		}
-		m.anim, m.pressID, m.dragging = 0, "", false
+		m.anim, m.pressID, m.dragging, m.page = 0, "", false, ""
 		a.playWindowSound()
 	}
 }
@@ -342,155 +345,163 @@ func (a *App) drawGXMenu(sw, sh int) {
 	gap := 10
 	tw := (pw - 2*pad - (cols-1)*gap) / cols
 	th := tw * 86 / 100
-	// Visible items per section.
-	visible := func(sec string) []string {
-		var out []string
-		for _, id := range m.order[sec] {
-			it := items[id]
-			if it.show == nil || it.show(a) {
-				out = append(out, id)
-			}
-		}
-		return out
-	}
-	content := 0
-	for _, s := range gxMenuSections {
-		ids := visible(s.id)
-		if len(ids) == 0 && !(m.dragging && s.id != "admin") {
-			continue
-		}
-		rows := max(1, (len(ids)+cols-1)/cols)
-		content += 34 + rows*(th+gap) + 12
-	}
-	off, end := u.vscroll("gxm", px, top, pw, bottom-top, content)
-	var rects []gxTileRect
-	type secRect struct {
-		id         string
-		x, y, w, h int
-	}
-	var secs []secRect
-	sy := top - off
-	for _, s := range gxMenuSections {
-		ids := visible(s.id)
-		if len(ids) == 0 && !(m.dragging && s.id != "admin") {
-			continue
-		}
-		a.kSpaced(0, s.title, px+pad, sy+8, withAlpha(mSilver, .7))
-		lw := a.kSpacedWidth(0, s.title)
-		a.kRect(px+pad+lw+14, sy+8+a.kFontH(0)/2, pw-2*pad-lw-14, 1, mLine)
-		sy += 34
-		rows := max(1, (len(ids)+cols-1)/cols)
-		secs = append(secs, secRect{s.id, px + pad, sy, pw - 2*pad, rows * (th + gap)})
-		for i, id := range ids {
-			x := px + pad + (i%cols)*(tw+gap)
-			ty := sy + (i/cols)*(th+gap)
-			rects = append(rects, gxTileRect{id, s.id, i, x, ty, tw, th})
-		}
-		sy += rows*(th+gap) + 12
-	}
-
-	// Pointer: press, drag, drop or click.
-	inList := in.MouseY >= top && in.MouseY < bottom
-	if in.Pressed && inList {
-		for _, r := range rects {
-			if u.hit(r.x, r.y, r.w, r.h) {
-				m.pressID, m.pressX, m.pressY = r.id, in.MouseX, in.MouseY
-			}
-		}
-	}
-	if m.pressID != "" && in.MouseDown && !m.dragging {
-		if dx, dy := in.MouseX-m.pressX, in.MouseY-m.pressY; dx*dx+dy*dy > 64 {
-			m.dragging = true
-		}
-	}
-	m.dropSection, m.dropAt = "", -1
-	if m.dragging {
-		for _, s := range secs {
-			if in.MouseX >= s.x-gap && in.MouseX < s.x+s.w+gap && in.MouseY >= s.y-34 && in.MouseY < s.y+s.h+gap {
-				m.dropSection = s.id
-				col := max(0, min(cols-1, (in.MouseX-s.x+gap/2)/(tw+gap)))
-				row := max(0, (in.MouseY-s.y)/(th+gap))
-				// Past the tile's middle drops after it.
-				if (in.MouseX-s.x)%(tw+gap) > tw/2 {
-					col++
+	hoverDesc := ""
+	if m.page == "settings" {
+		a.drawGXSettings(u, px, pw, top, bottom)
+	} else {
+		// Visible items per section.
+		visible := func(sec string) []string {
+			var out []string
+			for _, id := range m.order[sec] {
+				it := items[id]
+				if it.show == nil || it.show(a) {
+					out = append(out, id)
 				}
-				m.dropAt = row*cols + col
+			}
+			return out
+		}
+		content := 0
+		for _, s := range gxMenuSections {
+			ids := visible(s.id)
+			if len(ids) == 0 && !(m.dragging && s.id != "admin") {
+				continue
+			}
+			rows := max(1, (len(ids)+cols-1)/cols)
+			content += 34 + rows*(th+gap) + 12
+		}
+		off, end := u.vscroll("gxm", px, top, pw, bottom-top, content)
+		var rects []gxTileRect
+		type secRect struct {
+			id         string
+			x, y, w, h int
+		}
+		var secs []secRect
+		sy := top - off
+		for _, s := range gxMenuSections {
+			ids := visible(s.id)
+			if len(ids) == 0 && !(m.dragging && s.id != "admin") {
+				continue
+			}
+			a.kSpaced(0, s.title, px+pad, sy+8, withAlpha(mSilver, .7))
+			lw := a.kSpacedWidth(0, s.title)
+			a.kRect(px+pad+lw+14, sy+8+a.kFontH(0)/2, pw-2*pad-lw-14, 1, mLine)
+			sy += 34
+			rows := max(1, (len(ids)+cols-1)/cols)
+			secs = append(secs, secRect{s.id, px + pad, sy, pw - 2*pad, rows * (th + gap)})
+			for i, id := range ids {
+				x := px + pad + (i%cols)*(tw+gap)
+				ty := sy + (i/cols)*(th+gap)
+				rects = append(rects, gxTileRect{id, s.id, i, x, ty, tw, th})
+			}
+			sy += rows*(th+gap) + 12
+		}
+
+		// Pointer: press, drag, drop or click.
+		inList := in.MouseY >= top && in.MouseY < bottom
+		if in.Pressed && inList {
+			for _, r := range rects {
+				if u.hit(r.x, r.y, r.w, r.h) {
+					m.pressID, m.pressX, m.pressY = r.id, in.MouseX, in.MouseY
+				}
 			}
 		}
-		if s, ok := gxMenuSectionMeta(m.dropSection); ok && s.id == "admin" {
-			m.dropSection = "" // the GM section keeps its own tiles
+		if m.pressID != "" && in.MouseDown && !m.dragging {
+			if dx, dy := in.MouseX-m.pressX, in.MouseY-m.pressY; dx*dx+dy*dy > 64 {
+				m.dragging = true
+			}
 		}
-	}
-	if in.Clicked || !in.MouseDown {
-		if m.dragging && m.dropSection != "" {
-			a.gxMenuMove(m.pressID, m.dropSection, m.dropAt, visible)
-		} else if !m.dragging && m.pressID != "" && in.Clicked {
-			for _, r := range rects {
-				if r.id == m.pressID && u.hit(r.x, r.y, r.w, r.h) {
-					if it := items[r.id]; it.act != nil {
-						m.open = false
-						it.act(a)
-						a.playUI()
+		m.dropSection, m.dropAt = "", -1
+		if m.dragging {
+			for _, s := range secs {
+				if in.MouseX >= s.x-gap && in.MouseX < s.x+s.w+gap && in.MouseY >= s.y-34 && in.MouseY < s.y+s.h+gap {
+					m.dropSection = s.id
+					col := max(0, min(cols-1, (in.MouseX-s.x+gap/2)/(tw+gap)))
+					row := max(0, (in.MouseY-s.y)/(th+gap))
+					// Past the tile's middle drops after it.
+					if (in.MouseX-s.x)%(tw+gap) > tw/2 {
+						col++
+					}
+					m.dropAt = row*cols + col
+				}
+			}
+			if s, ok := gxMenuSectionMeta(m.dropSection); ok && s.id == "admin" {
+				m.dropSection = "" // the GM section keeps its own tiles
+			}
+		}
+		if in.Clicked || !in.MouseDown {
+			if m.dragging && m.dropSection != "" {
+				a.gxMenuMove(m.pressID, m.dropSection, m.dropAt, visible)
+			} else if !m.dragging && m.pressID != "" && in.Clicked {
+				for _, r := range rects {
+					if r.id == m.pressID && u.hit(r.x, r.y, r.w, r.h) {
+						if it := items[r.id]; it.act != nil {
+							m.open = false
+							it.act(a)
+							a.playUI()
+						}
 					}
 				}
 			}
+			if !in.MouseDown {
+				m.pressID, m.dragging = "", false
+			}
 		}
-		if !in.MouseDown {
-			m.pressID, m.dragging = "", false
-		}
-	}
 
-	hoverDesc := ""
-	n := 0
-	for _, r := range rects {
-		if r.y+r.h < top || r.y > bottom {
-			continue
-		}
-		it := items[r.id]
-		hot := !m.dragging && u.hit(r.x, r.y, r.w, r.h) && inList
-		if hot {
-			hoverDesc = it.label + "  —  " + it.desc
-		}
-		t := u.hover("gxm-"+r.id, hot)
-		alpha := float32(1)
-		if m.dragging && m.pressID == r.id {
-			alpha = .25
-		}
-		// Tiles rise in one after another as the menu opens.
-		appear := max(0, min(1, m.anim*1.8-float32(n)*.035))
-		appear = 1 - (1-appear)*(1-appear)
-		n++
-		a.gxMenuTile(r.x, r.y-int(t*3)+int((1-appear)*14), r.w, r.h, it, t, alpha*appear)
-	}
-	// Drop marker.
-	if m.dragging && m.dropSection != "" {
-		for _, s := range secs {
-			if s.id != m.dropSection {
+		n := 0
+		for _, r := range rects {
+			if r.y+r.h < top || r.y > bottom {
 				continue
 			}
-			at := min(m.dropAt, len(visible(s.id)))
-			mx := s.x + (at%cols)*(tw+gap) - gap/2 - 1
-			my := s.y + (at/cols)*(th+gap)
-			if at%cols == 0 && at > 0 && at == len(visible(s.id)) {
-				mx = s.x + cols*(tw+gap) - gap/2 - 1
-				my = s.y + (at/cols-1)*(th+gap)
+			it := items[r.id]
+			hot := !m.dragging && u.hit(r.x, r.y, r.w, r.h) && inList
+			if hot {
+				hoverDesc = it.label + "  —  " + it.desc
 			}
-			pulse := float32(.6 + .4*math.Sin(a.clock*8))
-			a.kGlow(mx+1, my+th/2, 24, withAlpha(mCyan, .25*pulse))
-			a.kRound(mx, my+4, 3, th-8, 1, withAlpha(mCyan, pulse))
+			t := u.hover("gxm-"+r.id, hot)
+			alpha := float32(1)
+			if m.dragging && m.pressID == r.id {
+				alpha = .25
+			}
+			// Tiles rise in one after another as the menu opens.
+			appear := max(0, min(1, m.anim*1.8-float32(n)*.035))
+			appear = 1 - (1-appear)*(1-appear)
+			n++
+			a.gxMenuTile(r.x, r.y-int(t*3)+int((1-appear)*14), r.w, r.h, it, t, alpha*appear)
 		}
-	}
-	end()
-	if m.dragging {
-		it := items[m.pressID]
-		a.gxMenuTile(in.MouseX-tw/2, in.MouseY-th/2, tw, th, it, 1, 1)
+		// Drop marker.
+		if m.dragging && m.dropSection != "" {
+			for _, s := range secs {
+				if s.id != m.dropSection {
+					continue
+				}
+				at := min(m.dropAt, len(visible(s.id)))
+				mx := s.x + (at%cols)*(tw+gap) - gap/2 - 1
+				my := s.y + (at/cols)*(th+gap)
+				if at%cols == 0 && at > 0 && at == len(visible(s.id)) {
+					mx = s.x + cols*(tw+gap) - gap/2 - 1
+					my = s.y + (at/cols-1)*(th+gap)
+				}
+				pulse := float32(.6 + .4*math.Sin(a.clock*8))
+				a.kGlow(mx+1, my+th/2, 24, withAlpha(mCyan, .25*pulse))
+				a.kRound(mx, my+4, 3, th-8, 1, withAlpha(mCyan, pulse))
+			}
+		}
+		end()
+		if m.dragging {
+			it := items[m.pressID]
+			a.gxMenuTile(in.MouseX-tw/2, in.MouseY-th/2, tw, th, it, 1, 1)
+		}
 	}
 
 	// ------------------------------------------------------------ footer
 	fy := sh - footH
 	a.kRect(px, fy, pw, footH, [4]float32{0, 0, 0, .25})
 	a.kRect(px+pad, fy, pw-2*pad, 1, mLine)
+	settingsPage := m.page == "settings"
 	hint, hc := "Drag tiles to arrange your menu", kFaint
+	if settingsPage {
+		hint = "Changes apply and save at once"
+	}
 	if hoverDesc != "" {
 		hint, hc = hoverDesc, mSilver
 	}
@@ -499,15 +510,22 @@ func (a *App) drawGXMenu(sw, sh int) {
 	}
 	a.kText(0, a.kFit(0, hint, pw-2*pad-140), px+pad, fy+14, hc)
 	reset := "Reset layout"
+	if settingsPage {
+		reset = "Restore defaults"
+	}
 	if a.clock < m.resetArm {
-		reset = "Click again to reset"
+		reset = "Click again to confirm"
 	}
 	rw := a.kWidth(0, reset) + 12
 	if u.clicked("gxm-reset", px+pw-pad-rw, fy+10, rw, 22) {
 		if a.clock < m.resetArm {
-			m.order = map[string][]string{}
-			m.repair()
-			m.save()
+			if settingsPage {
+				a.gxRestoreSettings()
+			} else {
+				m.order = map[string][]string{}
+				m.repair()
+				m.save()
+			}
 			m.resetArm = 0
 		} else {
 			m.resetArm = a.clock + 3
@@ -520,8 +538,12 @@ func (a *App) drawGXMenu(sw, sh int) {
 	a.kTextR(0, reset, px+pw-pad, fy+14, rc)
 	bw := (pw - 2*pad - 2*gap) / 3
 	by := fy + 38
+	first := struct{ id, label, icon string }{"settings", "Settings", "settings"}
+	if settingsPage {
+		first = struct{ id, label, icon string }{"settings", "All Windows", "actions"}
+	}
 	for i, b := range []struct{ id, label, icon string }{
-		{"settings", "Settings", "settings"},
+		first,
 		{"charselect", "Character Select", "charselect"},
 		{"exit", "Exit Game", "exit"},
 	} {
@@ -535,10 +557,18 @@ func (a *App) drawGXMenu(sw, sh int) {
 		a.gxIcon(b.icon, ix+10, by+19, 20, mix(mSilver, kText, t))
 		a.kText(1, b.label, ix+28, by+(38-a.kFontH(1))/2, mix(mSilver, kText, t))
 		if u.clicked("gxm-f-"+b.id, x, by, bw, 38) {
+			if b.id == "settings" {
+				if settingsPage {
+					m.page = ""
+				} else {
+					m.page = "settings"
+				}
+				m.resetArm = 0
+				a.playUI()
+				continue
+			}
 			m.open = false
 			switch b.id {
-			case "settings":
-				a.openGameMenu()
 			case "charselect":
 				a.openGameMenu()
 				a.startRelog(ui.MenuCharacters)

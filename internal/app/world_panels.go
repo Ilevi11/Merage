@@ -67,10 +67,13 @@ func (a *App) updateBottom(in *platform.Input, w, h int) bool {
 	case ui.BottomMall:
 		a.openMall()
 	case ui.BottomOptions:
-		if a.menuOpen {
+		switch {
+		case a.menuOpen:
 			a.closeGameMenu(in)
-		} else {
-			a.openGameMenu()
+		case a.gxMenu.open:
+			a.gxMenu.open = false
+		default:
+			a.openGXSettings()
 		}
 	}
 	switch action {
