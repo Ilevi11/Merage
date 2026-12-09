@@ -679,6 +679,7 @@ func New(cfg Config, arc *archive.Archive) (*App, error) {
 	if a.skillBook, err = ui.NewSkillBook(a); err != nil {
 		return nil, err
 	}
+	a.skillBook.GX = true
 	if a.factionUI, err = ui.NewFaction(a, a.msg); err != nil {
 		return nil, err
 	}

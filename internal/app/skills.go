@@ -342,6 +342,9 @@ func (a *App) drawSkills(w, h int) {
 	a.clearTooltipUnderPanel(x, y, ui.SkillBookWidth, ui.SkillBookHeight)
 	keys := a.visibleSkills()
 	a.skills.offset = max(0, min(a.skills.offset, max(0, len(keys)-ui.SkillBookRows)))
+	if a.skillBook.GX {
+		a.drawSkillFrame(w, h, int(a.skills.category), a.skills.offset, len(keys), a.state.Details.SkillPoint)
+	}
 	a.skillBook.Draw(a.sprites, a.font, w, h, int(a.skills.category), a.skills.offset, len(keys), a.state.Details.SkillPoint, a.learnableRows(keys), a.msg.Get(480))
 	for row := 0; row < ui.SkillBookRows && a.skills.offset+row < len(keys); row++ {
 		key := keys[a.skills.offset+row]

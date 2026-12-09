@@ -58,6 +58,8 @@ type SkillBook struct {
 	tabHeld, tabHover int
 	rowHeld           int
 	scrolling         bool
+	// GX: the app draws the frame, tabs, close button and scroll bar.
+	GX bool
 }
 
 func NewSkillBook(t Textures) (*SkillBook, error) {
@@ -149,6 +151,10 @@ func (b *SkillBook) Update(in *platform.Input, w, h, category, offset, count int
 }
 func (b *SkillBook) Draw(s render.QuadDrawer, f *Font, w, h, category, offset, count int, points uint16, enabled [SkillBookRows]bool, pointLabel ...string) {
 	x, y := b.Origin(w, h)
+	if b.GX {
+		b.drawRows(s, x, y, offset, count, enabled)
+		return
+	}
 	s.Draw(b.frame, float32(x), float32(y), 333, 489, 0, 0, 333.0/512, 489.0/512, white)
 	for i := 0; i < 4; i++ {
 		sheet, dx, v, height := 0, 0, float32(0), float32(256)
@@ -184,6 +190,25 @@ func (b *SkillBook) Draw(s render.QuadDrawer, f *Font, w, h, category, offset, c
 	}
 	s.Draw(b.scroll, float32(x+302), float32(y+thumb), 13, 8, .5, 0, .5+13.0/128, 8.0/64, white)
 }
+
+// drawRows draws only the learn buttons and the arrows for the GX frame.
+func (b *SkillBook) drawRows(s render.QuadDrawer, x, y, offset, count int, enabled [SkillBookRows]bool) {
+	b.close.OriginX, b.close.OriginY = x, y
+	for i := range b.learn {
+		b.learn[i].OriginX, b.learn[i].OriginY = x, y
+		b.learn[i].Disabled = !enabled[i]
+		if offset+i < count {
+			b.learn[i].Draw(s)
+		}
+	}
+	for i := range b.arrows {
+		b.arrows[i].OriginX, b.arrows[i].OriginY = x, y
+		b.arrows[i].Disabled = (i == 0 && offset == 0) || (i == 1 && offset >= max(0, count-SkillBookRows))
+	}
+}
+
+// SkillBookCloseRect is the close button relative to the window.
+func SkillBookCloseRect() (int, int, int) { return 303, 8, 22 }
 
 func (b *SkillBook) Origin(w, h int) (int, int) {
 	x, y := SkillBookOrigin(w, h)
