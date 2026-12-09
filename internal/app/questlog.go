@@ -258,6 +258,9 @@ func (a *App) drawQuestLog(w, h int) {
 			a.setObjectiveItems(def, first)
 		}
 	}
+	if a.questUI.GX {
+		a.drawQuestFrame(w, h, len(names), a.questLog.offset, selected, a.questUI.Ready)
+	}
 	a.questUI.Draw(a.sprites, a.font, w, h, names, a.questLog.offset, selected, title, description, objective)
 	if i := a.questUI.ObjectiveHover(); i >= 0 && selected >= 0 && int(ids[selected]) <= len(a.questDefs) {
 		item := a.questDefs[ids[selected]-1].FarmItems[i]

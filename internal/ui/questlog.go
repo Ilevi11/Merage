@@ -18,8 +18,10 @@ type QuestLog struct {
 	textLines, objectiveLines, objectiveOffset     int
 	hoverRow                                       int
 	close, quit                                    Button
-	held                                           int
-	textOffset                                     int
+	// GX: the app draws the frame, row markers, scroll bars and close button.
+	GX         bool
+	held       int
+	textOffset int
 	// ObjectiveItems maps an objective source line (before wrapping) to an
 	// item index; DrawObjectiveIcon draws that item's 16 px icon beside it.
 	ObjectiveItems    map[int]int
@@ -112,7 +114,9 @@ func (q *QuestLog) Update(in *platform.Input, w, h, count, offset int, selected 
 }
 func (q *QuestLog) Draw(s render.QuadDrawer, f *Font, w, h int, names []string, offset, selected int, title, description, objective string) {
 	x, y := q.Origin(w, h)
-	s.Draw(q.frame, float32(x), float32(y), QuestWidth, QuestHeight, 0, 0, 510.0/512, 488.0/512, white)
+	if !q.GX {
+		s.Draw(q.frame, float32(x), float32(y), QuestWidth, QuestHeight, 0, 0, 510.0/512, 488.0/512, white)
+	}
 	for i := 0; i < QuestRows && offset+i < len(names); i++ {
 		top := y + 65 + i*31
 		tint := [4]float32{130.0 / 255, 128.0 / 255, 120.0 / 255, 1}
@@ -122,10 +126,10 @@ func (q *QuestLog) Draw(s render.QuadDrawer, f *Font, w, h int, names []string, 
 		if offset+i == selected {
 			tint = white
 		}
-		if i > 0 && q.line != nil {
+		if i > 0 && q.line != nil && !q.GX {
 			s.Draw(q.line, float32(x+46), float32(y+53+i*31), 256, 2, 0, 0, 1, 1, white)
 		}
-		if q.alarm != nil {
+		if q.alarm != nil && !q.GX {
 			v := float32(0)
 			if offset+i < len(q.Ready) && q.Ready[offset+i] {
 				v = .5
@@ -178,12 +182,13 @@ func (q *QuestLog) Draw(s render.QuadDrawer, f *Font, w, h int, names []string, 
 		}
 		f.Draw(s, line.text, tx, ly, white, x+206-tx)
 	}
-	q.listScroll.Draw(s, x, y, len(names), QuestRows, offset)
-	q.descriptionScroll.Draw(s, x, y, len(lines), 18, q.textOffset)
-	q.objectiveScroll.Draw(s, x, y, len(objectives), 6, q.objectiveOffset)
-
 	q.close.OriginX, q.close.OriginY = x, y
-	q.close.Draw(s)
+	if !q.GX {
+		q.listScroll.Draw(s, x, y, len(names), QuestRows, offset)
+		q.descriptionScroll.Draw(s, x, y, len(lines), 18, q.textOffset)
+		q.objectiveScroll.Draw(s, x, y, len(objectives), 6, q.objectiveOffset)
+		q.close.Draw(s)
+	}
 	q.quit.OriginX, q.quit.OriginY = x, y
 	q.quit.Draw(s)
 }
