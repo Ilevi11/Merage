@@ -347,7 +347,37 @@ func (a *App) drawGXMenu(sw, sh int) {
 		chip(fmt.Sprintf("Pass Tier %d / %d", cfg.TierOf(a.progress.snap.XP), cfg.TierCount()), mCyan)
 	}
 	chip(fmt.Sprintf("%d / %d Achievements", bitsSet(a.progress.snap.Achieved), len(gxprog.Achievements)), kPurple)
-	y += 28 + 22
+	y += 28 + 12
+	// "Ready now": one pill per waiting reward, each a shortcut to it.
+	if m.page == "" {
+		if ready := a.gxReadyPills(); len(ready) > 0 {
+			rx := px + pad
+			for _, r := range ready {
+				w := a.kWidth(0, r.label) + 34
+				if rx+w > px+pw-pad {
+					break
+				}
+				hot := u.hit(rx, y, w, 30)
+				pulse := float32(.5 + .5*math.Sin(a.clock*3+float64(rx)*.01))
+				a.kGlow(rx+w/2, y+15, w/2+6, withAlpha(r.c, .05+.07*pulse))
+				bg := withAlpha(r.c, .14)
+				if hot {
+					bg = withAlpha(r.c, .26)
+				}
+				a.kRound(rx, y, w, 30, 15, bg)
+				a.kBorder(rx, y, w, 30, 15, withAlpha(r.c, .6))
+				a.kCircle(rx+14, y+15, 4, r.c)
+				a.kText(0, r.label, rx+24, y+(30-a.kFontH(0))/2, kText)
+				if u.clicked("gxm-ready-"+r.label, rx, y, w, 30) {
+					r.act(a)
+					a.playUI()
+				}
+				rx += w + 8
+			}
+			y += 30 + 10
+		}
+	}
+	y += 10
 	a.kRect(px+pad, y, pw-2*pad, 1, mLine)
 	y += 14
 
@@ -901,4 +931,41 @@ func (a *App) gxIcon(kind string, cx, cy, s int, c [4]float32) {
 	default:
 		dot(0, 0, 4)
 	}
+}
+
+type gxReady struct {
+	label string
+	c     [4]float32
+	act   func(a *App)
+}
+
+// gxReadyPills lists what is waiting for the player right now.
+func (a *App) gxReadyPills() []gxReady {
+	p := &a.progress
+	if !p.have || a.state == nil {
+		return nil
+	}
+	s := p.snap
+	var out []gxReady
+	if !s.AttendToday {
+		out = append(out, gxReady{"Daily gift ready", kGold, gxPage("attend")})
+	}
+	if n := a.passClaimable(); n > 0 {
+		out = append(out, gxReady{fmt.Sprintf("%d pass rewards", n), mCyan, func(a *App) {
+			a.gxMenu.open = false
+			if !a.passWin.open {
+				a.togglePass()
+			}
+		}})
+	}
+	if !s.SpinToday {
+		out = append(out, gxReady{"Free spin", kPurple, gxPage("wheel")})
+	}
+	if p.haveEv && p.ev.GoldenUntil > p.ev.Now+int64(a.clock-p.evClock) {
+		out = append(out, gxReady{"Golden hour live", kGold, gxPage("events")})
+	}
+	if a.gxTileAlert("journey") {
+		out = append(out, gxReady{"Journey step done", kGreen, gxPage("journey")})
+	}
+	return out
 }

@@ -36,6 +36,9 @@ type playerMovement struct {
 	dashFrom, dashTo       mapgeometry.Position
 	dashUntil              time.Time
 	ladderExitUntil        time.Time
+	// fallGraceUntil: a character placed by login, teleport or a map change
+	// settles onto the client's ground without fall damage.
+	fallGraceUntil time.Time
 }
 
 const (
@@ -55,6 +58,8 @@ const (
 	// A descent steeper than this ratio over horizontal travel counts as
 	// falling for fall damage; walking down slopes does not.
 	fallSlope = float32(1.2)
+	// fallGrace covers the first landing after a placement.
+	fallGrace = 6 * time.Second
 )
 
 func underwater(y float32) bool { return y < underwaterY }
@@ -73,7 +78,7 @@ func (s *Session) initPlayerMovement(now time.Time) error {
 		return nil
 	}
 	wasClimbing := m.ladder.Active
-	*m = playerMovement{mapID: ch.MapID, pos: p, ready: true, packetAt: now, budgetAt: now, credit: .2, fallPeak: p[1]}
+	*m = playerMovement{mapID: ch.MapID, pos: p, ready: true, packetAt: now, budgetAt: now, credit: .2, fallPeak: p[1], fallGraceUntil: now.Add(fallGrace)}
 	if wasClimbing {
 		s.notifyLadder()
 	}
@@ -183,6 +188,11 @@ func (s *Session) trackFall(old, next mapgeometry.Position, horizontal float64) 
 	}
 	if m.falling {
 		m.falling = false
+		if time.Now().Before(m.fallGraceUntil) {
+			// Spawn settling: the saved height may sit above the client's ground.
+			m.fallPeak = next[1]
+			return
+		}
 		s.applyFallDamage(m.fallPeak - next[1])
 	}
 	m.fallPeak = next[1]

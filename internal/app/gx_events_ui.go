@@ -203,7 +203,7 @@ func (a *App) drawGXWheel(u *kUI, px, pw, top, bottom int) string {
 	y := a.gxPageTitle(px, top, "LUCKY WHEEL", "One free spin every day")
 	n := len(gxprog.Wheel)
 	cx := px + pw/2
-	r := min(pw/2-pad-50, (bottom-y-140)/2-40)
+	r := min(pw/2-pad-56, (bottom-y-140)/2-40)
 	cy := y + r + 50
 	// Where the light is: idle on the last result, or running a spin.
 	lit, landed := p.snap.SpinLast, p.snap.SpinToday
@@ -232,7 +232,7 @@ func (a *App) drawGXWheel(u *kUI, px, pw, top, bottom int) string {
 		ang := float64(i)/float64(n)*2*math.Pi - math.Pi/2
 		sx := cx + int(float64(r)*math.Cos(ang))
 		sy := cy + int(float64(r)*math.Sin(ang))
-		size := 74
+		size := 86
 		bx, by := sx-size/2, sy-size/2
 		on := i == lit
 		bg, border := mPanel, mLine

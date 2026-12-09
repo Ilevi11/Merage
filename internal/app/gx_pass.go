@@ -160,15 +160,7 @@ func (a *App) drawPassWindow(sw, sh int) {
 
 	// Right block: boosts and claim all.
 	rx := x + W - 28 - rightW
-	claimable := 0
-	for t := 1; t <= tier; t++ {
-		if !gxprog.Claimed(s.ClaimedFree, t) && !a.passOptimistic("f", t) && !cfg.Tiers[t-1].Free.Empty() {
-			claimable++
-		}
-		if s.Premium && !gxprog.Claimed(s.ClaimedPrem, t) && !a.passOptimistic("p", t) && !cfg.Tiers[t-1].Premium.Empty() {
-			claimable++
-		}
-	}
+	claimable := a.passClaimable()
 	chipX := rx
 	if s.Peak {
 		chipX += a.kChip(chipX, ry+4, 26, "PEAK HOUR  x2 XP", [4]float32{.1, .06, .02, 1}, kGold) + 8
@@ -835,4 +827,23 @@ func (a *App) passShowcase(cfg gxprog.SeasonConfig, x, y, w, h, bannerH int) {
 	}
 	a.kSpaced(0, a.kFit(0, label, x+w-tx-10), tx, y+10, accent)
 	a.kText(1, a.kFit(1, name, x+w-tx-10), tx, y+h-12-a.kFontH(1), kText)
+}
+
+// passClaimable counts the reached tier rewards not yet claimed.
+func (a *App) passClaimable() int {
+	p := &a.progress
+	if !p.haveCfg || !p.have {
+		return 0
+	}
+	cfg, s := p.cfg, p.snap
+	n := 0
+	for t := 1; t <= min(cfg.TierOf(s.XP), len(cfg.Tiers)); t++ {
+		if !gxprog.Claimed(s.ClaimedFree, t) && !a.passOptimistic("f", t) && !cfg.Tiers[t-1].Free.Empty() {
+			n++
+		}
+		if s.Premium && !gxprog.Claimed(s.ClaimedPrem, t) && !a.passOptimistic("p", t) && !cfg.Tiers[t-1].Premium.Empty() {
+			n++
+		}
+	}
+	return n
 }

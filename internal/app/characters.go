@@ -167,6 +167,11 @@ func (a *App) updateCharacters(in *platform.Input, w, h int, dt float64) {
 				a.summonMessage.Visible = false
 			}
 			a.appearanceEdit = nil
+			// The GX menu, the pass and the journal stay usable while dead:
+			// they take the pointer before the death dialog does.
+			in = a.adminInput(in, w, h)
+			in = a.gxMenuInput(in, w, h)
+			in = a.progressInput(in, w, h)
 			// The dead can still chat (the original keeps the chat line live).
 			// Typed text must not reach the death dialog, whose R key revives.
 			deathIn := in

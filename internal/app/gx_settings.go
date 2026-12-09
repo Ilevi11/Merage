@@ -376,7 +376,11 @@ func (a *App) gxSettingControl(u *kUI, id string, r gxSettingRow, x, y, w, h, to
 		sx := right - sw - 46
 		v := *r.slider
 		if inside && u.in.Pressed && u.hit(sx-6, cy-12, sw+12, 24) {
+			// A click on the track jumps there even without a drag.
 			m.slider = id
+			*r.slider = math.Max(0, math.Min(1, float64(u.in.MouseX-sx)/float64(sw)))
+			v = *r.slider
+			a.applyClientSettings()
 		}
 		if m.slider == id {
 			if u.in.MouseDown {
@@ -408,14 +412,15 @@ func (a *App) gxSettingControl(u *kUI, id string, r gxSettingRow, x, y, w, h, to
 			sx := right - bw*len(labels) - 6*(len(labels)-1)
 			for i, l := range labels {
 				bx := sx + i*(bw+6)
-				if inside && u.button(fmt.Sprintf("%s-%d", id, i), bx, cy-15, bw, 30, l, kSecondary) {
+				// Draw every button; only clicks need the pointer in the list.
+				if u.button(fmt.Sprintf("%s-%d", id, i), bx, cy-15, bw, 30, l, kSecondary) && inside {
 					a.gxQualityPreset(i)
 					a.playUI()
 				}
 			}
 			return
 		}
-		if inside && u.button(id, right-150, cy-15, 150, 30, "Open", kSecondary) {
+		if u.button(id, right-150, cy-15, 150, 30, "Open", kSecondary) && inside {
 			r.act()
 		}
 	case rowDisplay:
