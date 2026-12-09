@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/Spelunkern/Shaiya-GX/internal/game"
 	"github.com/Spelunkern/Shaiya-GX/internal/gxprog"
@@ -120,6 +121,7 @@ type gxMenuState struct {
 	setTab         int
 	slider         string // settings slider being dragged
 	bindSlot       int    // key binding waiting for a key (1-based)
+	search         string // typed filter of the tiles page
 }
 
 func gxMenuPath() string {
@@ -193,7 +195,7 @@ func (a *App) toggleGXMenu() {
 		if !m.loaded {
 			m.load()
 		}
-		m.anim, m.pressID, m.dragging, m.page = 0, "", false, ""
+		m.anim, m.pressID, m.dragging, m.page, m.search = 0, "", false, "", ""
 		a.playWindowSound()
 		a.progressCommand("/gxp events")
 		a.progress.evAsked = a.clock
@@ -349,6 +351,9 @@ func (a *App) drawGXMenu(sw, sh int) {
 		chip(fmt.Sprintf("Pass Tier %d / %d", cfg.TierOf(a.progress.snap.XP), cfg.TierCount()), mCyan)
 	}
 	chip(fmt.Sprintf("%d / %d Achievements", bitsSet(a.progress.snap.Achieved), len(gxprog.Achievements)), kPurple)
+	if a.progress.have {
+		chip("Server "+time.Unix(a.serverNow()+int64(a.progress.snap.TZ), 0).UTC().Format("15:04"), mSilver)
+	}
 	y += 28 + 12
 	// "Ready now": one pill per waiting reward, each a shortcut to it.
 	if m.page == "" {
@@ -401,11 +406,41 @@ func (a *App) drawGXMenu(sw, sh int) {
 	} else if f := gxPages[m.page]; f != nil {
 		hoverDesc = f(a, u, px, pw, top, bottom)
 	} else {
+		// Type to search: letters filter the tiles, Enter opens the first.
+		for _, r := range in.Chars {
+			if r >= ' ' && len(m.search) < 24 {
+				m.search += string(r)
+			}
+		}
+		if in.HasKey(platform.KeyBackspace) && m.search != "" {
+			rs := []rune(m.search)
+			m.search = string(rs[:len(rs)-1])
+		}
+		sb := 38
+		a.kRound(px+pad, top, pw-2*pad, sb, 12, [4]float32{0, 0, 0, .28})
+		a.kBorder(px+pad, top, pw-2*pad, sb, 12, mix(mLine, withAlpha(mCyan, .7), float32(min(len(m.search), 1))))
+		a.kRingCircle(px+pad+20, top+sb/2-2, 6, withAlpha(mSilver, .8))
+		a.kLine(float32(px+pad+24), float32(top+sb/2+2), float32(px+pad+29), float32(top+sb/2+7), 2, withAlpha(mSilver, .8))
+		if m.search == "" {
+			a.kText(0, "Type to search windows…", px+pad+38, top+(sb-a.kFontH(0))/2, kFaint)
+		} else {
+			caret := ""
+			if int(a.clock*2)%2 == 0 {
+				caret = "|"
+			}
+			a.kText(1, m.search+caret, px+pad+38, top+(sb-a.kFontH(1))/2, kText)
+			a.kTextR(0, "Enter opens  •  Backspace clears", px+pw-pad-14, top+(sb-a.kFontH(0))/2, kFaint)
+		}
+		top += sb + 12
+		query := strings.ToLower(m.search)
 		// Visible items per section.
 		visible := func(sec string) []string {
 			var out []string
 			for _, id := range m.order[sec] {
 				it := items[id]
+				if query != "" && !strings.Contains(strings.ToLower(it.label+" "+it.desc), query) {
+					continue
+				}
 				if it.show == nil || it.show(a) {
 					out = append(out, id)
 				}
@@ -448,6 +483,16 @@ func (a *App) drawGXMenu(sw, sh int) {
 			sy += rows*(th+gap) + 12
 		}
 
+		if query != "" && in.HasKey(platform.KeyEnter) && len(rects) > 0 {
+			if it := items[rects[0].id]; it.act != nil {
+				m.open = false
+				it.act(a)
+				a.playUI()
+			}
+		}
+		if query != "" && len(rects) == 0 {
+			a.kTextC(1, "No window matches \""+m.search+"\"", px, top+40, pw, kMuted)
+		}
 		// Pointer: press, drag, drop or click.
 		inList := in.MouseY >= top && in.MouseY < bottom
 		if in.Pressed && inList {
