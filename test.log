@@ -1,0 +1,580 @@
+{"component":"gx_gm_test","level":"info","message":"GX Server World mob skill mob_global_id=1895825408 mob_id=60001 skill_id=61000 result=0 damage=150 killed=false","session":"gm","time":"2026-12-09T19:19:50.1692191Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World mob skill mob_global_id=1895825409 mob_id=60001 skill_id=61000 result=0 damage=1 killed=false","session":"gm","time":"2026-12-09T19:19:50.3074326Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World mob skill mob_global_id=1895825410 mob_id=60001 skill_id=61000 result=0 damage=0 killed=false","session":"gm","time":"2026-12-09T19:19:50.4430787Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World mob skill mob_global_id=1895825411 mob_id=60001 skill_id=61000 result=3 damage=0 killed=false","session":"gm","time":"2026-12-09T19:19:50.5682285Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World pvp skill hit attacker_id=40425 target_id=40424 skill_id=61001 damage=[150 50 60] crit=false mirrored=false killed=false","session":"gm","time":"2026-12-09T19:19:50.7165139Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World sold item 100/252 count=4 proceeds=12 points=4000","session":"gm","time":"2026-12-09T19:19:50.9819501Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World refused sale away from a merchant npc=0","session":"gm","time":"2026-12-09T19:19:51.0290849Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World refused AP card 100/252 with invalid ReqVg 5","session":"gm","time":"2026-12-09T19:19:51.0972376Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World refused AP card sale: balance limit","session":"gm","time":"2026-12-09T19:19:51.177454Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World auto attack mob_global_id=1895825413 mob_id=60001 kind=0 damage=1450 crit=false hp=8550/10000 killed=false","session":"gm","time":"2026-12-09T19:19:51.4559171Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World item skill item=25/175 skill_id=211 level=1 keep=3600","session":"gm","time":"2026-12-09T19:19:51.6389171Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World rejected use item bag=1 slot=0: cooldown","session":"gm","time":"2026-12-09T19:19:51.6389171Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World applied skill expired skill_id=211 level=1","session":"gm","time":"2026-12-09T19:19:51.6389171Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World point buy product=GX_BattlefieldRune cost=0 items=1 points_left=0","session":"gm","time":"2026-12-09T19:19:51.745833Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World item skill item=100/255 skill_id=327 level=1 keep=3600","session":"gm","time":"2026-12-09T19:19:51.7564137Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World applied skill expired skill_id=327 level=1","session":"gm","time":"2026-12-09T19:19:51.7670461Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World country 0 kill count 2 reached tier 0 (maxed=false)","session":"gm","time":"2026-12-09T19:19:51.7957765Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World country 0 kill count 4 reached tier 1 (maxed=true)","session":"gm","time":"2026-12-09T19:19:51.8198057Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World country kill counts light=4 dark=0","time":"2026-12-09T19:19:51.8203396Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World pvp skill hit attacker_id=894174 target_id=40438 skill_id=348 damage=[0 0 0] crit=false mirrored=false killed=false","session":"gm","time":"2026-12-09T19:19:52.1315915Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World applied skill expired skill_id=348 level=1","session":"gm","time":"2026-12-09T19:19:52.1315915Z"}
+{"component":"gx_gm_test","level":"error","message":"GX Server World save skill delays failed: expected one changed row, got 0","session":"gm","time":"2026-12-09T19:19:52.4964364Z"}
+{"component":"gx_gm_test","level":"error","message":"GX Server World save skill delays failed: expected one changed row, got 0","session":"gm","time":"2026-12-09T19:19:52.6248105Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World potential triggered skill_id=28 level=1 hp=1090/21807","session":"gm","time":"2026-12-09T19:19:52.6260145Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World potential triggered skill_id=24 level=3 hp=1090/21807","session":"gm","time":"2026-12-09T19:19:52.7685628Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World rejected skill use: category disabled skill_id=29","session":"gm","time":"2026-12-09T19:19:53.0474256Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World mob drop mob_id=1 order=1 grade=1 item=1/1","session":"gm","time":"2026-12-09T19:19:54.2294414Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World mob drop mob_id=1 order=1 grade=1 item=1/1","session":"gm","time":"2026-12-09T19:19:54.2301223Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World applied skill expired skill_id=60004 level=1","session":"gm","time":"2026-12-09T19:19:54.2813633Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World gem add gem=2 item=1/1 position=1 chance=100","session":"gm","time":"2026-12-09T19:19:54.3837868Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World gem add gem=2 item=1/1 position=1 chance=100","session":"gm","time":"2026-12-09T19:19:54.4428444Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World applied skill expired skill_id=359 level=1","session":"gm","time":"2026-12-09T19:19:54.7378473Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World applied skill expired skill_id=359 level=2","session":"gm","time":"2026-12-09T19:19:54.7386667Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World applied skill expired skill_id=359 level=3","session":"gm","time":"2026-12-09T19:19:54.7386667Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World applied skill expired skill_id=360 level=1","session":"gm","time":"2026-12-09T19:19:54.7386667Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World applied skill expired skill_id=360 level=2","session":"gm","time":"2026-12-09T19:19:54.7386667Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World applied skill expired skill_id=360 level=3","session":"gm","time":"2026-12-09T19:19:54.739176Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World applied skill expired skill_id=361 level=1","session":"gm","time":"2026-12-09T19:19:54.739176Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World applied skill expired skill_id=361 level=2","session":"gm","time":"2026-12-09T19:19:54.739176Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World applied skill expired skill_id=361 level=3","session":"gm","time":"2026-12-09T19:19:54.739176Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World applied skill expired skill_id=362 level=1","session":"gm","time":"2026-12-09T19:19:54.7394907Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World applied skill expired skill_id=362 level=2","session":"gm","time":"2026-12-09T19:19:54.7394907Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World applied skill expired skill_id=362 level=3","session":"gm","time":"2026-12-09T19:19:54.7394907Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World cloak emblem character=999999 bag=0 slot=7 data=[3 4 5 6 7 8]","session":"gm","time":"2026-12-09T19:19:54.7546732Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World applied skill expired skill_id=976 level=1","session":"gm","time":"2026-12-09T19:19:55.0674558Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World applied skill expired skill_id=975 level=1","session":"gm","time":"2026-12-09T19:19:55.0690662Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World pvp skill hit attacker_id=894177 target_id=40461 skill_id=343 damage=[0 0 0] crit=false mirrored=false killed=false","session":"gm","time":"2026-12-09T19:19:55.3200108Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World pvp skill hit attacker_id=894178 target_id=40462 skill_id=341 damage=[348 0 0] crit=false mirrored=false killed=false","session":"gm","time":"2026-12-09T19:19:55.5750812Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World pvp skill hit attacker_id=894178 target_id=40462 skill_id=341 damage=[805 0 0] crit=false mirrored=false killed=false","session":"gm","time":"2026-12-09T19:19:55.5833229Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World pvp skill hit attacker_id=894178 target_id=40462 skill_id=341 damage=[1114 0 0] crit=false mirrored=false killed=false","session":"gm","time":"2026-12-09T19:19:55.5886023Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World pvp skill hit attacker_id=894178 target_id=40462 skill_id=343 damage=[800 0 0] crit=false mirrored=false killed=false","session":"gm","time":"2026-12-09T19:19:55.5944526Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World pvp skill hit attacker_id=894178 target_id=40462 skill_id=343 damage=[944 0 0] crit=false mirrored=false killed=false","session":"gm","time":"2026-12-09T19:19:55.5986989Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World pvp skill hit attacker_id=894178 target_id=40462 skill_id=343 damage=[1407 0 0] crit=false mirrored=false killed=false","session":"gm","time":"2026-12-09T19:19:55.6035119Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World pvp skill hit attacker_id=894178 target_id=40462 skill_id=348 damage=[0 0 0] crit=false mirrored=false killed=false","session":"gm","time":"2026-12-09T19:19:55.6093412Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World pvp skill hit attacker_id=894178 target_id=40462 skill_id=348 damage=[0 0 0] crit=false mirrored=false killed=false","session":"gm","time":"2026-12-09T19:19:55.6109641Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World pvp skill hit attacker_id=894178 target_id=40462 skill_id=348 damage=[0 0 0] crit=false mirrored=false killed=false","session":"gm","time":"2026-12-09T19:19:55.6130864Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World pvp skill hit attacker_id=894178 target_id=40462 skill_id=349 damage=[0 0 0] crit=false mirrored=false killed=false","session":"gm","time":"2026-12-09T19:19:55.6152311Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World pvp skill hit attacker_id=894178 target_id=40462 skill_id=349 damage=[0 0 0] crit=false mirrored=false killed=false","session":"gm","time":"2026-12-09T19:19:55.617335Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World pvp skill hit attacker_id=894178 target_id=40462 skill_id=349 damage=[0 0 0] crit=false mirrored=false killed=false","session":"gm","time":"2026-12-09T19:19:55.6195132Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World pvp skill hit attacker_id=894178 target_id=40462 skill_id=350 damage=[0 0 0] crit=false mirrored=false killed=false","session":"gm","time":"2026-12-09T19:19:55.622008Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World pvp skill hit attacker_id=894178 target_id=40462 skill_id=350 damage=[0 0 0] crit=false mirrored=false killed=false","session":"gm","time":"2026-12-09T19:19:55.6241502Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World pvp skill hit attacker_id=894178 target_id=40462 skill_id=350 damage=[0 0 0] crit=false mirrored=false killed=false","session":"gm","time":"2026-12-09T19:19:55.6257591Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World pvp skill hit attacker_id=894178 target_id=40462 skill_id=352 damage=[0 0 0] crit=false mirrored=false killed=false","session":"gm","time":"2026-12-09T19:19:55.6278998Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World pvp skill hit attacker_id=894178 target_id=40462 skill_id=352 damage=[0 0 0] crit=false mirrored=false killed=false","session":"gm","time":"2026-12-09T19:19:55.6299496Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World pvp skill hit attacker_id=894178 target_id=40462 skill_id=352 damage=[0 0 0] crit=false mirrored=false killed=false","session":"gm","time":"2026-12-09T19:19:55.6325587Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World pvp skill hit attacker_id=894178 target_id=40462 skill_id=354 damage=[735 0 0] crit=false mirrored=false killed=false","session":"gm","time":"2026-12-09T19:19:55.6375574Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World pvp skill hit attacker_id=894178 target_id=40462 skill_id=354 damage=[807 0 0] crit=false mirrored=false killed=false","session":"gm","time":"2026-12-09T19:19:55.6423522Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World pvp skill hit attacker_id=894178 target_id=40462 skill_id=354 damage=[928 0 0] crit=false mirrored=false killed=false","session":"gm","time":"2026-12-09T19:19:55.646542Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World friendly skill skill_id=64001 level=1 targets=1 party=false","session":"gm","time":"2026-12-09T19:19:56.1211741Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World refused equip (1,0)-\u003e(0,0): Requires level 51.","session":"gm","time":"2026-12-09T19:19:56.4864992Z"}
+--- FAIL: TestAuthoritativeLandingDamagesOnceAndCanKill (0.09s)
+    --- FAIL: TestAuthoritativeLandingDamagesOnceAndCanKill/M (0.05s)
+        fall_damage_test.go:56: landing damage mismatch 12 150 150 5 [8 0.05 5]
+    --- FAIL: TestAuthoritativeLandingDamagesOnceAndCanKill/k (0.02s)
+        fall_damage_test.go:56: landing damage mismatch 42 150 150 150 [8 0.05 5]
+--- FAIL: TestFallLandingSendsFramedDamageThenAuthoritativePools (1.03s)
+    fall_damage_test.go:126: fall notification or hp frame missing
+--- FAIL: TestGMTurboFallKeepsGravityAndHealth (0.08s)
+    --- FAIL: TestGMTurboFallKeepsGravityAndHealth/GM_with_turbo_off (0.03s)
+        fall_damage_test.go:164: normal lethal fall was ignored
+    --- FAIL: TestGMTurboFallKeepsGravityAndHealth/ordinary_player (0.03s)
+        fall_damage_test.go:164: normal lethal fall was ignored
+{"component":"gx_gm_test","level":"info","message":"GX Server World rejected use item bag=1 slot=1: firecracker unavailable","session":"gm","time":"2026-12-09T19:19:57.8232559Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World gem add failed gem=1 chance=21","session":"gm","time":"2026-12-09T19:19:58.3063306Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World enchant success item=1/1 new_step=1 craftname=00000000000000000001 money=19999000","session":"gm","time":"2026-12-09T19:19:58.3852877Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World rejected enchant: already at max level","session":"gm","time":"2026-12-09T19:19:58.3889165Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World enchant success item=1/1 new_step=1 craftname=00000000000000000001 money=19999000","session":"gm","time":"2026-12-09T19:19:58.4287579Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World enchant success item=1/1 new_step=2 craftname=00000000000000000002 money=19998000","session":"gm","time":"2026-12-09T19:19:58.4335253Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World enchant failed item=1/1 step=2","session":"gm","time":"2026-12-09T19:19:58.4367184Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World item compose item=1/1 craftname=00020000030300000002","session":"gm","time":"2026-12-09T19:19:58.4404085Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World item compose item=1/1 craftname=02000408000000000002","session":"gm","time":"2026-12-09T19:19:58.446763Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World mob drop mob_id=1 order=1 grade=1 item=1/1","session":"gm","time":"2026-12-09T19:19:58.5315979Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World picked up map_item_id=4 type=1/1 remaining=0","session":"gm","time":"2026-12-09T19:19:58.5379712Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World dropped item uid=8702875215708541400 map_item_id=5 type=1/1 count=1 remaining=0","session":"gm","time":"2026-12-09T19:19:58.5434364Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World picked up map_item_id=5 type=1/1 remaining=0","session":"gm","time":"2026-12-09T19:19:58.5482364Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World point buy product=FREE_TEST cost=0 items=1 points_left=0","session":"gm","time":"2026-12-09T19:19:58.7518624Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World gift sent product=FREE_TEST to=\"FreeMallRecipient\" account=991102","session":"gm","time":"2026-12-09T19:19:58.7556199Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World gem add failed gem=1 chance=1","session":"gm","time":"2026-12-09T19:19:58.7559466Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World gem add failed gem=1 chance=1","session":"gm","time":"2026-12-09T19:19:58.7559466Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World gem add failed gem=1 chance=1","session":"gm","time":"2026-12-09T19:19:58.7559466Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World gem add failed gem=1 chance=1","session":"gm","time":"2026-12-09T19:19:58.7559466Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World gem add failed gem=1 chance=1","session":"gm","time":"2026-12-09T19:19:58.7559466Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World gem add failed gem=1 chance=1","session":"gm","time":"2026-12-09T19:19:58.7559466Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World gem add failed gem=1 chance=1","session":"gm","time":"2026-12-09T19:19:58.7559466Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World gem add failed gem=1 chance=1","session":"gm","time":"2026-12-09T19:19:58.7559466Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World gem add failed gem=1 chance=1","session":"gm","time":"2026-12-09T19:19:58.7559466Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World gem add failed gem=1 chance=1","session":"gm","time":"2026-12-09T19:19:58.7559466Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World gem add failed gem=1 chance=1","session":"gm","time":"2026-12-09T19:19:58.7559466Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World gem add failed gem=1 chance=1","session":"gm","time":"2026-12-09T19:19:58.7559466Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World gem add failed gem=1 chance=1","session":"gm","time":"2026-12-09T19:19:58.7559466Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World gem add failed gem=1 chance=1","session":"gm","time":"2026-12-09T19:19:58.7559466Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World gem add failed gem=1 chance=1","session":"gm","time":"2026-12-09T19:19:58.7559466Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World gem add failed gem=1 chance=1","session":"gm","time":"2026-12-09T19:19:58.7559466Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World gem add failed gem=1 chance=1","session":"gm","time":"2026-12-09T19:19:58.7559466Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World gem add failed gem=1 chance=1","session":"gm","time":"2026-12-09T19:19:58.7559466Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World gem add failed gem=1 chance=1","session":"gm","time":"2026-12-09T19:19:58.7559466Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World gem add failed gem=1 chance=1","session":"gm","time":"2026-12-09T19:19:58.7559466Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World gem add failed gem=1 chance=1","session":"gm","time":"2026-12-09T19:19:58.7559466Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World gem add failed gem=1 chance=1","session":"gm","time":"2026-12-09T19:19:58.7559466Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World gem add failed gem=1 chance=1","session":"gm","time":"2026-12-09T19:19:58.75673Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World gem add failed gem=1 chance=1","session":"gm","time":"2026-12-09T19:19:58.75673Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World gem add failed gem=1 chance=1","session":"gm","time":"2026-12-09T19:19:58.75673Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World gem add failed gem=1 chance=1","session":"gm","time":"2026-12-09T19:19:58.75673Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World gem add failed gem=1 chance=1","session":"gm","time":"2026-12-09T19:19:58.75673Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World gem add failed gem=1 chance=1","session":"gm","time":"2026-12-09T19:19:58.75673Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World gem add failed gem=1 chance=1","session":"gm","time":"2026-12-09T19:19:58.75673Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World gem add failed gem=1 chance=1","session":"gm","time":"2026-12-09T19:19:58.75673Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World gem add failed gem=1 chance=1","session":"gm","time":"2026-12-09T19:19:58.75673Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World gem add failed gem=1 chance=1","session":"gm","time":"2026-12-09T19:19:58.75673Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World gem add failed gem=1 chance=1","session":"gm","time":"2026-12-09T19:19:58.75673Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World gem add failed gem=1 chance=1","session":"gm","time":"2026-12-09T19:19:58.75673Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World gem add gem=1 item=1/1 position=0 chance=1","session":"gm","time":"2026-12-09T19:19:58.75673Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World gem add failed gem=1 chance=1","session":"gm","time":"2026-12-09T19:19:58.75673Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World gem add failed gem=1 chance=1","session":"gm","time":"2026-12-09T19:19:58.75673Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World gem add failed gem=1 chance=1","session":"gm","time":"2026-12-09T19:19:58.75673Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World gem add failed gem=1 chance=1","session":"gm","time":"2026-12-09T19:19:58.75673Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World gem add failed gem=1 chance=1","session":"gm","time":"2026-12-09T19:19:58.75673Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World gem add failed gem=1 chance=1","session":"gm","time":"2026-12-09T19:19:58.75673Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World gem add failed gem=1 chance=1","session":"gm","time":"2026-12-09T19:19:58.75673Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World gem add failed gem=1 chance=1","session":"gm","time":"2026-12-09T19:19:58.75673Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World gem add failed gem=1 chance=1","session":"gm","time":"2026-12-09T19:19:58.75673Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World gem add failed gem=1 chance=1","session":"gm","time":"2026-12-09T19:19:58.75673Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World gem add failed gem=1 chance=1","session":"gm","time":"2026-12-09T19:19:58.75673Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World gem add failed gem=1 chance=1","session":"gm","time":"2026-12-09T19:19:58.75673Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World gem add failed gem=1 chance=1","session":"gm","time":"2026-12-09T19:19:58.75673Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World gem add failed gem=1 chance=1","session":"gm","time":"2026-12-09T19:19:58.75673Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World gem add failed gem=1 chance=1","session":"gm","time":"2026-12-09T19:19:58.75673Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World gem add failed gem=1 chance=1","session":"gm","time":"2026-12-09T19:19:58.75673Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World gem add failed gem=1 chance=1","session":"gm","time":"2026-12-09T19:19:58.75673Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World gem add failed gem=1 chance=1","session":"gm","time":"2026-12-09T19:19:58.75673Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World gem add failed gem=1 chance=1","session":"gm","time":"2026-12-09T19:19:58.75673Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World gem add failed gem=1 chance=1","session":"gm","time":"2026-12-09T19:19:58.75673Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World gem add failed gem=1 chance=1","session":"gm","time":"2026-12-09T19:19:58.75673Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World gem add failed gem=1 chance=1","session":"gm","time":"2026-12-09T19:19:58.75673Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World gem add failed gem=1 chance=1","session":"gm","time":"2026-12-09T19:19:58.75673Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World gem add failed gem=1 chance=1","session":"gm","time":"2026-12-09T19:19:58.75673Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World gem add failed gem=1 chance=1","session":"gm","time":"2026-12-09T19:19:58.75673Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World gem add failed gem=1 chance=1","session":"gm","time":"2026-12-09T19:19:58.75673Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World gem add failed gem=1 chance=1","session":"gm","time":"2026-12-09T19:19:58.75673Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World gem add failed gem=1 chance=1","session":"gm","time":"2026-12-09T19:19:58.75673Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World gem add failed gem=1 chance=1","session":"gm","time":"2026-12-09T19:19:58.75673Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World gem add failed gem=1 chance=1","session":"gm","time":"2026-12-09T19:19:58.75673Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World gem add failed gem=1 chance=1","session":"gm","time":"2026-12-09T19:19:58.75673Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World gem add failed gem=1 chance=1","session":"gm","time":"2026-12-09T19:19:58.75673Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World gem add failed gem=1 chance=1","session":"gm","time":"2026-12-09T19:19:58.7572866Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World gem add failed gem=1 chance=1","session":"gm","time":"2026-12-09T19:19:58.7572866Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World gem add failed gem=1 chance=1","session":"gm","time":"2026-12-09T19:19:58.7572866Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World gem add failed gem=1 chance=1","session":"gm","time":"2026-12-09T19:19:58.7572866Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World gem add failed gem=1 chance=1","session":"gm","time":"2026-12-09T19:19:58.7572866Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World gem add failed gem=1 chance=1","session":"gm","time":"2026-12-09T19:19:58.7572866Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World gem add failed gem=1 chance=1","session":"gm","time":"2026-12-09T19:19:58.7572866Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World gem add failed gem=1 chance=1","session":"gm","time":"2026-12-09T19:19:58.7572866Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World gem add failed gem=1 chance=1","session":"gm","time":"2026-12-09T19:19:58.7572866Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World gem add failed gem=1 chance=1","session":"gm","time":"2026-12-09T19:19:58.7572866Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World gem add failed gem=1 chance=1","session":"gm","time":"2026-12-09T19:19:58.7572866Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World gem add failed gem=1 chance=1","session":"gm","time":"2026-12-09T19:19:58.7572866Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World gem add failed gem=1 chance=1","session":"gm","time":"2026-12-09T19:19:58.7572866Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World gem add failed gem=1 chance=1","session":"gm","time":"2026-12-09T19:19:58.7572866Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World gem add failed gem=1 chance=1","session":"gm","time":"2026-12-09T19:19:58.7572866Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World gem add failed gem=1 chance=1","session":"gm","time":"2026-12-09T19:19:58.7572866Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World gem add failed gem=1 chance=1","session":"gm","time":"2026-12-09T19:19:58.7572866Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World gem add failed gem=1 chance=1","session":"gm","time":"2026-12-09T19:19:58.7572866Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World gem add failed gem=1 chance=1","session":"gm","time":"2026-12-09T19:19:58.7572866Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World gem add failed gem=1 chance=1","session":"gm","time":"2026-12-09T19:19:58.7572866Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World gem add failed gem=1 chance=1","session":"gm","time":"2026-12-09T19:19:58.7572866Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World gem add failed gem=1 chance=1","session":"gm","time":"2026-12-09T19:19:58.7572866Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World gem add failed gem=1 chance=1","session":"gm","time":"2026-12-09T19:19:58.7572866Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World gem add failed gem=1 chance=1","session":"gm","time":"2026-12-09T19:19:58.7572866Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World gem add failed gem=1 chance=1","session":"gm","time":"2026-12-09T19:19:58.7572866Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World gem add failed gem=1 chance=1","session":"gm","time":"2026-12-09T19:19:58.7572866Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World gem add failed gem=1 chance=1","session":"gm","time":"2026-12-09T19:19:58.7572866Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World gem add failed gem=1 chance=1","session":"gm","time":"2026-12-09T19:19:58.7572866Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World gem add failed gem=1 chance=1","session":"gm","time":"2026-12-09T19:19:58.7572866Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World gem add failed gem=1 chance=1","session":"gm","time":"2026-12-09T19:19:58.7572866Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World gem add failed gem=1 chance=1","session":"gm","time":"2026-12-09T19:19:58.7572866Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World gem add failed gem=1 chance=1","session":"gm","time":"2026-12-09T19:19:58.7572866Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World gem add failed gem=1 chance=1","session":"gm","time":"2026-12-09T19:19:58.7572866Z"}
+{"component":"gx_gm_test","level":"info","message":"GX GM account_id=0 character_id=40490 command=\"/mera #1895825422\" error=\u003cnil\u003e","session":"gm","time":"2026-12-09T19:19:58.8704017Z"}
+{"component":"gx_gm_test","level":"info","message":"GX GM account_id=0 character_id=40491 command=\"/mera 100\" error=\u003cnil\u003e","session":"gm","time":"2026-12-09T19:19:58.9995013Z"}
+{"component":"gx_gm_test","level":"info","message":"GX GM account_id=0 character_id=40492 command=\"/nera #999001\" error=\u003cnil\u003e","session":"gm","time":"2026-12-09T19:19:59.1249771Z"}
+{"component":"gx_gm_test","level":"info","message":"GX GM account_id=0 character_id=40493 command=\"/kill #1895825426\" error=\u003cnil\u003e","session":"gm","time":"2026-12-09T19:19:59.2482752Z"}
+{"component":"gx_gm_test","level":"info","message":"GX GM account_id=0 character_id=40494 command=\"/set level 1\" error=\u003cnil\u003e","session":"gm","time":"2026-12-09T19:19:59.4022737Z"}
+{"component":"gx_gm_test","level":"info","message":"GX GM account_id=0 character_id=40494 command=\"/set level 60\" error=\u003cnil\u003e","session":"gm","time":"2026-12-09T19:19:59.4081516Z"}
+{"component":"gx_gm_test","level":"info","message":"GX GM account_id=0 character_id=40494 command=\"/set level 0\" error=usage: /set level \u003c1-60\u003e","session":"gm","time":"2026-12-09T19:19:59.4086843Z"}
+{"component":"gx_gm_test","level":"info","message":"GX GM account_id=0 character_id=40494 command=\"/set level -1\" error=usage: /set level \u003c1-60\u003e","session":"gm","time":"2026-12-09T19:19:59.4086843Z"}
+{"component":"gx_gm_test","level":"info","message":"GX GM account_id=0 character_id=40494 command=\"/set level 1.5\" error=usage: /set level \u003c1-60\u003e","session":"gm","time":"2026-12-09T19:19:59.4086843Z"}
+{"component":"gx_gm_test","level":"info","message":"GX GM account_id=0 character_id=40494 command=\"/set level 61\" error=usage: /set level \u003c1-60\u003e","session":"gm","time":"2026-12-09T19:19:59.4086843Z"}
+{"component":"gx_gm_test","level":"info","message":"GX GM account_id=0 character_id=40494 command=\"/set level 60\" error=\u003cnil\u003e","session":"gm","time":"2026-12-09T19:19:59.4086843Z"}
+--- FAIL: TestGMMapClickLandingResetsFallBaseline (0.03s)
+    gm_map_test.go:47: landing granted lasting fall immunity
+{"component":"gx_gm_test","level":"info","message":"GX GM account_id=0 character_id=40497 command=\"/SET str 1234\" error=\u003cnil\u003e","session":"gm","time":"2026-12-09T19:19:59.4903066Z"}
+{"component":"gx_gm_test","level":"info","message":"GX GM account_id=0 character_id=40497 command=\"/SET str 32000\" error=\u003cnil\u003e","session":"gm","time":"2026-12-09T19:19:59.4960037Z"}
+{"component":"gx_gm_test","level":"info","message":"GX GM account_id=0 character_id=40497 command=\"/SET str 9999999999999999999999999999999\" error=\u003cnil\u003e","session":"gm","time":"2026-12-09T19:19:59.4977566Z"}
+{"component":"gx_gm_test","level":"info","message":"GX GM account_id=0 character_id=40497 command=\"/SET str 0\" error=\u003cnil\u003e","session":"gm","time":"2026-12-09T19:19:59.5024604Z"}
+{"component":"gx_gm_test","level":"info","message":"GX GM account_id=0 character_id=40497 command=\"/SET dex 1234\" error=\u003cnil\u003e","session":"gm","time":"2026-12-09T19:19:59.5078069Z"}
+{"component":"gx_gm_test","level":"info","message":"GX GM account_id=0 character_id=40497 command=\"/SET dex 32000\" error=\u003cnil\u003e","session":"gm","time":"2026-12-09T19:19:59.5126808Z"}
+{"component":"gx_gm_test","level":"info","message":"GX GM account_id=0 character_id=40497 command=\"/SET dex 9999999999999999999999999999999\" error=\u003cnil\u003e","session":"gm","time":"2026-12-09T19:19:59.5142466Z"}
+{"component":"gx_gm_test","level":"info","message":"GX GM account_id=0 character_id=40497 command=\"/SET dex 0\" error=\u003cnil\u003e","session":"gm","time":"2026-12-09T19:19:59.5190233Z"}
+{"component":"gx_gm_test","level":"info","message":"GX GM account_id=0 character_id=40497 command=\"/SET rec 1234\" error=\u003cnil\u003e","session":"gm","time":"2026-12-09T19:19:59.5248749Z"}
+{"component":"gx_gm_test","level":"info","message":"GX GM account_id=0 character_id=40497 command=\"/SET rec 32000\" error=\u003cnil\u003e","session":"gm","time":"2026-12-09T19:19:59.5312774Z"}
+{"component":"gx_gm_test","level":"info","message":"GX GM account_id=0 character_id=40497 command=\"/SET rec 9999999999999999999999999999999\" error=\u003cnil\u003e","session":"gm","time":"2026-12-09T19:19:59.5333703Z"}
+{"component":"gx_gm_test","level":"info","message":"GX GM account_id=0 character_id=40497 command=\"/SET rec 0\" error=\u003cnil\u003e","session":"gm","time":"2026-12-09T19:19:59.5387395Z"}
+{"component":"gx_gm_test","level":"info","message":"GX GM account_id=0 character_id=40497 command=\"/SET int 1234\" error=\u003cnil\u003e","session":"gm","time":"2026-12-09T19:19:59.5435028Z"}
+{"component":"gx_gm_test","level":"info","message":"GX GM account_id=0 character_id=40497 command=\"/SET int 32000\" error=\u003cnil\u003e","session":"gm","time":"2026-12-09T19:19:59.548745Z"}
+{"component":"gx_gm_test","level":"info","message":"GX GM account_id=0 character_id=40497 command=\"/SET int 9999999999999999999999999999999\" error=\u003cnil\u003e","session":"gm","time":"2026-12-09T19:19:59.5502995Z"}
+{"component":"gx_gm_test","level":"info","message":"GX GM account_id=0 character_id=40497 command=\"/SET int 0\" error=\u003cnil\u003e","session":"gm","time":"2026-12-09T19:19:59.5550211Z"}
+{"component":"gx_gm_test","level":"info","message":"GX GM account_id=0 character_id=40497 command=\"/SET wis 1234\" error=\u003cnil\u003e","session":"gm","time":"2026-12-09T19:19:59.559935Z"}
+{"component":"gx_gm_test","level":"info","message":"GX GM account_id=0 character_id=40497 command=\"/SET wis 32000\" error=\u003cnil\u003e","session":"gm","time":"2026-12-09T19:19:59.5658129Z"}
+{"component":"gx_gm_test","level":"info","message":"GX GM account_id=0 character_id=40497 command=\"/SET wis 9999999999999999999999999999999\" error=\u003cnil\u003e","session":"gm","time":"2026-12-09T19:19:59.5673808Z"}
+{"component":"gx_gm_test","level":"info","message":"GX GM account_id=0 character_id=40497 command=\"/SET wis 0\" error=\u003cnil\u003e","session":"gm","time":"2026-12-09T19:19:59.5732879Z"}
+{"component":"gx_gm_test","level":"info","message":"GX GM account_id=0 character_id=40497 command=\"/SET luc 1234\" error=\u003cnil\u003e","session":"gm","time":"2026-12-09T19:19:59.5780547Z"}
+{"component":"gx_gm_test","level":"info","message":"GX GM account_id=0 character_id=40497 command=\"/SET luc 32000\" error=\u003cnil\u003e","session":"gm","time":"2026-12-09T19:19:59.5865632Z"}
+{"component":"gx_gm_test","level":"info","message":"GX GM account_id=0 character_id=40497 command=\"/SET luc 9999999999999999999999999999999\" error=\u003cnil\u003e","session":"gm","time":"2026-12-09T19:19:59.5881338Z"}
+{"component":"gx_gm_test","level":"info","message":"GX GM account_id=0 character_id=40497 command=\"/SET luc 0\" error=\u003cnil\u003e","session":"gm","time":"2026-12-09T19:19:59.5924406Z"}
+{"component":"gx_gm_test","level":"info","message":"GX GM account_id=0 character_id=40497 command=\"/set str 31999\" error=\u003cnil\u003e","session":"gm","time":"2026-12-09T19:19:59.5975779Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World applied stat points character_id=40497 deltas=[1 0 0 0 0 0] remaining=16","session":"gm","time":"2026-12-09T19:19:59.6025426Z"}
+{"component":"gx_gm_test","level":"info","message":"GX GM account_id=0 character_id=40497 command=\"/set money 1000\" error=\u003cnil\u003e","session":"gm","time":"2026-12-09T19:19:59.6041938Z"}
+{"component":"gx_gm_test","level":"info","message":"GX GM account_id=0 character_id=40497 command=\"/set str -1\" error=amount must be a non-negative integer","session":"gm","time":"2026-12-09T19:19:59.6045525Z"}
+{"component":"gx_gm_test","level":"info","message":"GX GM account_id=0 character_id=40497 command=\"/set dex 1.5\" error=amount must be a non-negative integer","session":"gm","time":"2026-12-09T19:19:59.6045525Z"}
+{"component":"gx_gm_test","level":"info","message":"GX GM account_id=0 character_id=40497 command=\"/set int +2\" error=amount must be a non-negative integer","session":"gm","time":"2026-12-09T19:19:59.6045525Z"}
+{"component":"gx_gm_test","level":"info","message":"GX GM account_id=0 character_id=40497 command=\"/set rec 42 target\" error=usage: /set money|kill|str|dex|rec|int|wis|luc|statpoint|skillpoint|level amount","session":"gm","time":"2026-12-09T19:19:59.6045525Z"}
+{"component":"gx_gm_test","level":"info","message":"GX GM account_id=0 character_id=40497 command=\"/set wis 1x\" error=amount must be a non-negative integer","session":"gm","time":"2026-12-09T19:19:59.6045525Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World rejected stat allocation beyond base-stat limit","session":"gm","time":"2026-12-09T19:19:59.6117116Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World applied stat points character_id=990078 deltas=[5 0 0 0 0 0] remaining=5","session":"gm","time":"2026-12-09T19:19:59.6132315Z"}
+{"component":"gx_gm_test","level":"error","message":"GX Server World inventory transaction failed: constraint failed: injected failure (1811)","session":"gm","time":"2026-12-09T19:19:59.6400501Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World rejected use item bag=1 slot=0: stat reset could not be saved","session":"gm","time":"2026-12-09T19:19:59.6400501Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World reset stats character_id=40498 stat_point=81","session":"gm","time":"2026-12-09T19:19:59.6486844Z"}
+{"component":"gx_gm_test","level":"info","message":"GX GM account_id=0 character_id=990020 command=\"/turbo\" error=\u003cnil\u003e","session":"gm","time":"2026-12-09T19:19:59.6623684Z"}
+{"component":"gx_gm_test","level":"info","message":"GX GM account_id=0 character_id=990020 command=\"/turbo\" error=\u003cnil\u003e","session":"gm","time":"2026-12-09T19:19:59.6629815Z"}
+{"component":"gx_gm_test","level":"info","message":"GX GM account_id=0 character_id=990020 command=\"/turbo 1\" error=\u003cnil\u003e","session":"gm","time":"2026-12-09T19:19:59.6629815Z"}
+{"component":"gx_gm_test","level":"info","message":"GX GM account_id=0 character_id=990020 command=\"/getitem 25 1 -1\" error=\u003cnil\u003e","session":"gm","time":"2026-12-09T19:19:59.6629815Z"}
+{"component":"gx_gm_test","level":"info","message":"GX GM account_id=0 character_id=990020 command=\"/mmake 1 101\" error=\u003cnil\u003e","session":"gm","time":"2026-12-09T19:19:59.6629815Z"}
+{"component":"gx_gm_test","level":"info","message":"GX GM account_id=0 character_id=990020 command=\"/nmake 1\" error=\u003cnil\u003e","session":"gm","time":"2026-12-09T19:19:59.6629815Z"}
+{"component":"gx_gm_test","level":"info","message":"GX GM account_id=0 character_id=990020 command=\"/nmake 14 1\" error=\u003cnil\u003e","session":"gm","time":"2026-12-09T19:19:59.6629815Z"}
+{"component":"gx_gm_test","level":"info","message":"GX GM account_id=0 character_id=990020 command=\"/nmake 1001\" error=\u003cnil\u003e","session":"gm","time":"2026-12-09T19:19:59.6629815Z"}
+{"component":"gx_gm_test","level":"info","message":"GX GM account_id=0 character_id=990020 command=\"/nmake 1 1 2\" error=\u003cnil\u003e","session":"gm","time":"2026-12-09T19:19:59.6629815Z"}
+{"component":"gx_gm_test","level":"info","message":"GX GM account_id=0 character_id=990020 command=\"/cmove 65536\" error=\u003cnil\u003e","session":"gm","time":"2026-12-09T19:19:59.6629815Z"}
+{"component":"gx_gm_test","level":"info","message":"GX GM account_id=0 character_id=40499 command=\"/getitem 25 1\" error=\u003cnil\u003e","session":"gm","time":"2026-12-09T19:19:59.7732364Z"}
+{"component":"gx_gm_test","level":"info","message":"GX GM account_id=0 character_id=40499 command=\"/getitem 25 1 199\" error=\u003cnil\u003e","session":"gm","time":"2026-12-09T19:19:59.7786494Z"}
+{"component":"gx_gm_test","level":"info","message":"GX GM account_id=0 character_id=40499 command=\"/getitem 25 1 119880\" error=\u003cnil\u003e","session":"gm","time":"2026-12-09T19:19:59.7790163Z"}
+{"component":"gx_gm_test","level":"info","message":"GX GM account_id=0 character_id=40499 command=\"/iclear\" error=\u003cnil\u003e","session":"gm","time":"2026-12-09T19:19:59.790594Z"}
+{"component":"gx_gm_spawn_test","level":"info","message":"GX Server World loaded NpcQuest.SData npcs=1267 shops=252 gatekeepers=61 item_links=505 quests=1720","time":"2026-12-09T19:19:59.9308074Z"}
+{"component":"gx_gm_test","level":"info","message":"GX GM account_id=0 character_id=990021 command=\"/mmake 1\" error=\u003cnil\u003e","session":"gm","time":"2026-12-09T19:19:59.9327273Z"}
+{"component":"gx_gm_test","level":"info","message":"GX GM account_id=0 character_id=990021 command=\"/nmake 1 1\" error=\u003cnil\u003e","session":"gm","time":"2026-12-09T19:19:59.9327273Z"}
+{"component":"gx_gm_test","level":"info","message":"GX GM account_id=0 character_id=40500 command=\"/set money 10000000\" error=\u003cnil\u003e","session":"gm","time":"2026-12-09T19:19:59.9509767Z"}
+{"component":"gx_gm_test","level":"info","message":"GX GM account_id=0 character_id=40500 command=\"/set kill 99999999999999999999999999999999999999\" error=\u003cnil\u003e","session":"gm","time":"2026-12-09T19:19:59.9557206Z"}
+{"component":"gx_gm_test","level":"info","message":"GX GM account_id=0 character_id=40500 command=\"/SET MONEY 4294967296\" error=\u003cnil\u003e","session":"gm","time":"2026-12-09T19:19:59.9624243Z"}
+{"component":"gx_gm_test","level":"info","message":"GX GM account_id=0 character_id=40500 command=\"/set kill 50\" error=\u003cnil\u003e","session":"gm","time":"2026-12-09T19:19:59.9684549Z"}
+{"component":"gx_gm_test","level":"info","message":"GX GM account_id=0 character_id=40500 command=\"/set money 0\" error=\u003cnil\u003e","session":"gm","time":"2026-12-09T19:19:59.9742229Z"}
+{"component":"gx_gm_test","level":"info","message":"GX GM account_id=0 character_id=40500 command=\"/set kill 0\" error=\u003cnil\u003e","session":"gm","time":"2026-12-09T19:19:59.9802673Z"}
+{"component":"gx_gm_test","level":"info","message":"GX GM account_id=0 character_id=40500 command=\"/set\" error=usage: /set money|kill|str|dex|rec|int|wis|luc|statpoint|skillpoint|level amount","session":"gm","time":"2026-12-09T19:19:59.9802673Z"}
+{"component":"gx_gm_test","level":"info","message":"GX GM account_id=0 character_id=40500 command=\"/set kill -1\" error=amount must be a non-negative integer","session":"gm","time":"2026-12-09T19:19:59.9802673Z"}
+{"component":"gx_gm_test","level":"info","message":"GX GM account_id=0 character_id=40500 command=\"/set money 1.5\" error=amount must be a non-negative integer","session":"gm","time":"2026-12-09T19:19:59.9802673Z"}
+{"component":"gx_gm_test","level":"info","message":"GX GM account_id=0 character_id=40500 command=\"/set money +1\" error=amount must be a non-negative integer","session":"gm","time":"2026-12-09T19:19:59.9802673Z"}
+{"component":"gx_gm_test","level":"info","message":"GX GM account_id=0 character_id=40500 command=\"/set death 1\" error=usage: /set money|kill|str|dex|rec|int|wis|luc|statpoint|skillpoint|level amount","session":"gm","time":"2026-12-09T19:19:59.9802673Z"}
+{"component":"gx_gm_test","level":"info","message":"GX GM account_id=0 character_id=40500 command=\"/set kill 10 other\" error=usage: /set money|kill|str|dex|rec|int|wis|luc|statpoint|skillpoint|level amount","session":"gm","time":"2026-12-09T19:19:59.9802673Z"}
+{"component":"gx_gm_test","level":"info","message":"GX GM account_id=0 character_id=40500 command=\"/set kill 999999x\" error=amount must be a non-negative integer","session":"gm","time":"2026-12-09T19:19:59.9807998Z"}
+{"component":"gx_gm_test","level":"info","message":"GX GM account_id=0 character_id=40501 command=\"/cure\" error=\u003cnil\u003e","session":"gm","time":"2026-12-09T19:20:00.1403716Z"}
+{"component":"gx_gm_test","level":"info","message":"GX GM account_id=0 character_id=40501 command=\"/cure\" error=you are dead","session":"gm","time":"2026-12-09T19:20:00.1403716Z"}
+{"component":"gx_gm_test","level":"info","message":"GX GM account_id=0 character_id=40502 command=\"/amove AmoveTarget\" error=\u003cnil\u003e","session":"gm","time":"2026-12-09T19:20:00.2709387Z"}
+{"component":"gx_gm_test","level":"info","message":"GX GM account_id=0 character_id=40502 command=\"/asummon AmoveTarget\" error=\u003cnil\u003e","session":"gm","time":"2026-12-09T19:20:00.2709387Z"}
+{"component":"gx_gm_test","level":"info","message":"GX GM account_id=0 character_id=40503 command=\"/set statpoint 25\" error=\u003cnil\u003e","session":"gm","time":"2026-12-09T19:20:00.3121557Z"}
+{"component":"gx_gm_test","level":"info","message":"GX GM account_id=0 character_id=40503 command=\"/set skillpoint 7\" error=\u003cnil\u003e","session":"gm","time":"2026-12-09T19:20:00.3172849Z"}
+{"component":"gx_gm_test","level":"info","message":"GX GM account_id=0 character_id=40503 command=\"/set statpoint 99999999\" error=\u003cnil\u003e","session":"gm","time":"2026-12-09T19:20:00.3230575Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World country 0 kill count 4 reached tier 1 (maxed=true)","session":"gm","time":"2026-12-09T19:20:00.4614494Z"}
+{"component":"gx_gm_test","level":"info","message":"GX GM account_id=0 character_id=40504 command=\"/bless\" error=\u003cnil\u003e","session":"gm","time":"2026-12-09T19:20:00.4614494Z"}
+{"component":"gx_gm_test","level":"info","message":"GX GM account_id=0 character_id=40504 command=\"/bless\" error=\u003cnil\u003e","session":"gm","time":"2026-12-09T19:20:00.4614494Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World bought 25/43 x1 for 0 at npc 1","session":"gm","time":"2026-12-09T19:20:01.1220257Z"}
+{"component":"gx_gm_test","level":"error","message":"GX Server World inventory transaction failed: constraint failed: injected failure (1811)","session":"gm","time":"2026-12-09T19:20:02.2747992Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World used consumable 25/43 remaining=1 hp=110 mp=0 sp=0","session":"gm","time":"2026-12-09T19:20:02.3806731Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World used consumable 25/43 remaining=0 hp=120 mp=0 sp=0","session":"gm","time":"2026-12-09T19:20:02.3906911Z"}
+{"component":"gx_gm_test","level":"error","message":"GX Server World inventory plan failed: forced rollback after consumption","session":"gm","time":"2026-12-09T19:20:02.4958108Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World rejected use item bag=1 slot=1: item box unavailable or insufficient inventory space","session":"gm","time":"2026-12-09T19:20:02.5810285Z"}
+{"component":"gx_gm_test","level":"error","message":"GX Server World inventory plan failed: insufficient inventory space for item box 9","session":"gm","time":"2026-12-09T19:20:03.3625728Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World rejected use item bag=1 slot=0: item box unavailable or insufficient inventory space","session":"gm","time":"2026-12-09T19:20:03.3625728Z"}
+{"component":"gx_world_test","level":"info","message":"GX Server World loaded KillStatus.ini blessing tiers=30","time":"2026-12-09T19:20:03.443714Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World pvp skill hit attacker_id=990001 target_id=40522 skill_id=205 damage=[0 0 0] crit=false mirrored=false killed=false","session":"gm","time":"2026-12-09T19:20:03.8207859Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World applied skill expired skill_id=205 level=100","session":"gm","time":"2026-12-09T19:20:03.8215644Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World pvp skill hit attacker_id=990001 target_id=40523 skill_id=206 damage=[0 0 0] crit=false mirrored=false killed=false","session":"gm","time":"2026-12-09T19:20:03.9513313Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World applied skill expired skill_id=206 level=100","session":"gm","time":"2026-12-09T19:20:03.9513313Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World pvp skill hit attacker_id=990001 target_id=40524 skill_id=208 damage=[0 0 0] crit=false mirrored=false killed=false","session":"gm","time":"2026-12-09T19:20:04.0936287Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World applied skill expired skill_id=208 level=100","session":"gm","time":"2026-12-09T19:20:04.0936287Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World pvp skill hit attacker_id=990001 target_id=40525 skill_id=209 damage=[0 0 0] crit=false mirrored=false killed=false","session":"gm","time":"2026-12-09T19:20:04.2202436Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World applied skill expired skill_id=209 level=100","session":"gm","time":"2026-12-09T19:20:04.2202436Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World pvp skill hit attacker_id=990001 target_id=40526 skill_id=211 damage=[0 0 0] crit=false mirrored=false killed=false","session":"gm","time":"2026-12-09T19:20:04.3665048Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World applied skill expired skill_id=211 level=100","session":"gm","time":"2026-12-09T19:20:04.3665048Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World pvp skill hit attacker_id=990001 target_id=40527 skill_id=212 damage=[0 0 0] crit=false mirrored=false killed=false","session":"gm","time":"2026-12-09T19:20:04.5150949Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World applied skill expired skill_id=212 level=100","session":"gm","time":"2026-12-09T19:20:04.5150949Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World pvp skill hit attacker_id=990001 target_id=40528 skill_id=214 damage=[0 0 0] crit=false mirrored=false killed=false","session":"gm","time":"2026-12-09T19:20:04.6569523Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World applied skill expired skill_id=214 level=100","session":"gm","time":"2026-12-09T19:20:04.6569523Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World pvp skill hit attacker_id=990001 target_id=40529 skill_id=215 damage=[0 0 0] crit=false mirrored=false killed=false","session":"gm","time":"2026-12-09T19:20:04.7879625Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World applied skill expired skill_id=215 level=100","session":"gm","time":"2026-12-09T19:20:04.7886359Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World pvp skill hit attacker_id=990001 target_id=40530 skill_id=217 damage=[0 0 0] crit=false mirrored=false killed=false","session":"gm","time":"2026-12-09T19:20:04.9203391Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World applied skill expired skill_id=217 level=100","session":"gm","time":"2026-12-09T19:20:04.9203391Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World pvp skill hit attacker_id=990001 target_id=40531 skill_id=218 damage=[0 0 0] crit=false mirrored=false killed=false","session":"gm","time":"2026-12-09T19:20:05.0460845Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World applied skill expired skill_id=218 level=100","session":"gm","time":"2026-12-09T19:20:05.0460845Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World pvp skill hit attacker_id=990001 target_id=40532 skill_id=220 damage=[0 0 0] crit=false mirrored=false killed=false","session":"gm","time":"2026-12-09T19:20:05.1776901Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World applied skill expired skill_id=220 level=100","session":"gm","time":"2026-12-09T19:20:05.1776901Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World pvp skill hit attacker_id=990001 target_id=40533 skill_id=221 damage=[0 0 0] crit=false mirrored=false killed=false","session":"gm","time":"2026-12-09T19:20:05.3398594Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World applied skill expired skill_id=221 level=100","session":"gm","time":"2026-12-09T19:20:05.3398594Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World pvp skill hit attacker_id=990001 target_id=40534 skill_id=223 damage=[0 0 0] crit=false mirrored=false killed=false","session":"gm","time":"2026-12-09T19:20:05.4895136Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World applied skill expired skill_id=223 level=100","session":"gm","time":"2026-12-09T19:20:05.4895136Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World pvp skill hit attacker_id=990001 target_id=40535 skill_id=224 damage=[0 0 0] crit=false mirrored=false killed=false","session":"gm","time":"2026-12-09T19:20:05.6250091Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World applied skill expired skill_id=224 level=100","session":"gm","time":"2026-12-09T19:20:05.6250091Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World pvp skill hit attacker_id=990001 target_id=40536 skill_id=226 damage=[0 0 0] crit=false mirrored=false killed=false","session":"gm","time":"2026-12-09T19:20:05.7716815Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World applied skill expired skill_id=226 level=100","session":"gm","time":"2026-12-09T19:20:05.7716815Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World pvp skill hit attacker_id=990001 target_id=40537 skill_id=227 damage=[0 0 0] crit=false mirrored=false killed=false","session":"gm","time":"2026-12-09T19:20:05.9310425Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World applied skill expired skill_id=227 level=100","session":"gm","time":"2026-12-09T19:20:05.9310425Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World pvp skill hit attacker_id=990001 target_id=40538 skill_id=229 damage=[0 0 0] crit=false mirrored=false killed=false","session":"gm","time":"2026-12-09T19:20:06.071136Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World applied skill expired skill_id=229 level=100","session":"gm","time":"2026-12-09T19:20:06.186556Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World applied skill expired skill_id=0 level=0","session":"gm","time":"2026-12-09T19:20:06.186556Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World pvp skill hit attacker_id=990001 target_id=40539 skill_id=230 damage=[0 0 0] crit=false mirrored=false killed=false","session":"gm","time":"2026-12-09T19:20:06.3136057Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World applied skill expired skill_id=230 level=100","session":"gm","time":"2026-12-09T19:20:06.3243182Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World applied skill expired skill_id=0 level=0","session":"gm","time":"2026-12-09T19:20:06.3243182Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World pvp skill hit attacker_id=990001 target_id=40540 skill_id=232 damage=[0 0 0] crit=false mirrored=false killed=false","session":"gm","time":"2026-12-09T19:20:06.6434001Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World applied skill expired skill_id=232 level=100","session":"gm","time":"2026-12-09T19:20:06.6544562Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World applied skill expired skill_id=0 level=0","session":"gm","time":"2026-12-09T19:20:06.6544562Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World pvp skill hit attacker_id=990001 target_id=40541 skill_id=233 damage=[0 0 0] crit=false mirrored=false killed=false","session":"gm","time":"2026-12-09T19:20:06.7831825Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World applied skill expired skill_id=233 level=100","session":"gm","time":"2026-12-09T19:20:06.7932201Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World applied skill expired skill_id=0 level=0","session":"gm","time":"2026-12-09T19:20:06.7932201Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World pvp skill hit attacker_id=990001 target_id=40542 skill_id=235 damage=[0 0 0] crit=false mirrored=false killed=false","session":"gm","time":"2026-12-09T19:20:06.926794Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World applied skill expired skill_id=235 level=100","session":"gm","time":"2026-12-09T19:20:07.0217576Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World applied skill expired skill_id=0 level=0","session":"gm","time":"2026-12-09T19:20:07.0217576Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World pvp skill hit attacker_id=990001 target_id=40543 skill_id=236 damage=[0 0 0] crit=false mirrored=false killed=false","session":"gm","time":"2026-12-09T19:20:07.1643648Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World applied skill expired skill_id=236 level=100","session":"gm","time":"2026-12-09T19:20:07.1756239Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World applied skill expired skill_id=0 level=0","session":"gm","time":"2026-12-09T19:20:07.1761304Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World pvp skill hit attacker_id=990001 target_id=40544 skill_id=238 damage=[0 0 0] crit=false mirrored=false killed=false","session":"gm","time":"2026-12-09T19:20:07.3046524Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World applied skill expired skill_id=238 level=100","session":"gm","time":"2026-12-09T19:20:07.3046524Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World pvp skill hit attacker_id=990001 target_id=40545 skill_id=239 damage=[0 0 0] crit=false mirrored=false killed=false","session":"gm","time":"2026-12-09T19:20:07.4377236Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World applied skill expired skill_id=239 level=100","session":"gm","time":"2026-12-09T19:20:07.4377236Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World pvp skill hit attacker_id=990001 target_id=40546 skill_id=241 damage=[0 0 0] crit=false mirrored=false killed=false","session":"gm","time":"2026-12-09T19:20:07.5734877Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World applied skill expired skill_id=241 level=100","session":"gm","time":"2026-12-09T19:20:07.5743627Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World pvp skill hit attacker_id=990001 target_id=40547 skill_id=242 damage=[0 0 0] crit=false mirrored=false killed=false","session":"gm","time":"2026-12-09T19:20:07.7087364Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World applied skill expired skill_id=242 level=100","session":"gm","time":"2026-12-09T19:20:07.7087364Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World prepared cast interrupted by applied skill skill_id=214","session":"gm","time":"2026-12-09T19:20:07.8483067Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World rejected skill use: category disabled skill_id=61000","session":"gm","time":"2026-12-09T19:20:07.8490161Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World rejected skill use: category disabled skill_id=61000","session":"gm","time":"2026-12-09T19:20:07.8490161Z"}
+{"component":"gx_map_rules_test","level":"info","message":"GX Server World loaded Map.ini zones=66","time":"2026-12-09T19:20:08.4301479Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World rejected portal level index=0 map=64684 level=16","session":"gm","time":"2026-12-09T19:20:08.4308117Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World rejected closed portal index=1 map=27","session":"gm","time":"2026-12-09T19:20:08.4317179Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World rejected portal level index=2 map=27 level=60","session":"gm","time":"2026-12-09T19:20:08.4317179Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World rejected closed portal index=1 map=27","session":"gm","time":"2026-12-09T19:20:08.4317179Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World rejected portal level index=2 map=27 level=60","session":"gm","time":"2026-12-09T19:20:08.4317179Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World rejected portal faction index=0 map=26 faction=0","session":"gm","time":"2026-12-09T19:20:08.4317179Z"}
+{"component":"gx_map_rules_test","level":"info","message":"GX Server World loaded Map.ini zones=66","time":"2026-12-09T19:20:08.4357367Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World picked up money amount=100 new_money=1100","session":"gm","time":"2026-12-09T19:20:08.4846487Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World skill miss skill_id=137 level=3 mob_global_id=1895825457 mob_id=2470","session":"gm","time":"2026-12-09T19:20:08.6861741Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World skill miss skill_id=137 level=1 mob_global_id=1895825458 mob_id=60001","session":"gm","time":"2026-12-09T19:20:08.8280172Z"}
+2026/12/09 19:20:09 GX Server World AI missing Lua source mob_id=2470 ai=104; native stack retained
+2026/12/09 19:20:09 GX Server World AI missing Lua source mob_id=2470 ai=104; native stack retained
+{"component":"gx_gm_test","level":"info","message":"GX Server World mob skill mob_global_id=1895825680 mob_id=60001 skill_id=171 result=3 damage=0 killed=false","session":"gm","time":"2026-12-09T19:20:09.3749342Z"}
+{"component":"gx_gm_test","level":"info","message":"GX GM account_id=0 character_id=94001 command=\"/notice index1\" error=\u003cnil\u003e","session":"gm","time":"2026-12-09T19:20:09.3992063Z"}
+{"component":"gx_gm_test","level":"info","message":"GX GM account_id=0 character_id=94001 command=\"/notice Keep  the spacing\" error=\u003cnil\u003e","session":"gm","time":"2026-12-09T19:20:09.3992063Z"}
+{"component":"gx_gm_test","level":"info","message":"GX GM account_id=0 character_id=94001 command=\"/notice index404\" error=notice index 404 not found","session":"gm","time":"2026-12-09T19:20:09.3992063Z"}
+{"component":"gx_gm_test","level":"info","message":"GX GM account_id=0 character_id=990025 command=\"/nmake 8 1\" error=\u003cnil\u003e","session":"gm","time":"2026-12-09T19:20:09.400809Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World mob skill mob_global_id=1895825681 mob_id=60001 skill_id=100 result=0 damage=0 killed=false","session":"gm","time":"2026-12-09T19:20:09.5128123Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World debuff applied skill_id=100 level=100 detail=90 keep=15 mob_global_id=1895825681","session":"gm","time":"2026-12-09T19:20:09.513676Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World mob skill mob_global_id=1895825682 mob_id=60001 skill_id=172 result=0 damage=5451 killed=false","session":"gm","time":"2026-12-09T19:20:09.6419308Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World debuff applied skill_id=172 level=100 detail=64 keep=15 mob_global_id=1895825682","session":"gm","time":"2026-12-09T19:20:09.6419308Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World mob skill mob_global_id=1895825683 mob_id=60001 skill_id=344 result=0 damage=15264 killed=false","session":"gm","time":"2026-12-09T19:20:09.7851163Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World debuff applied skill_id=344 level=100 detail=63 keep=20 mob_global_id=1895825683","session":"gm","time":"2026-12-09T19:20:09.7851163Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World character died character_id=40562 killer_mob_global_id=1895825683 mob_id=0","session":"gm","time":"2026-12-09T19:20:09.7898549Z"}
+{"component":"gx_world_test","level":"info","message":"GX Server World party invite refused: target 0 not online","session":"unit","time":"2026-12-09T19:20:10.294506Z"}
+{"component":"gx_world_test","level":"info","message":"GX Server World party invite refused: target 0 not online","session":"unit","time":"2026-12-09T19:20:10.294506Z"}
+{"component":"gx_world_test","level":"info","message":"GX Server World party invite refused: target 992004 map 1 faction 1 vs map 1 faction 0","session":"unit","time":"2026-12-09T19:20:10.294506Z"}
+{"component":"gx_world_test","level":"info","message":"GX Server World party invite refused: target 0 not online","session":"unit","time":"2026-12-09T19:20:10.294506Z"}
+{"component":"gx_world_test","level":"info","message":"GX Server World party invite refused: target 0 not online","session":"unit","time":"2026-12-09T19:20:10.294506Z"}
+{"component":"gx_world_test","level":"info","message":"GX Server World party invite 992001 -\u003e 992002","session":"unit","time":"2026-12-09T19:20:10.2950411Z"}
+{"component":"gx_world_test","level":"info","message":"GX Server World party invite 992007 -\u003e 992005","session":"unit","time":"2026-12-09T19:20:10.2950411Z"}
+{"component":"gx_world_test","level":"info","message":"GX Server World party invite refused: target 992006 map 40 faction 1 vs map 1 faction 0","session":"unit","time":"2026-12-09T19:20:10.2950411Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World friendly skill skill_id=124 level=1 targets=2 party=true","session":"gm","time":"2026-12-09T19:20:10.5480258Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World applied skill expired skill_id=124 level=1","session":"gm","time":"2026-12-09T19:20:10.5514919Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World friendly skill skill_id=187 level=1 targets=2 party=true","session":"gm","time":"2026-12-09T19:20:10.70409Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World applied skill expired skill_id=187 level=1","session":"gm","time":"2026-12-09T19:20:10.7067262Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World applied skill expired skill_id=61081 level=1","session":"gm","time":"2026-12-09T19:20:10.8506958Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World item skill item=44/102 skill_id=277 level=1 keep=60","session":"gm","time":"2026-12-09T19:20:11.0643516Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World item skill item=44/103 skill_id=277 level=2 keep=60","session":"gm","time":"2026-12-09T19:20:11.2107465Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World item skill item=44/104 skill_id=277 level=3 keep=60","session":"gm","time":"2026-12-09T19:20:11.3587596Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World item skill item=44/105 skill_id=278 level=1 keep=60","session":"gm","time":"2026-12-09T19:20:11.5146779Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World item skill item=44/106 skill_id=278 level=2 keep=60","session":"gm","time":"2026-12-09T19:20:11.6687193Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World item skill item=44/107 skill_id=278 level=3 keep=60","session":"gm","time":"2026-12-09T19:20:12.0794156Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World item skill item=44/108 skill_id=279 level=1 keep=60","session":"gm","time":"2026-12-09T19:20:12.2298548Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World item skill item=44/109 skill_id=279 level=2 keep=60","session":"gm","time":"2026-12-09T19:20:12.3803371Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World item skill item=44/110 skill_id=279 level=3 keep=60","session":"gm","time":"2026-12-09T19:20:12.5767202Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World learned skill number=1 skill_id=125 level=1 remaining_skill_point=2","session":"gm","time":"2026-12-09T19:20:12.7278462Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World rejected learn skill skill_id=125 level=1: level already known","session":"gm","time":"2026-12-09T19:20:12.728452Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World skill use skill_id=36 level=100 effect=3 detail=62 target_type=3 kind=0","session":"gm","time":"2026-12-09T19:20:13.0466049Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World applied skill expired skill_id=127 level=2","session":"gm","time":"2026-12-09T19:20:13.0469567Z"}
+--- FAIL: TestFallDamageUsesReportedDescent (0.00s)
+    player_movement_test.go:81: 28 unit fall did no damage
+{"component":"gx_gm_test","level":"info","message":"GX Server World item skill item=25/177 skill_id=210 level=1 keep=3600","session":"gm","time":"2026-12-09T19:20:13.3167092Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World rejected use item bag=1 slot=0: cooldown","session":"gm","time":"2026-12-09T19:20:13.3167092Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World applied skill expired skill_id=210 level=1","session":"gm","time":"2026-12-09T19:20:13.3226725Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World rejected use item bag=1 slot=0: stronger buff already active","session":"gm","time":"2026-12-09T19:20:13.3226725Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World gem add gem=106 item=21/53 position=0 chance=100","session":"gm","time":"2026-12-09T19:20:13.5300216Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World rebirth character_id=990063 kind=4 map=60093 pos=(0.00, 0.00, 0.00) exp_lost=0","session":"gm","time":"2026-12-09T19:20:13.5683776Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World item skill item=100/54 skill_id=228 level=1 keep=300","session":"gm","time":"2026-12-09T19:20:13.7188529Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World item skill item=44/213 skill_id=273 level=1 keep=300","session":"gm","time":"2026-12-09T19:20:13.9429354Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World item skill item=44/242 skill_id=250 level=2 keep=86400","session":"gm","time":"2026-12-09T19:20:14.0787718Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World potential triggered skill_id=24 level=3 hp=4143/21807","session":"gm","time":"2026-12-09T19:20:14.208094Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World potential triggered skill_id=24 level=3 hp=4143/21807","session":"gm","time":"2026-12-09T19:20:14.208094Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World potential triggered skill_id=28 level=1 hp=1962/21807","session":"gm","time":"2026-12-09T19:20:14.208094Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World skill cast started skill_id=111 level=1 cast_time=1s","session":"gm","time":"2026-12-09T19:20:14.7217765Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World friendly skill skill_id=111 level=1 targets=3 party=true","session":"gm","time":"2026-12-09T19:20:14.729696Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World skill cast started skill_id=124 level=1 cast_time=1s","session":"gm","time":"2026-12-09T19:20:14.8662756Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World friendly skill skill_id=124 level=1 targets=3 party=true","session":"gm","time":"2026-12-09T19:20:14.8709087Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World skill cast started skill_id=102 level=1 cast_time=1s","session":"gm","time":"2026-12-09T19:20:14.9967902Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World friendly skill skill_id=102 level=1 targets=3 party=true","session":"gm","time":"2026-12-09T19:20:15.025272Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World skill cast started skill_id=111 level=1 cast_time=1s","session":"gm","time":"2026-12-09T19:20:15.1631571Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World friendly skill skill_id=111 level=1 targets=2 party=true","session":"gm","time":"2026-12-09T19:20:15.1692035Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World rebirth character_id=990071 kind=4 map=60171 pos=(10.00, 3.00, 12.00) exp_lost=0","session":"gm","time":"2026-12-09T19:20:15.2294205Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World item compose item=1/1 craftname=09020300000000000002","session":"gm","time":"2026-12-09T19:20:15.4044014Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World rejected item compose: stat is not allowed on this equipment","session":"gm","time":"2026-12-09T19:20:15.4107937Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World enchant success item=1/1 new_step=1 craftname=00000000000000000001 money=19999000","session":"gm","time":"2026-12-09T19:20:15.466626Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World item compose item=1/1 craftname=00020304050607080953","session":"gm","time":"2026-12-09T19:20:15.675232Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World rejected item compose: requested recreation stat is absent","session":"gm","time":"2026-12-09T19:20:15.6795043Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World item compose item=1/1 craftname=01000304050607080953","session":"gm","time":"2026-12-09T19:20:15.7225421Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World rejected item compose: requested recreation stat is absent","session":"gm","time":"2026-12-09T19:20:15.7278638Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World item compose item=1/1 craftname=01020004050607080953","session":"gm","time":"2026-12-09T19:20:15.8193157Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World rejected item compose: requested recreation stat is absent","session":"gm","time":"2026-12-09T19:20:15.8256535Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World item compose item=1/1 craftname=01020300050607080953","session":"gm","time":"2026-12-09T19:20:15.8629856Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World rejected item compose: requested recreation stat is absent","session":"gm","time":"2026-12-09T19:20:15.8677664Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World item compose item=1/1 craftname=01020304000607080953","session":"gm","time":"2026-12-09T19:20:16.0455986Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World rejected item compose: requested recreation stat is absent","session":"gm","time":"2026-12-09T19:20:16.103313Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World item compose item=1/1 craftname=01020304050007080953","session":"gm","time":"2026-12-09T19:20:16.1438524Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World rejected item compose: requested recreation stat is absent","session":"gm","time":"2026-12-09T19:20:16.1486301Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World item compose item=1/1 craftname=01020304050600080953","session":"gm","time":"2026-12-09T19:20:16.3001949Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World rejected item compose: requested recreation stat is absent","session":"gm","time":"2026-12-09T19:20:16.3070489Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World item compose item=1/1 craftname=01020304050607000953","session":"gm","time":"2026-12-09T19:20:16.3459453Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World rejected item compose: requested recreation stat is absent","session":"gm","time":"2026-12-09T19:20:16.3509599Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World item compose item=1/1 craftname=01020304050607080053","session":"gm","time":"2026-12-09T19:20:16.4902384Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World rejected item compose: requested recreation stat is absent","session":"gm","time":"2026-12-09T19:20:16.49555Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World item compose item=1/1 craftname=00000000000000000053","session":"gm","time":"2026-12-09T19:20:16.5320389Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World rejected item compose: requested recreation stat is absent","session":"gm","time":"2026-12-09T19:20:16.7094181Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World item compose item=1/1 craftname=00000000000000000003","session":"gm","time":"2026-12-09T19:20:16.7485063Z"}
+{"component":"gx_revive_on_exit_test","level":"info","message":"GX Server World loaded Map.ini zones=66","time":"2026-12-09T19:20:16.9580178Z"}
+{"component":"gx_revive_on_exit_test","level":"info","message":"GX Server World revived at bind point on exit character_id=0 map=2 pos=(1838.93, 129.33, 443.43) exp_lost=0","session":"t","time":"2026-12-09T19:20:16.9580178Z"}
+{"component":"gx_revive_on_exit_test","level":"info","message":"GX Server World revived at bind point on exit character_id=0 map=2 pos=(1838.93, 129.33, 443.43) exp_lost=0","session":"t","time":"2026-12-09T19:20:16.9580178Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World created character id=40614 name=\"ClassProgression\" map=1","session":"gm","time":"2026-12-09T19:20:17.0995179Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World skill use skill_id=87 level=1 effect=1 detail=23 target_type=3 kind=0","session":"gm","time":"2026-12-09T19:20:17.2353703Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World skill miss skill_id=87 level=1 mob_global_id=64913 mob_id=64913","session":"gm","time":"2026-12-09T19:20:17.2353703Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World character sacrificed itself character_id=40615","session":"gm","time":"2026-12-09T19:20:17.2403128Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World skill use skill_id=87 level=2 effect=1 detail=23 target_type=7 kind=0","session":"gm","time":"2026-12-09T19:20:17.3689615Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World skill miss skill_id=87 level=2 mob_global_id=64913 mob_id=64913","session":"gm","time":"2026-12-09T19:20:17.3689615Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World character sacrificed itself character_id=40616","session":"gm","time":"2026-12-09T19:20:17.3746923Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World skill use skill_id=87 level=3 effect=1 detail=23 target_type=7 kind=0","session":"gm","time":"2026-12-09T19:20:17.51599Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World skill miss skill_id=87 level=3 mob_global_id=64913 mob_id=64913","session":"gm","time":"2026-12-09T19:20:17.5168645Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World character sacrificed itself character_id=40617","session":"gm","time":"2026-12-09T19:20:17.5222119Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World friendly skill skill_id=106 level=1 targets=1 party=false","session":"gm","time":"2026-12-09T19:20:17.6781688Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World friendly skill skill_id=106 level=2 targets=1 party=false","session":"gm","time":"2026-12-09T19:20:17.8340583Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World friendly skill skill_id=106 level=3 targets=1 party=false","session":"gm","time":"2026-12-09T19:20:17.9829962Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World skill cast started skill_id=510 level=1 cast_time=1s","session":"gm","time":"2026-12-09T19:20:18.1732263Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World skill cast started skill_id=85 level=1 cast_time=3s","session":"gm","time":"2026-12-09T19:20:18.1827843Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World skill cast started skill_id=85 level=1 cast_time=3s","session":"gm","time":"2026-12-09T19:20:18.1835451Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World sold item 25/43 count=2 proceeds=20 points=0","session":"gm","time":"2026-12-09T19:20:18.4430923Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World friendly skill skill_id=64001 level=1 targets=1 party=false","session":"gm","time":"2026-12-09T19:20:18.6663962Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World friendly skill skill_id=64002 level=1 targets=1 party=false","session":"gm","time":"2026-12-09T19:20:18.671607Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World skill cast started skill_id=29 level=1 cast_time=250ms","session":"gm","time":"2026-12-09T19:20:18.730842Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World friendly skill skill_id=29 level=1 targets=1 party=false","session":"gm","time":"2026-12-09T19:20:18.7812263Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World friendly skill skill_id=29 level=3 targets=1 party=false","session":"gm","time":"2026-12-09T19:20:18.7893052Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World friendly skill skill_id=64002 level=1 targets=1 party=false","session":"gm","time":"2026-12-09T19:20:18.8302282Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World auto attack mob_global_id=1895825769 mob_id=60001 kind=0 damage=1 crit=false hp=9999/10000 killed=false","session":"gm","time":"2026-12-09T19:20:18.9397091Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World friendly skill skill_id=64001 level=1 targets=1 party=false","session":"gm","time":"2026-12-09T19:20:18.9510322Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World auto attack mob_global_id=1895825769 mob_id=60001 kind=0 damage=1 crit=false hp=9998/10000 killed=false","session":"gm","time":"2026-12-09T19:20:18.9510322Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World cancelled auto attack on unavailable mob character_id=40631 mob_global_id=1895825769","session":"gm","time":"2026-12-09T19:20:18.9510322Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World auto attack mob_global_id=1895825770 mob_id=60001 kind=0 damage=1 crit=false hp=9999/10000 killed=false","session":"gm","time":"2026-12-09T19:20:18.9756195Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World skill cast started skill_id=64001 level=1 cast_time=1s","session":"gm","time":"2026-12-09T19:20:18.9756195Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World friendly skill skill_id=64001 level=1 targets=1 party=false","session":"gm","time":"2026-12-09T19:20:18.986208Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World auto attack mob_global_id=1895825770 mob_id=60001 kind=0 damage=1 crit=false hp=9998/10000 killed=false","session":"gm","time":"2026-12-09T19:20:18.9867424Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World cancelled auto attack on unavailable mob character_id=40632 mob_global_id=1895825770","session":"gm","time":"2026-12-09T19:20:18.9867424Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World skill cast started skill_id=64001 level=1 cast_time=1s","session":"gm","time":"2026-12-09T19:20:19.0480945Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World friendly skill skill_id=64001 level=1 targets=1 party=false","session":"gm","time":"2026-12-09T19:20:19.0575936Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World skill cast started skill_id=64001 level=1 cast_time=1s","session":"gm","time":"2026-12-09T19:20:19.109233Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World skill use skill_id=64001 level=1 effect=1 detail=21 target_type=3 kind=0","session":"gm","time":"2026-12-09T19:20:19.1147056Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World skill cast started skill_id=64001 level=1 cast_time=1s","session":"gm","time":"2026-12-09T19:20:19.1147056Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World skill use skill_id=64001 level=1 effect=1 detail=21 target_type=3 kind=0","session":"gm","time":"2026-12-09T19:20:19.1167814Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World skill cast started skill_id=64001 level=1 cast_time=1s","session":"gm","time":"2026-12-09T19:20:19.1632438Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World friendly skill skill_id=64001 level=1 targets=1 party=false","session":"gm","time":"2026-12-09T19:20:19.1692691Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World skill cast started skill_id=64001 level=1 cast_time=1s","session":"gm","time":"2026-12-09T19:20:19.2796335Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World friendly skill skill_id=64001 level=1 targets=1 party=false","session":"gm","time":"2026-12-09T19:20:19.6204748Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World cast interrupted by locomotion skill_number=1 motion=0x01 from=(8.000,5.000) to=(8.000,5.000)","session":"gm","time":"2026-12-09T19:20:19.7360977Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World skill cast started skill_id=71 level=3 cast_time=2s","session":"gm","time":"2026-12-09T19:20:19.8696326Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World skill use skill_id=71 level=3 effect=3 detail=62 target_type=7 kind=2","session":"gm","time":"2026-12-09T19:20:19.8761194Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World skill cast started skill_id=71 level=3 cast_time=2s","session":"gm","time":"2026-12-09T19:20:19.8761194Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World skill use skill_id=71 level=3 effect=3 detail=62 target_type=7 kind=2","session":"gm","time":"2026-12-09T19:20:19.8779379Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World skill cast started skill_id=71 level=3 cast_time=2s","session":"gm","time":"2026-12-09T19:20:19.8779379Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World skill use skill_id=71 level=3 effect=3 detail=62 target_type=7 kind=2","session":"gm","time":"2026-12-09T19:20:19.8794192Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World skill cast started skill_id=71 level=3 cast_time=2s","session":"gm","time":"2026-12-09T19:20:19.8794192Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World skill use skill_id=71 level=3 effect=3 detail=62 target_type=7 kind=2","session":"gm","time":"2026-12-09T19:20:19.8811026Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World skill cast started skill_id=71 level=3 cast_time=2s","session":"gm","time":"2026-12-09T19:20:19.8811026Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World skill use skill_id=71 level=3 effect=3 detail=62 target_type=7 kind=2","session":"gm","time":"2026-12-09T19:20:19.8827061Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World skill cast started skill_id=71 level=3 cast_time=2s","session":"gm","time":"2026-12-09T19:20:19.8827061Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World skill use skill_id=71 level=3 effect=3 detail=62 target_type=7 kind=2","session":"gm","time":"2026-12-09T19:20:19.8842862Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World skill cast started skill_id=71 level=3 cast_time=2s","session":"gm","time":"2026-12-09T19:20:19.8842862Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World skill use skill_id=71 level=3 effect=3 detail=62 target_type=7 kind=2","session":"gm","time":"2026-12-09T19:20:19.885875Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World skill cast started skill_id=71 level=3 cast_time=2s","session":"gm","time":"2026-12-09T19:20:19.885875Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World skill use skill_id=71 level=3 effect=3 detail=62 target_type=7 kind=2","session":"gm","time":"2026-12-09T19:20:19.8874838Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World skill cast started skill_id=71 level=3 cast_time=2s","session":"gm","time":"2026-12-09T19:20:19.8874838Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World skill use skill_id=71 level=3 effect=3 detail=62 target_type=7 kind=2","session":"gm","time":"2026-12-09T19:20:19.8889812Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World skill cast started skill_id=71 level=3 cast_time=2s","session":"gm","time":"2026-12-09T19:20:19.8889812Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World skill use skill_id=71 level=3 effect=3 detail=62 target_type=7 kind=2","session":"gm","time":"2026-12-09T19:20:19.8906684Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World skill cast started skill_id=71 level=3 cast_time=2s","session":"gm","time":"2026-12-09T19:20:19.8906684Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World skill use skill_id=71 level=3 effect=3 detail=62 target_type=7 kind=2","session":"gm","time":"2026-12-09T19:20:19.8922361Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World skill cast started skill_id=71 level=3 cast_time=2s","session":"gm","time":"2026-12-09T19:20:19.8922361Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World skill use skill_id=71 level=3 effect=3 detail=62 target_type=7 kind=2","session":"gm","time":"2026-12-09T19:20:19.8938124Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World skill cast started skill_id=71 level=3 cast_time=2s","session":"gm","time":"2026-12-09T19:20:19.8938124Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World skill use skill_id=71 level=3 effect=3 detail=62 target_type=7 kind=2","session":"gm","time":"2026-12-09T19:20:19.8953835Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World skill cast started skill_id=71 level=3 cast_time=2s","session":"gm","time":"2026-12-09T19:20:19.8953835Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World skill use skill_id=71 level=3 effect=3 detail=62 target_type=7 kind=2","session":"gm","time":"2026-12-09T19:20:19.8969694Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World skill cast started skill_id=71 level=3 cast_time=2s","session":"gm","time":"2026-12-09T19:20:19.8969694Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World skill use skill_id=71 level=3 effect=3 detail=62 target_type=7 kind=2","session":"gm","time":"2026-12-09T19:20:19.8985822Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World skill cast started skill_id=71 level=3 cast_time=2s","session":"gm","time":"2026-12-09T19:20:19.8985822Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World skill use skill_id=71 level=3 effect=3 detail=62 target_type=7 kind=2","session":"gm","time":"2026-12-09T19:20:19.9000344Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World skill cast started skill_id=71 level=3 cast_time=2s","session":"gm","time":"2026-12-09T19:20:19.9000344Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World skill use skill_id=71 level=3 effect=3 detail=62 target_type=7 kind=2","session":"gm","time":"2026-12-09T19:20:19.9018215Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World skill cast started skill_id=71 level=3 cast_time=2s","session":"gm","time":"2026-12-09T19:20:19.9018215Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World skill use skill_id=71 level=3 effect=3 detail=62 target_type=7 kind=2","session":"gm","time":"2026-12-09T19:20:19.9034585Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World skill cast started skill_id=71 level=3 cast_time=2s","session":"gm","time":"2026-12-09T19:20:19.9034585Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World skill use skill_id=71 level=3 effect=3 detail=62 target_type=7 kind=2","session":"gm","time":"2026-12-09T19:20:19.9050986Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World skill cast started skill_id=71 level=3 cast_time=2s","session":"gm","time":"2026-12-09T19:20:19.9050986Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World skill use skill_id=71 level=3 effect=3 detail=62 target_type=7 kind=2","session":"gm","time":"2026-12-09T19:20:19.9067366Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World cast interrupted by locomotion skill_number=1 motion=0x01 from=(8.000,5.000) to=(8.100,5.000)","session":"gm","time":"2026-12-09T19:20:19.9366833Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World skill cast started skill_id=71 level=3 cast_time=2s","session":"gm","time":"2026-12-09T19:20:19.9647041Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World cast interrupted by locomotion skill_number=1 motion=0x84 from=(8.000,5.000) to=(8.100,5.000)","session":"gm","time":"2026-12-09T19:20:19.9647041Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World rejected learn skill skill_id=125 level=1: job or hidden skill","session":"gm","time":"2026-12-09T19:20:20.2799048Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World learned skill number=1 skill_id=125 level=1 remaining_skill_point=2","session":"gm","time":"2026-12-09T19:20:20.2841313Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World rejected learn skill skill_id=125 level=2: no such skill/level","session":"gm","time":"2026-12-09T19:20:20.2845766Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World rejected learn skill skill_id=125 level=1: job or hidden skill","session":"gm","time":"2026-12-09T19:20:20.4132544Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World learned skill number=1 skill_id=125 level=1 remaining_skill_point=2","session":"gm","time":"2026-12-09T19:20:20.4168299Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World rejected learn skill skill_id=125 level=2: no such skill/level","session":"gm","time":"2026-12-09T19:20:20.4173617Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World skill cast started skill_id=125 level=1 cast_time=2s","session":"gm","time":"2026-12-09T19:20:20.5537304Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World skill cast started skill_id=125 level=1 cast_time=2s","session":"gm","time":"2026-12-09T19:20:20.5537304Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World skill once skill_id=125 type=122 target=48773","session":"gm","time":"2026-12-09T19:20:20.5591016Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World rebirth character_id=48773 kind=4 map=60125 pos=(309.00, 10.90, 309.00) exp_lost=0","session":"gm","time":"2026-12-09T19:20:20.5619263Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World rejected use item bag=1 slot=21: status item unavailable","session":"gm","time":"2026-12-09T19:20:20.6470186Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World trap placed skill_id=113 level=1 radius=2 seconds=30","session":"gm","time":"2026-12-09T19:20:21.8488936Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World trap placed skill_id=113 level=1 radius=2 seconds=30","session":"gm","time":"2026-12-09T19:20:21.9233258Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World trap placed skill_id=113 level=1 radius=2 seconds=30","session":"gm","time":"2026-12-09T19:20:21.9280386Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World trap sprang skill_id=113 level=1","session":"gm","time":"2026-12-09T19:20:22.0780137Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World trap sprang skill_id=113 level=1","session":"gm","time":"2026-12-09T19:20:22.4960237Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World trap placed skill_id=48 level=1 radius=3 seconds=12","session":"gm","time":"2026-12-09T19:20:22.6310175Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World trap placed skill_id=48 level=2 radius=4 seconds=12","session":"gm","time":"2026-12-09T19:20:22.8318843Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World learned skill number=1 skill_id=64001 level=1 remaining_skill_point=38","session":"gm","time":"2026-12-09T19:20:22.9106358Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World rejected use item bag=1 slot=1: invalid resurrection target","session":"gm","time":"2026-12-09T19:20:22.9753653Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World rejected use item bag=1 slot=1: invalid resurrection target","session":"gm","time":"2026-12-09T19:20:22.9753653Z"}
+{"component":"gx_gm_test","level":"info","message":"GX Server World rejected use item bag=1 slot=1: invalid resurrection target","session":"gm","time":"2026-12-09T19:20:22.988508Z"}
+{"component":"gx_gm_test","level":"info","message":"GX GM account_id=0 character_id=990010 command=\"/char on\" error=\u003cnil\u003e","session":"gm","time":"2026-12-09T19:20:23.019553Z"}
+{"component":"gx_gm_test","level":"info","message":"GX GM account_id=0 character_id=990010 command=\"/attack on\" error=\u003cnil\u003e","session":"gm","time":"2026-12-09T19:20:23.019553Z"}
+{"component":"gx_gm_test","level":"info","message":"GX GM account_id=0 character_id=990010 command=\"/CHAR off\" error=\u003cnil\u003e","session":"gm","time":"2026-12-09T19:20:23.019553Z"}
+{"component":"gx_gm_test","level":"info","message":"GX GM account_id=0 character_id=990010 command=\"/attack off\" error=\u003cnil\u003e","session":"gm","time":"2026-12-09T19:20:23.019553Z"}
+{"component":"gx_gm_test","level":"info","message":"GX GM account_id=0 character_id=990010 command=\"/attack on\" error=\u003cnil\u003e","session":"gm","time":"2026-12-09T19:20:23.019553Z"}
+{"component":"gx_gm_test","level":"info","message":"GX GM account_id=0 character_id=990010 command=\"/attack off\" error=\u003cnil\u003e","session":"gm","time":"2026-12-09T19:20:23.019553Z"}
+{"component":"gx_gm_test","level":"info","message":"GX GM account_id=0 character_id=990010 command=\"/attack invalid\" error=\u003cnil\u003e","session":"gm","time":"2026-12-09T19:20:23.019553Z"}
+FAIL
+FAIL	github.com/Spelunkern/Shaiya-GX/server/internal/world	33.342s
+ok  	github.com/Spelunkern/Shaiya-GX/internal/proto	0.023s
+ok  	github.com/Spelunkern/Shaiya-GX/internal/data/model	0.018s
+ok  	github.com/Spelunkern/Shaiya-GX/internal/game	0.483s
+FAIL
+exit=1
