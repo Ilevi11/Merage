@@ -641,6 +641,7 @@ func New(cfg Config, arc *archive.Archive) (*App, error) {
 	if a.statusUI, err = ui.NewStatus(a); err != nil {
 		return nil, err
 	}
+	a.statusUI.GX = true
 	if a.marketUI, err = ui.NewMarket(a); err != nil {
 		return nil, err
 	}

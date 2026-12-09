@@ -35,6 +35,22 @@ type Status struct {
 	repeated             bool
 	Expanded             bool
 	Draft                proto.StatPoints
+	// GX: the app draws the frame, labels, bars and window buttons in the GX
+	// style; Draw keeps the values and the allocation controls.
+	GX bool
+}
+
+// GXLayout returns the sheet origin, its width, the main column x and the
+// close and expand button rectangles for the GX frame.
+func (v *Status) GXLayout(w, h int) (x, y, width, mainX int, closeR, expandR [4]int) {
+	x, y = v.Origin(w, h)
+	width, mainX = StatusWidth, x
+	if v.Expanded {
+		width, mainX = width+statusAllocationWidth, x+statusAllocationWidth
+	}
+	closeR = [4]int{mainX + v.close.OffX, y + v.close.OffY, v.close.HitW, v.close.HitH}
+	expandR = [4]int{mainX + v.expand.OffX, y + v.expand.OffY, v.expand.HitW, v.expand.HitH}
+	return
 }
 
 type StatusState struct {
@@ -287,16 +303,18 @@ func (v *Status) Draw(s render.QuadDrawer, f *Font, w, h int, state StatusState)
 	if v.Expanded {
 		variant, width, mainX = 1, width+statusAllocationWidth, x+statusAllocationWidth
 	}
-	s.Draw(v.frames[variant], float32(x), float32(y), float32(width), StatusHeight, 0, 0, float32(width)/512, StatusHeight/512.0, white)
-	// Cover the unused field baked into both native frames with the panel background.
-	modeX := 150 + mainX - x
-	s.Draw(v.frames[variant], float32(mainX+150), float32(y+78), 107, 17, float32(modeX)/512, 115.0/512, float32(modeX+107)/512, 120.0/512, white)
-	// Phoenix stats_hud.gd: EXP (73,132) 183x15; pools (73,265+20i) 68x15.
-	xp := progress(state.Details.Exp, state.Details.PrevExp, state.Details.NextExp)
-	s.Draw(v.expBar, float32(mainX+73), float32(y+132), 183*xp, 15, 0, 0, 428.0/512*xp, 6.0/16, white)
-	for i, pool := range []Resource{{state.HP, state.Details.MaxHP}, {state.MP, state.Details.MaxMP}, {state.SP, state.Details.MaxSP}} {
-		ratio := progress(pool.Current, 0, pool.Max)
-		s.Draw(v.resourceBars, float32(mainX+73), float32(y+265+20*i), 68*ratio, 15, 0, float32(i)/4, ratio, float32(i)/4+12.0/64, white)
+	if !v.GX {
+		s.Draw(v.frames[variant], float32(x), float32(y), float32(width), StatusHeight, 0, 0, float32(width)/512, StatusHeight/512.0, white)
+		// Cover the unused field baked into both native frames with the panel background.
+		modeX := 150 + mainX - x
+		s.Draw(v.frames[variant], float32(mainX+150), float32(y+78), 107, 17, float32(modeX)/512, 115.0/512, float32(modeX+107)/512, 120.0/512, white)
+		// Phoenix stats_hud.gd: EXP (73,132) 183x15; pools (73,265+20i) 68x15.
+		xp := progress(state.Details.Exp, state.Details.PrevExp, state.Details.NextExp)
+		s.Draw(v.expBar, float32(mainX+73), float32(y+132), 183*xp, 15, 0, 0, 428.0/512*xp, 6.0/16, white)
+		for i, pool := range []Resource{{state.HP, state.Details.MaxHP}, {state.MP, state.Details.MaxMP}, {state.SP, state.Details.MaxSP}} {
+			ratio := progress(pool.Current, 0, pool.Max)
+			s.Draw(v.resourceBars, float32(mainX+73), float32(y+265+20*i), 68*ratio, 15, 0, float32(i)/4, ratio, float32(i)/4+12.0/64, white)
+		}
 	}
 	// stats_off/stats_on use the same cells, offset 132px in the expanded frame.
 	const left, right, columnWidth = statusLeftValue, statusRightValue, statusValueWidth
@@ -339,9 +357,13 @@ func (v *Status) Draw(s render.QuadDrawer, f *Font, w, h int, state StatusState)
 	for i, value := range []uint32{state.Details.Kills, state.Details.Deaths, state.Details.Wins, state.Details.Losses} {
 		text(fmt.Sprint(value), left+i%2*(right-left), 405+i/2*20, columnWidth)
 	}
-	v.close.Draw(s)
+	if !v.GX {
+		v.close.Draw(s)
+	}
 	if !v.Expanded {
-		v.expand.Draw(s)
+		if !v.GX {
+			v.expand.Draw(s)
+		}
 	} else {
 		drawStatusValue(s, f, fmt.Sprint(uint32(state.Points)-min(uint32(state.Points), v.Draft.Total())), x+78, y+102, 68)
 		// 0x503ee0: each row shows base + draft; yellow once points are placed.
