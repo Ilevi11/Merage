@@ -37,84 +37,46 @@ func TestRelogClosesOnOwnStandUpEcho(t *testing.T) {
 	}
 }
 
-func TestRelogDismountsBeforeRequestingPosture(t *testing.T) {
-	for _, tc := range []struct {
-		name   string
-		mount  uint8
-		intent int
-	}{
-		{"driver changes character", proto.VehicleDriver, ui.MenuCharacters},
-		{"passenger exits", proto.VehiclePassenger, ui.MenuExit},
-		{"mount cast is cancelled", proto.VehicleCasting, ui.MenuCharacters},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			listener, err := net.Listen("tcp", "127.0.0.1:0")
-			if err != nil {
-				t.Fatal(err)
+func TestRelogSendsLogoutAtOnceAndEscapeCancels(t *testing.T) {
+	for _, intent := range []int{ui.MenuCharacters, ui.MenuExit} {
+		listener, err := net.Listen("tcp", "127.0.0.1:0")
+		if err != nil {
+			t.Fatal(err)
+		}
+		client, err := netx.Dial(listener.Addr().String(), time.Second)
+		if err != nil {
+			t.Fatal(err)
+		}
+		a := inputApp()
+		a.world = session.NewWorld(client)
+		server, err := listener.Accept()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := server.SetReadDeadline(time.Now().Add(2 * time.Second)); err != nil {
+			t.Fatal(err)
+		}
+		reader := bufio.NewReader(server)
+		expect := func(want []byte) {
+			t.Helper()
+			got, err := netx.ReadFrame(reader)
+			if err != nil || !bytes.Equal(got, want) {
+				t.Fatalf("world packet = %x (%v), want %x", got, err, want)
 			}
-			defer listener.Close()
-			client, err := netx.Dial(listener.Addr().String(), time.Second)
-			if err != nil {
-				t.Fatal(err)
-			}
-			a := inputApp()
-			a.world = session.NewWorld(client)
-			defer a.world.Close()
-			server, err := listener.Accept()
-			if err != nil {
-				t.Fatal(err)
-			}
-			defer server.Close()
-			if err := server.SetReadDeadline(time.Now().Add(2 * time.Second)); err != nil {
-				t.Fatal(err)
-			}
-			reader := bufio.NewReader(server)
-			expect := func(want []byte) {
-				t.Helper()
-				got, err := netx.ReadFrame(reader)
-				if err != nil || !bytes.Equal(got, want) {
-					t.Fatalf("world packet = %x (%v), want %x", got, err, want)
-				}
-			}
-
-			a.state.SelfID = 1
-			a.state.Self.Vehicle = proto.VehicleState{ID: 1, State: tc.mount}
-			a.state.Self.Mounted = tc.mount >= proto.VehicleDriver
-			a.relogMessage, _ = ui.NewMessage(inputTextures{})
-			a.startRelog(tc.intent)
-			expect(proto.UseVehiclePacket())
-			a.updateRelog(&platform.Input{}, 1024, 768)
-			if a.wv.sitPending || a.relog.sent || a.relogMessage.Visible {
-				t.Fatal("relog requested posture before vehicle confirmation")
-			}
-
-			a.applyWorldPacket(proto.VehicleStatePacket(proto.VehicleState{ID: 1, State: proto.VehicleOff}))
-			a.updateRelog(&platform.Input{}, 1024, 768)
-			expect(proto.StopAttackPacket())
-			expect(proto.MotionPacket(proto.MotionSitDown))
-			if !a.wv.sitPending || a.relog.sent {
-				t.Fatal("relog did not wait for the sit confirmation")
-			}
-
-			motion := func(kind uint8) {
-				w := proto.NewWriter(proto.CharacterMotion)
-				w.U32(1)
-				w.U8(kind)
-				a.applyWorldPacket(w.Bytes())
-			}
-			motion(proto.MotionSitDown)
-			a.updateRelog(&platform.Input{}, 1024, 768)
-			expect(proto.LogoutPacket())
-			if !a.relog.sent || a.relog.intent != tc.intent || !a.relogMessage.Visible {
-				t.Fatal("normal logout countdown did not start")
-			}
-
-			a.updateRelog(&platform.Input{Keys: []platform.Key{platform.KeyEscape}}, 1024, 768)
-			expect(proto.MotionPacket(proto.MotionStandUp))
-			motion(proto.MotionStandUp)
-			if a.relog.active || a.relogMessage.Visible || a.wv.sitPending || a.state.Self.Sitting {
-				t.Fatal("cancelling relog left posture or logout pending")
-			}
-		})
+		}
+		a.state.SelfID = 1
+		a.startRelog(intent)
+		expect(proto.LogoutPacket())
+		if !a.relog.active || a.relog.intent != intent || a.state.Self.Sitting {
+			t.Fatalf("logout countdown did not start: %+v", a.relog)
+		}
+		a.updateRelog(&platform.Input{Keys: []platform.Key{platform.KeyEscape}}, 1024, 768)
+		expect(proto.MotionPacket(proto.MotionStandUp))
+		if a.relog.active {
+			t.Fatal("escape did not cancel the logout")
+		}
+		a.world.Close()
+		server.Close()
+		listener.Close()
 	}
 }

@@ -33,6 +33,9 @@ type BottomBar struct {
 	blessActive          bool
 	blessStartedAt       float64
 	QuestOpen, GuildOpen bool
+	// GX hides the native footer and its window buttons (the GX menu opens
+	// every window) and draws a slim experience and blessing strip instead.
+	GX bool
 }
 
 func NewBottomBar(t Textures) (*BottomBar, error) {
@@ -99,11 +102,20 @@ func (b *BottomBar) controls(w, h int, inventory, skills, status, subActions boo
 
 // UpdateInventoryButton lets the chat composer keep inventory accessible.
 func (b *BottomBar) UpdateInventoryButton(in *platform.Input, w, h int, open bool) bool {
+	if b.GX {
+		return false
+	}
 	b.controls(w, h, open, false, false, false)
 	return b.buttons[2].Update(in)
 }
 
 func (b *BottomBar) Update(in *platform.Input, w, h int, inventory, skills, status, subActions bool) (BottomAction, bool) {
+	if b.GX {
+		x, y, bw, _ := gxStrip(w, h)
+		b.hover = -1
+		b.expHover = in.MouseX >= x && in.MouseX < x+bw && in.MouseY >= y-18 && in.MouseY < h
+		return BottomNone, false
+	}
 	b.controls(w, h, inventory, skills, status, subActions)
 	b.hover = -1
 	action, held := BottomNone, false
@@ -160,7 +172,54 @@ func blessingLayout(variant int) (x, y, width int) {
 	return 572, 49, 428
 }
 
+// gxStrip is the slim GX footer: x, y, width and height of the EXP track.
+func gxStrip(w, h int) (int, int, int, int) {
+	bw := min(w-60, 1180)
+	return (w - bw) / 2, h - 10, bw, 5
+}
+
+func (b *BottomBar) drawGX(s *render.Sprites, f *Font, blank *render.Texture, w, h int, state HUDState) {
+	x, y, bw, bh := gxStrip(w, h)
+	rect := func(rx, ry, rw, rh int, c [4]float32) {
+		if rw > 0 && rh > 0 {
+			s.Draw(blank, float32(rx), float32(ry), float32(rw), float32(rh), 0, 0, 1, 1, c)
+		}
+	}
+	// Track, ten segment ticks and the fill with a bright leading edge.
+	rect(x-1, y-1, bw+2, bh+2, [4]float32{0, 0, 0, .55})
+	rect(x, y, bw, bh, [4]float32{.12, .16, .22, .85})
+	n := progress(state.Exp, state.PrevExp, state.NextExp)
+	fw := int(float32(bw) * n)
+	rect(x, y, fw, bh, [4]float32{.25, .72, .95, 1})
+	rect(x, y, fw, 2, [4]float32{.7, .92, 1, .9})
+	if fw > 2 {
+		rect(x+fw-2, y-2, 3, bh+4, [4]float32{.85, .97, 1, 1})
+	}
+	for i := 1; i < 10; i++ {
+		rect(x+bw*i/10, y, 1, bh, [4]float32{0, 0, 0, .55})
+	}
+	if b.expHover {
+		f.Draw(s, fmt.Sprintf("EXP %.2f%%", n*100), x+bw/2-40, y-18, [4]float32{.8, .93, 1, 1}, 120)
+	}
+	// Blessing: a thin gold line under the experience.
+	if state.BlessKnown && state.BlessMax > 0 {
+		v := progress(state.BlessCount, 0, state.BlessMax)
+		if state.BlessRemainingMS > 0 {
+			v = progress(state.BlessRemainingMS, 0, 600000)
+		}
+		a := float32(1)
+		if state.BlessRemainingMS > 0 {
+			a = float32(.6 + .4*math.Sin(state.Clock*4))
+		}
+		rect(x, y+bh+1, int(float32(bw)*v), 2, [4]float32{1, .78, .3, a})
+	}
+}
+
 func (b *BottomBar) Draw(s *render.Sprites, f *Font, blank *render.Texture, w, h int, state HUDState, inventory, skills, status, subActions bool) {
+	if b.GX {
+		b.drawGX(s, f, blank, w, h, state)
+		return
+	}
 	b.controls(w, h, inventory, skills, status, subActions)
 	g := bottomLayout(w, h)
 	x, y := g.x, g.y
@@ -220,6 +279,10 @@ func (b *BottomBar) Draw(s *render.Sprites, f *Font, blank *render.Texture, w, h
 
 // BlessingAt uses the native footer hit box, including its transparent margin.
 func (b *BottomBar) BlessingAt(mx, my, w, h int) bool {
+	if b.GX {
+		x, y, bw, bh := gxStrip(w, h)
+		return mx >= x && mx < x+bw && my >= y+bh && my < h
+	}
 	g := bottomLayout(w, h)
 	x0, y0, x1, y1 := scaled(g, 570, 47, 1002, 59)
 	if g.variant == 0 {

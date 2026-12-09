@@ -2,7 +2,6 @@ package world
 
 import (
 	"fmt"
-	"time"
 
 	"github.com/Spelunkern/Shaiya-GX/internal/proto"
 	"github.com/Spelunkern/Shaiya-GX/server/internal/db"
@@ -22,7 +21,9 @@ func (s *Session) dispatch(op packet.Opcode, p []byte) error {
 	case packet.CharacterMobAutoAttack, packet.CharacterUserAutoAttack, packet.SkillUse, packet.SkillUseNoTarget,
 		packet.UseItem, packet.UseVehicle, packet.CharacterMotion, packet.ReturnToTown:
 		s.cancelTravelCast()
-		s.logoutAt = time.Time{}
+		// Any action cancels a pending logout; the stand-up echo closes the
+		// client's countdown notice.
+		s.interruptLogout()
 	}
 	switch op {
 	case packet.Opcode(proto.GXEvolutionCast):

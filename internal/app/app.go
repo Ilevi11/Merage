@@ -487,6 +487,7 @@ func New(cfg Config, arc *archive.Archive) (*App, error) {
 	if a.bottom, err = ui.NewBottomBar(a); err != nil {
 		return nil, err
 	}
+	a.bottom.GX = true // the GX menu (Esc) replaces the footer buttons
 	if a.gameMenu, err = ui.NewGameMenu(a); err != nil {
 		return nil, err
 	}

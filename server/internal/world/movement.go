@@ -223,6 +223,7 @@ func (s *Session) handleCharacterMove(p []byte) {
 		s.breakMassAmbush()
 	}
 	if moved {
+		s.interruptLogout() // walking away cancels a pending logout
 		s.movement.idleSince = time.Time{}
 		if !dashLanding {
 			s.autoAttack = false

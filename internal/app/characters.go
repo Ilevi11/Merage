@@ -519,8 +519,6 @@ func (a *App) drawCharacters(w, h int) {
 		a.menuConfirm.Draw(a.sprites, a.font, w, h)
 	}
 	a.menuDrawn = false
-	if a.relogMessage != nil {
-		a.relogMessage.Draw(a.sprites, a.font, w, h)
-	}
+	a.drawRelogNotice(w, h)
 
 }

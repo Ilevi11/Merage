@@ -48,7 +48,7 @@ var gxMenuSections = []gxMenuSection{
 	{"forge", "FORGE", []string{"lapisia", "lapis", "recreation", "warehouse"}},
 	{"fun", "EVENTS & REWARDS", []string{"events", "wheel", "journey", "collections"}},
 	{"world", "WORLD & SOCIAL", []string{"map", "guild", "mall"}},
-	{"admin", "ADMINISTRATION", []string{"admin", "season"}},
+	{"admin", "ADMINISTRATION", []string{"admin", "season", "gmevents", "gmtools"}},
 }
 
 func gxMenuItems() map[string]gxMenuItem {
@@ -92,6 +92,8 @@ func gxMenuItems() map[string]gxMenuItem {
 		{id: "mall", desc: "Browse the item mall", label: "Item Mall", act: func(a *App) { a.openMall() }},
 		{id: "admin", desc: "Players, items, monsters and weather", label: "Admin Console", key: "F12", show: isGM, act: func(a *App) { a.setAdminOpen(true); a.admin.section = 0 }, on: func(a *App) bool { return a.admin.open && a.admin.section == 0 }},
 		{id: "season", desc: "Battle pass tiers, rewards and dates", label: "Season Editor", show: isGM, act: func(a *App) { a.setAdminOpen(true); a.admin.section = 1 }, on: func(a *App) bool { return a.admin.open && a.admin.section == 1 }},
+		{id: "gmevents", desc: "Switch events on or off, golden hour, wanted monster", label: "Event Control", show: isGM, act: func(a *App) { a.setAdminOpen(true); a.admin.section = 2 }, on: func(a *App) bool { return a.admin.open && a.admin.section == 2 }},
+		{id: "gmtools", desc: "One-click GM tools: monsters, weather, notices, travel", label: "World Tools", show: isGM, act: func(a *App) { a.setAdminOpen(true); a.admin.section = 3 }, on: func(a *App) bool { return a.admin.open && a.admin.section == 3 }},
 	}
 	m := make(map[string]gxMenuItem, len(list))
 	for _, it := range list {
@@ -628,10 +630,8 @@ func (a *App) drawGXMenu(sw, sh int) {
 			m.open = false
 			switch b.id {
 			case "charselect":
-				a.openGameMenu()
 				a.startRelog(ui.MenuCharacters)
 			case "exit":
-				a.openGameMenu()
 				a.startRelog(ui.MenuExit)
 			}
 		}
@@ -910,6 +910,17 @@ func (a *App) gxIcon(kind string, cx, cy, s int, c [4]float32) {
 		L(-8, -4, -3, 0)
 		L(-3, 0, -8, 4)
 		L(0, 5, 7, 5)
+	case "gmevents": // lightning bolt
+		L(3, -13, -6, 1)
+		L(-6, 1, 2, 1)
+		L(2, 1, -3, 13)
+		L(-3, 13, 7, -2)
+		L(7, -2, -1, -2)
+		L(-1, -2, 3, -13)
+	case "gmtools": // wrench
+		ring(6, -6, 6)
+		L(2, -2, -10, 10)
+		L(4, 0, -8, 12)
 	case "season": // calendar
 		box(-12, -9, 24, 21, 3)
 		L(-12, -3, 12, -3)

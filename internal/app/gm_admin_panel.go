@@ -78,7 +78,8 @@ type adminPanel struct {
 	dragDX, dragDY        int
 	frame                 platform.Input
 	fresh                 bool
-	section               int    // 0 dashboard, 1 season editor, 2 events
+	section               int    // 0 dashboard, 1 season editor, 2 events, 3 world tools
+	toolArm               string // a destructive tool waiting for its second click
 	events                string // last "/gxevent" status JSON
 	eventsAt, eventsAsked float64
 	season                adminSeasonUI
@@ -660,17 +661,23 @@ func (a *App) drawAdminPanel(w, h int) {
 		a.kCircle(x+20+i*18, y+adminTitleH/2, 5, c)
 	}
 	a.kSpaced(0, "GX ADMIN CONSOLE", x+82, y+(adminTitleH-a.kFontH(0))/2, admGlow)
-	g.textR("F12  •  drag the title to move, the corner to resize", x+W-44, y+(adminTitleH-14)/2, admDim)
+	if W > 1300 {
+		g.textR("F12  •  drag the title to move", x+W-44, y+(adminTitleH-14)/2, admDim)
+	}
 	if g.button("close", x+W-32, y+6, 24, 22, "x") {
 		p.open, p.focus = false, nil
 	}
-	// Sections.
-	for i, label := range []string{"Dashboard", "Season & Battle Pass", "Events"} {
-		if g.chip(fmt.Sprintf("sec%d", i), x+300+i*190, y+5, 180, 24, label, p.section == i) {
-			p.section = i
+	// Sections: tabs sized to the window so every one stays reachable.
+	tabs := []string{"Dashboard", "Season & Battle Pass", "Events", "World Tools"}
+	tabX := x + 250
+	tabW := min(180, max(90, (W-250-60)/len(tabs)-8))
+	for i, label := range tabs {
+		if g.chip(fmt.Sprintf("sec%d", i), tabX+i*(tabW+8), y+5, tabW, 24, label, p.section == i) {
+			p.section, p.toolArm = i, ""
 		}
 	}
-	if in.Pressed && g.hit(x, y, W-40, adminTitleH) {
+	overTabs := g.hit(tabX, y, len(tabs)*(tabW+8), adminTitleH)
+	if in.Pressed && !overTabs && g.hit(x, y, W-40, adminTitleH) {
 		p.dragging, p.dragDX, p.dragDY = true, in.MouseX-p.x, in.MouseY-p.y
 	}
 	if p.dragging {
@@ -697,7 +704,9 @@ func (a *App) drawAdminPanel(w, h int) {
 	}
 
 	if p.section >= 1 {
-		if p.section == 2 {
+		if p.section == 3 {
+			a.adminTools(g, x+adminGap, y+adminTitleH+12, W-2*adminGap, H-adminTitleH-24)
+		} else if p.section == 2 {
 			a.adminEvents(g, x+adminGap, y+adminTitleH+12, W-2*adminGap, H-adminTitleH-24)
 		} else {
 			a.adminSeasonEditor(g, x+adminGap, y+adminTitleH+12, W-2*adminGap, H-adminTitleH-24, w, h)
